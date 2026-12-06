@@ -2972,7 +2972,7 @@
                 );
             } else {
                 const nowD = getSystemDateObj();
-                const oneYearAgoStr = getLocalDateStr(new Date(nowD.getFullYear() - 1, nowD.getMonth(), 1));
+                const threeMonthsAgoStr = getLocalDateStr(new Date(nowD.getFullYear(), nowD.getMonth() - 3, 1));
                 let myLeavesMap = new Map();
                 let recentLeavesMap = new Map();
 
@@ -2992,10 +2992,10 @@
                         })
                 );
 
-                // 1B. ใบลาช่วง 1 ปีย้อนหลังถึงอนาคต (สำหรับแสดงคิวเพื่อนร่วมงานบนปฏิทิน)
+                // 1B. ใบลาช่วง 3 เดือนย้อนหลังถึงอนาคต (สำหรับแสดงคิวเพื่อนร่วมงานบนปฏิทิน และคุมโควตา Cloud Reads)
                 activeListeners.push(
                     fs.collection(COL.LEAVES)
-                        .where('date', '>=', oneYearAgoStr)
+                        .where('date', '>=', threeMonthsAgoStr)
                         .onSnapshot((snapshot) => {
                             recentLeavesMap = new Map(snapshot.docs.map(doc => [doc.id, doc.data()]));
                             mergeUserLeaves();
@@ -3291,6 +3291,40 @@
                 }
             } catch (err) {
                 console.error('Daily Assignment Housekeeping Error:', err);
+            }
+
+            // 4. Clean expired quota ceiling transfers (รายเดือน > 3 เดือน / รายปีตัดรอบวันที่ 16 ม.ค.)
+            try {
+                const minMonthStr = getMinAllowedQuotaMonthStr();
+                const minYear = getMinAllowedQuotaYear();
+                const ceilingSnap = await fs.collection(COL.TRANSFERS)
+                    .where('typeId', 'in', ['t_max_monthly_days', 't_max_days'])
+                    .get();
+
+                const expiredDocs = ceilingSnap.docs.filter(doc => {
+                    const t = doc.data();
+                    if (t.typeId === 't_max_monthly_days') {
+                        const mStr = t.targetMonth || (t.date ? String(t.date).slice(0, 7) : '');
+                        return mStr && mStr < minMonthStr;
+                    }
+                    if (t.typeId === 't_max_days') {
+                        const yNum = Number(t.targetYear || (t.date ? String(t.date).slice(0, 4) : 0));
+                        return yNum > 0 && yNum < minYear;
+                    }
+                    return false;
+                });
+
+                if (expiredDocs.length > 0) {
+                    const chunkSize = 450;
+                    for (let i = 0; i < expiredDocs.length; i += chunkSize) {
+                        const batch = fs.batch();
+                        expiredDocs.slice(i, i + chunkSize).forEach(doc => batch.delete(doc.ref));
+                        await batch.commit();
+                    }
+                    addLog(`[AUTO-CLEANUP] เคลียร์ประวัติเพดานโควต้ารายเดือน (>3 เดือน) และรายปี (ตัดรอบ 16 ม.ค.) จำนวน ${expiredDocs.length} รายการ`, 'memo');
+                }
+            } catch (err) {
+                console.error('Quota Ceiling Housekeeping Error:', err);
             }
         }
 
@@ -4545,6 +4579,52 @@
             }
         }
 
+        // --- ขอบเขตประวัติเพดานโควต้า (รายเดือนย้อนหลัง 3 เดือน / รายปีตัดรอบวันที่ 16 ม.ค.) ---
+        function getMinAllowedQuotaMonthStr() {
+            const now = getSystemDateObj();
+            const d = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function getMinAllowedQuotaYear() {
+            const now = getSystemDateObj();
+            const y = now.getFullYear();
+            const m = now.getMonth() + 1;
+            const d = now.getDate();
+            // วันที่ 1-15 ม.ค. ยังดูปีก่อนหน้าได้ | ตั้งแต่วันที่ 16 ม.ค. เคลียร์และปิดปีก่อนหน้า
+            return (m === 1 && d < 16) ? (y - 1) : y;
+        }
+
+        function applyQuotaPeriodControl(catId, monthEl, yearEl, defaultMinMonth = '') {
+            const minMonthStr = getMinAllowedQuotaMonthStr();
+            const minYear = getMinAllowedQuotaYear();
+            const nowD = getSystemDateObj();
+            const currMonthStr = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}`;
+            const currYearStr = String(nowD.getFullYear());
+
+            // 1. ควบคุมช่องเลือกเดือน (Inactive เดือนที่เก่ากว่า 3 เดือนเฉพาะแท็บโควต้าต่อเดือน)
+            if (monthEl) {
+                const isMonthlyCat = (catId === 't_max_monthly_days');
+                monthEl.min = isMonthlyCat ? minMonthStr : defaultMinMonth;
+                if (isMonthlyCat && monthEl.value && monthEl.value < minMonthStr) {
+                    monthEl.value = currMonthStr;
+                }
+            }
+
+            // 2. ควบคุมช่องเลือกปี (Inactive ปีย้อนหลังที่เกินรอบ 16 ม.ค. เฉพาะแท็บโควต้าต่อปี)
+            if (yearEl && yearEl.tagName === 'SELECT') {
+                const isYearlyCat = (catId === 't_max_days');
+                Array.from(yearEl.options).forEach(opt => {
+                    if (!opt.value) return;
+                    const yNum = Number(opt.value);
+                    opt.disabled = isYearlyCat && yNum > 0 && (yNum < minYear);
+                });
+                if (isYearlyCat && yearEl.value && Number(yearEl.value) < minYear) {
+                    yearEl.value = currYearStr;
+                }
+            }
+        }
+
         function renderMyQuotaLedger() {
             if (!currentUser) return;
             const userId = currentUser.id;
@@ -4589,6 +4669,9 @@
             const maxMonthStr = `${currYear + maxFwdYears}-12`;
 
             const yearSel = document.getElementById('myLedgerYearSelect');
+            const monthInput = document.getElementById('myLedgerMonthSelect');
+            applyQuotaPeriodControl(catId, monthInput, yearSel, stmtMinMonthStr);
+
             const selectedYearStr = (yearSel && yearSel.value) ? yearSel.value : String(currYear);
             const selectedYearBE = Number(selectedYearStr) + 543;
 
@@ -4596,11 +4679,11 @@
             const selectedAnnualStart = (annualSel && annualSel.value) ? Number(annualSel.value) : getAnnualCycle(todayStr).startYear;
             const annualCycle = getAnnualCycle(`${selectedAnnualStart}-05-01`);
 
-            const monthInput = document.getElementById('myLedgerMonthSelect');
+            const effectiveMinMonthStr = (catId === 't_max_monthly_days') ? getMinAllowedQuotaMonthStr() : stmtMinMonthStr;
             let selectedMonthStr = (monthInput && monthInput.value) ? monthInput.value : currMonthStr;
-            if (selectedMonthStr < stmtMinMonthStr) {
-                selectedMonthStr = stmtMinMonthStr;
-                if (monthInput) monthInput.value = stmtMinMonthStr;
+            if (selectedMonthStr < effectiveMinMonthStr) {
+                selectedMonthStr = effectiveMinMonthStr;
+                if (monthInput) monthInput.value = effectiveMinMonthStr;
             } else if (selectedMonthStr > maxMonthStr) {
                 selectedMonthStr = maxMonthStr;
                 if (monthInput) monthInput.value = maxMonthStr;
@@ -4608,6 +4691,15 @@
             const [selMY, selMM] = selectedMonthStr.split('-');
             const selectedMonthBE = `${selMM}/${Number(selMY) + 543}`;
             const monthStartStr = `${selectedMonthStr}-01`;
+
+            if (catId === 't_max_monthly_days' && selectedMonthStr < getMinAllowedQuotaMonthStr()) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400 text-xs">รายการเคลื่อนไหวโควต้ารายเดือนที่ย้อนหลังเกิน 3 เดือนถูกเคลียร์ออกจากระบบแล้ว</td></tr>`;
+                return;
+            }
+            if (catId === 't_max_days' && Number(selectedYearStr) < getMinAllowedQuotaYear()) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400 text-xs">รายการเคลื่อนไหวโควต้ารายปีของปีก่อนหน้าถูกเคลียร์ออกจากระบบแล้ว (ตัดรอบทุกวันที่ 16 ม.ค.)</td></tr>`;
+                return;
+            }
 
             let base = 0;
             let baseDisplayText = '';
@@ -4703,6 +4795,24 @@
                     .forEach(l => {
                         transactions.push({ time: l.timestamp, date: l.date, action: 'รายการอนุมัติการลางาน', amount: Number(l.amount), sign: '-', memo: `ใช้วันลาวันที่ ${formatDateStr(l.date)}`, isFuture: false });
                     });
+            } else if (catId === 't_max_monthly_days') {
+                db.leaves
+                    .filter(l => l.userId === userId && l.date.startsWith(selectedMonthStr) && (l.status === 'approved' || l.status === 'pending'))
+                    .forEach(l => {
+                        const typeTag = l.typeId === 't_annual' ? 'พักร้อน' : 'วันบวกสะสม';
+                        const statusTag = l.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ';
+                        const canUserModify = (l.status === 'pending' && !isLeaveLockedForUser(l.date));
+                        transactions.push({ time: l.timestamp, date: l.date, action: `ใช้สิทธิลา (${statusTag})`, amount: Number(l.amount), sign: '-', memo: `${typeTag} วันที่ ${formatDateStr(l.date)}`, isFuture: false, leaveId: l.id, canUserModify });
+                    });
+            } else if (catId === 't_max_days') {
+                db.leaves
+                    .filter(l => l.userId === userId && l.date.startsWith(selectedYearStr) && (l.status === 'approved' || l.status === 'pending'))
+                    .forEach(l => {
+                        const typeTag = l.typeId === 't_annual' ? 'พักร้อน' : 'วันบวกสะสม';
+                        const statusTag = l.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ';
+                        const canUserModify = (l.status === 'pending' && !isLeaveLockedForUser(l.date));
+                        transactions.push({ time: l.timestamp, date: l.date, action: `ใช้สิทธิลา (${statusTag})`, amount: Number(l.amount), sign: '-', memo: `${typeTag} วันที่ ${formatDateStr(l.date)}`, isFuture: false, leaveId: l.id, canUserModify });
+                    });
             }
 
             transactions.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (toMillis(a.time) - toMillis(b.time)));
@@ -4743,15 +4853,23 @@
 
                     let colorClass = tx.sign === '+' ? 'text-emerald-600' : 'text-rose-600';
                     let dtFormatted = formatDateTimeTH(tx.time, false) + ' น.';
+                    const isUnlimitedMonthly = (catId === 't_max_monthly_days' && baseDisplayText.includes('ไม่จำกัด'));
                     let balDisplay = tx.isFuture
                         ? `<span class="text-amber-600 text-[11px] font-bold">รอมีผล</span>`
-                        : currentBal;
+                        : (isUnlimitedMonthly ? `<span class="text-slate-400 text-[11px]">ไม่จำกัด</span>` : currentBal);
+
+                    const actionBtns = (tx.canUserModify && tx.leaveId)
+                        ? `<div class="mt-1.5 flex items-center gap-1.5">
+                               <button type="button" onclick="openEditLeaveModal('${tx.leaveId}')" class="px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[10px] font-bold transition">✏️ แก้ไข</button>
+                               <button type="button" onclick="confirmCancelLeave('${tx.leaveId}')" class="px-2 py-0.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-[10px] font-bold transition">🗑️ ลบ</button>
+                           </div>`
+                        : '';
 
                     rowsHtml += `
                     <tr class="border-b border-slate-100 ${tx.isFuture ? 'bg-amber-50/40' : 'hover:bg-slate-50'} transition align-top">
                         <td class="p-3 text-xs text-slate-600 whitespace-nowrap">${dtFormatted}</td>
                         <td class="p-3 text-xs font-semibold text-slate-800 whitespace-pre-line break-words">${escapeHTML(tx.action)}</td>
-                        <td class="p-3 text-xs text-slate-600 whitespace-pre-line break-words min-w-[180px] max-w-[280px] leading-relaxed">${escapeHTML(tx.memo)}</td>
+                        <td class="p-3 text-xs text-slate-600 whitespace-pre-line break-words min-w-[180px] max-w-[280px] leading-relaxed">${escapeHTML(tx.memo)}${actionBtns}</td>
                         <td class="p-3 font-bold ${colorClass} text-right whitespace-nowrap">${tx.sign}${tx.amount}</td>
                         <td class="p-3 font-bold text-slate-900 text-right whitespace-nowrap">${balDisplay}</td>
                     </tr>`;
@@ -7257,20 +7375,32 @@
             
             const nowD = getSystemDateObj();
             const todayStr = getLocalDateStr(nowD);
-            const selectedYearStr = document.getElementById('historyYearSelect').value || nowD.getFullYear().toString();
+            const yearSel = document.getElementById('historyYearSelect');
+            const monthInput = document.getElementById('historyMonthSelect');
+            applyQuotaPeriodControl(catId, monthInput, yearSel, '');
+
+            const selectedYearStr = (yearSel && yearSel.value) ? yearSel.value : nowD.getFullYear().toString();
             const selectedYearBE = Number(selectedYearStr) + 543;
 
             const annualSel = document.getElementById('historyAnnualCycleSelect');
             const selectedAnnualStart = (annualSel && annualSel.value) ? Number(annualSel.value) : getAnnualCycle(todayStr).startYear;
             const annualCycle = getAnnualCycle(`${selectedAnnualStart}-05-01`);
 
-            const monthInput = document.getElementById('historyMonthSelect');
             const selectedMonthStr = (monthInput && monthInput.value)
                 ? monthInput.value
                 : `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}`;
             const [selMY, selMM] = selectedMonthStr.split('-');
             const selectedMonthBE = `${selMM}/${Number(selMY) + 543}`;
             const monthStartStr = `${selectedMonthStr}-01`;
+
+            if (catId === 't_max_monthly_days' && selectedMonthStr < getMinAllowedQuotaMonthStr()) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400 text-xs">รายการเคลื่อนไหวโควต้ารายเดือนที่ย้อนหลังเกิน 3 เดือนถูกเคลียร์ออกจากระบบแล้ว</td></tr>`;
+                return;
+            }
+            if (catId === 't_max_days' && Number(selectedYearStr) < getMinAllowedQuotaYear()) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400 text-xs">รายการเคลื่อนไหวโควต้ารายปีของปีก่อนหน้าถูกเคลียร์ออกจากระบบแล้ว (ตัดรอบทุกวันที่ 16 ม.ค.)</td></tr>`;
+                return;
+            }
 
             let base = 0;
             let baseDisplayText = '';
@@ -7362,6 +7492,22 @@
                 }).forEach(l => {
                     transactions.push({ time: l.timestamp, date: l.date, action: 'รายการอนุมัติการลางาน', amount: Number(l.amount), sign: '-', memo: `ใช้วันลาวันที่ ${formatDateStr(l.date)}`, isFuture: false });
                 });
+            } else if (catId === 't_max_monthly_days') {
+                db.leaves
+                    .filter(l => l.userId === userId && l.date.startsWith(selectedMonthStr) && (l.status === 'approved' || l.status === 'pending'))
+                    .forEach(l => {
+                        const typeTag = l.typeId === 't_annual' ? 'พักร้อน' : 'วันบวกสะสม';
+                        const statusTag = l.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ';
+                        transactions.push({ time: l.timestamp, date: l.date, action: `ใช้สิทธิลา (${statusTag})`, amount: Number(l.amount), sign: '-', memo: `${typeTag} วันที่ ${formatDateStr(l.date)}`, isFuture: false });
+                    });
+            } else if (catId === 't_max_days') {
+                db.leaves
+                    .filter(l => l.userId === userId && l.date.startsWith(selectedYearStr) && (l.status === 'approved' || l.status === 'pending'))
+                    .forEach(l => {
+                        const typeTag = l.typeId === 't_annual' ? 'พักร้อน' : 'วันบวกสะสม';
+                        const statusTag = l.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ';
+                        transactions.push({ time: l.timestamp, date: l.date, action: `ใช้สิทธิลา (${statusTag})`, amount: Number(l.amount), sign: '-', memo: `${typeTag} วันที่ ${formatDateStr(l.date)}`, isFuture: false });
+                    });
             }
 
             transactions.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (toMillis(a.time) - toMillis(b.time)));
@@ -7401,9 +7547,10 @@
                     } 
                     let colorClass = tx.sign === '+' ? 'text-emerald-600' : 'text-rose-600';
                     let dtFormatted = formatDateTimeTH(tx.time, false) + ' น.';
+                    const isUnlimitedMonthly = (catId === 't_max_monthly_days' && baseDisplayText.includes('ไม่จำกัด'));
                     let balDisplay = tx.isFuture
                         ? `<span class="text-amber-600 text-[11px] font-bold">รอมีผล</span>`
-                        : currentBal;
+                        : (isUnlimitedMonthly ? `<span class="text-slate-400 text-[11px]">ไม่จำกัด</span>` : currentBal);
 
                     let actionCell = `<span class="text-[11px] text-slate-400">-</span>`;
                     if (tx.trId) {
