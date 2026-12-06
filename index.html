@@ -364,59 +364,70 @@
                         </div>
                     </div>
                     <div class="flex items-center space-x-1.5 md:space-x-2">
-                        <div class="hidden lg:flex flex-col text-right pr-2 border-r border-slate-700">
-                            <span id="userDisplayName" class="text-sm font-bold text-white leading-tight">ชื่อผู้ใช้งาน</span>
-                            <span id="userDisplayRole" class="text-[11px] text-indigo-300 leading-tight font-medium">ตำแหน่ง</span>
-                        </div>
-                        <button id="announcementBtn" onclick="openAnnouncementModal()" class="relative px-2.5 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="ประกาศ">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
-                            <span class="hidden md:inline">ประกาศ</span>
-                            <span id="announcementUnreadDot" class="hidden absolute -top-1 -right-1 w-3 h-3 bg-rose-500 rounded-full border-2 border-slate-900 animate-ping"></span>
-                        </button>
-                        <button id="userMessageBoxBtn" onclick="openUserMessageModal()" class="hidden relative px-2.5 py-2 bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/30 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="แชทกลุ่ม (นักรังสีฯ & Admin)">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
-                            <span class="hidden md:inline">แชทกลุ่ม</span>
-                            <span id="chatUnreadBadge" class="hidden absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shadow">0</span>
-                        </button>
-                        <button id="myLeaveHistoryBtn" onclick="openMyLeaveHistoryModal()" class="px-2.5 py-2 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="ประวัติการลาของฉัน">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
-                            <span class="hidden md:inline">ประวัติการลา</span>
-                        </button>
-                        <button id="dailyAssignNavBtn" onclick="openDailyAssignModal()" class="px-2.5 py-2 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/30 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="ตาราง Assignment ประจำวัน">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4"></path></svg>
-                            <span class="hidden md:inline">Assign</span>
-                        </button>
-                        <div class="hidden sm:flex items-center space-x-1.5 md:space-x-2">
+                        <!-- Desktop Menu (ซ่อนบนมือถือทั้งหมด เพราะย้ายไปแถบล่างแล้ว) -->
+                        <div class="hidden md:flex items-center space-x-1.5 md:space-x-2">
+                            <div class="hidden lg:flex flex-col text-right pr-2 border-r border-slate-700">
+                                <span id="userDisplayName" class="text-sm font-bold text-white leading-tight">ชื่อผู้ใช้งาน</span>
+                                <span id="userDisplayRole" class="text-[11px] text-indigo-300 leading-tight font-medium">ตำแหน่ง</span>
+                            </div>
+                            <button id="announcementBtn" onclick="openAnnouncementModal()" class="relative px-2.5 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="ประกาศ">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
+                                <span>ประกาศ</span>
+                                <span id="announcementUnreadDot" class="hidden absolute -top-1 -right-1 w-3 h-3 bg-rose-500 rounded-full border-2 border-slate-900 animate-ping"></span>
+                            </button>
+                            <button id="userMessageBoxBtn" onclick="openUserMessageModal()" class="hidden relative px-2.5 py-2 bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/30 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="แชทกลุ่ม (นักรังสีฯ & Admin)">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                                <span>แชทกลุ่ม</span>
+                                <span id="chatUnreadBadge" class="hidden absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shadow">0</span>
+                            </button>
+                            <button id="myLeaveHistoryBtn" onclick="openMyLeaveHistoryModal()" class="px-2.5 py-2 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="ประวัติการลาของฉัน">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                                <span>ประวัติการลา</span>
+                            </button>
+                            <button id="dailyAssignNavBtn" onclick="openDailyAssignModal()" class="px-2.5 py-2 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/30 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="ตาราง Assignment ประจำวัน">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4"></path></svg>
+                                <span>Assign</span>
+                            </button>
                             <button onclick="openHowToUseModal()" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="วิธีใช้งาน">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                                <span class="hidden md:inline">วิธีใช้งาน</span>
+                                <span>วิธีใช้งาน</span>
                             </button>
                             <button id="userAccountSettingsBtn" onclick="openUserAccountModal()" class="hidden px-2.5 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="ตั้งค่าการเข้าสู่ระบบ">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
-                                <span class="hidden md:inline">ตั้งค่าการเข้าสู่ระบบ</span>
+                                <span>ตั้งค่าการเข้าสู่ระบบ</span>
+                            </button>
+                            <button id="adminPanelBtn" onclick="toggleAdminPanel()" class="hidden relative px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 shadow-sm">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg>
+                                <span>แผงควบคุม</span>
+                                <span id="navAlertBadge" class="hidden absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shadow animate-pulse">0</span>
+                            </button>
+                            <button onclick="logout()" class="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-xl transition" title="ออกจากระบบ">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
                             </button>
                         </div>
-                        <div class="relative sm:hidden">
-                            <button type="button" onclick="toggleMobileNavMenu()" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl transition active:scale-95" title="เมนูเพิ่มเติม">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path></svg>
+
+                        <!-- Mobile Menu (ปุ่มเดียวรวมโปรไฟล์ + ตั้งค่า + วิธีใช้ + ออกจากระบบ) -->
+                        <div class="relative md:hidden">
+                            <button type="button" onclick="toggleMobileNavMenu()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 rounded-xl transition active:scale-95 flex items-center gap-1.5 text-xs font-bold" title="เมนูบัญชีและระบบ">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                                <span>เมนู</span>
                             </button>
-                            <div id="mobileNavDropdown" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 text-slate-800 text-xs font-bold">
-                                <button type="button" onclick="toggleMobileNavMenu(false); openHowToUseModal();" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 flex items-center gap-2">
-                                    <span>❓</span> วิธีใช้งานระบบ
-                                </button>
-                                <button type="button" id="mobileUserAccountBtn" onclick="toggleMobileNavMenu(false); openUserAccountModal();" class="w-full text-left px-4 py-2.5 hover:bg-emerald-50 text-emerald-700 flex items-center gap-2 border-t border-slate-100">
+                            <div id="mobileNavDropdown" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 text-slate-800 text-xs font-bold overflow-hidden">
+                                <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-100">
+                                    <div id="mobileMenuUserName" class="font-extrabold text-slate-900 truncate">ชื่อผู้ใช้งาน</div>
+                                    <div id="mobileMenuUserRole" class="text-[11px] font-medium text-indigo-600 truncate">ตำแหน่ง</div>
+                                </div>
+                                <button type="button" id="mobileUserAccountBtn" onclick="toggleMobileNavMenu(false); openUserAccountModal();" class="w-full text-left px-4 py-2.5 hover:bg-emerald-50 text-emerald-700 flex items-center gap-2">
                                     <span>🔑</span> ตั้งค่าการเข้าสู่ระบบ
+                                </button>
+                                <button type="button" onclick="toggleMobileNavMenu(false); openHowToUseModal();" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 flex items-center gap-2 border-t border-slate-100">
+                                    <span>❓</span> คู่มือ & วิธีใช้งานระบบ
+                                </button>
+                                <button type="button" onclick="toggleMobileNavMenu(false); logout();" class="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2 border-t border-slate-100">
+                                    <span>🚪</span> ออกจากระบบ
                                 </button>
                             </div>
                         </div>
-                        <button id="adminPanelBtn" onclick="toggleAdminPanel()" class="hidden relative px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 shadow-sm">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg>
-                            <span class="hidden md:inline">แผงควบคุม</span>
-                            <span id="navAlertBadge" class="hidden absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shadow animate-pulse">0</span>
-                        </button>
-                        <button onclick="logout()" class="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-xl transition" title="ออกจากระบบ">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                        </button>
                     </div>
                 </div>
             </div>
@@ -502,7 +513,7 @@
                 </button>
 
                 <!-- 2. ประวัติการลา -->
-                <button type="button" onclick="openMyLeaveHistoryModal()" class="compact-btn flex-1 flex flex-col items-center justify-center gap-0.5 py-1 text-slate-600 hover:text-indigo-600 active:scale-95 transition">
+                <button type="button" id="mobNavHistoryBtn" onclick="openMyLeaveHistoryModal()" class="compact-btn flex-1 flex flex-col items-center justify-center gap-0.5 py-1 text-slate-600 hover:text-indigo-600 active:scale-95 transition">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
                     <span class="text-[10px] font-bold leading-none">ประวัติลา</span>
                 </button>
@@ -699,6 +710,7 @@
                 <button onclick="switchAdminTab('reports')" id="tabBtn-reports" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">สถิติ & รายงาน</button>
                 <button onclick="switchAdminTab('settings')" id="tabBtn-settings" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">ตั้งค่าระบบ</button>
                 <button onclick="switchAdminTab('logs')" id="tabBtn-logs" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">บันทึกระบบ (Logs)</button>
+                <button onclick="switchAdminTab('qa')" id="tabBtn-qa" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">🩺 QA & สุขภาพระบบ</button>
             </div>
 
             <!-- Tab Content: Approvals -->
@@ -1224,6 +1236,13 @@
                 </div>
             </div>
 
+            <!-- Tab Content: QA & System Health (Loaded by lms-qa.js) -->
+            <div id="tab-qa" class="admin-content hidden bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-slate-200 no-print">
+                <div id="qaModuleRoot" class="space-y-6">
+                    <p class="text-sm text-slate-500 text-center py-8">กำลังโหลดโมดูล QA & สุขภาพระบบ...</p>
+                </div>
+            </div>
+
         </div>
     </div>
 
@@ -1317,7 +1336,7 @@
                         <ol class="list-decimal list-inside space-y-1 text-xs md:text-sm">
                             <li>กด <strong>ลงทะเบียนใช้งานครั้งแรก</strong> กรอกชื่อ-สกุล, เลือกตำแหน่งงาน, ตั้ง Username (ภาษาอังกฤษ/ตัวเลขเท่านั้น) และรหัสผ่าน (6–8 ตัวอักษร)</li>
                             <li>หลังลงทะเบียน บัญชีจะมีโควต้าเริ่มต้นเป็น <strong>0</strong> ต้องรอผู้ดูแลระบบ (Admin) กำหนดโควต้าและกดเปิดใช้งาน (<strong>Activate</strong>) ก่อนจึงจะจองวันลาได้</li>
-                            <li><strong>ความปลอดภัย:</strong> หากกรอกรหัสผ่านผิดครบ 5 ครั้ง ระบบจะระงับการเข้าสู่ระบบชั่วคราว 3 นาที และจะออกจากระบบอัตโนมัติหากไม่ใช้งานเกิน 3 นาที</li>
+                            <li><strong>ความปลอดภัย:</strong> หากกรอกรหัสผ่านผิดครบ 5 ครั้ง ระบบจะระงับการเข้าสู่ระบบชั่วคราว 3 นาที และจะออกจากระบบอัตโนมัติหากไม่ใช้งานเกิน 10 นาที</li>
                             <li><strong>กรณีลืมรหัสผ่าน:</strong> กดปุ่ม <strong>ลืมการเข้าใช้งาน?</strong> ที่หน้าล็อกอิน แล้วกรอก <strong>ชื่อ-สกุล</strong> ที่ลงทะเบียนไว้เพื่อส่งคำขอให้ Admin รีเซ็ตให้ใหม่</li>
                         </ol>
                     </div>
@@ -1483,7 +1502,7 @@
                             <ul class="list-disc list-inside space-y-1.5 text-xs md:text-sm text-slate-700">
                                 <li><strong>บัญชีสมัครใหม่ (Pending Activation):</strong> โควต้าตั้งต้นจะเป็น <strong>0 วัน</strong> และยังไม่สามารถจองลาได้ ต้องรอ Admin ตรวจสอบ กำหนดโควต้า และกดเปิดใช้งาน (<strong>Activate</strong>) ก่อน</li>
                                 <li><strong>เกณฑ์รหัสผ่านและการแก้ไขข้อมูล:</strong> การสมัครใหม่หรือเปลี่ยนรหัสผ่านต้องยาว <strong>6–8 ตัวอักษร</strong> (ผู้ใช้งานเดิมที่ใช้รหัส 4–5 ตัวอักษรยังเข้าสู่ระบบได้ตามปกติและแนะนำให้เปลี่ยนที่เมนู <em>ตั้งค่าการเข้าสู่ระบบ</em>) หากต้องการแก้ <strong>ชื่อ-สกุล หรือตำแหน่งงาน</strong> กรุณาแจ้ง Admin</li>
-                                <li><strong>การป้องกันรหัสผ่านและเซสชัน:</strong> กรอกรหัสผิดครบ <strong>5 ครั้ง</strong> ระบบจะระงับการเข้าสู่ระบบ <strong>3 นาที</strong> พร้อมแจ้งเตือน Admin และระบบจะ <strong>ออกจากระบบอัตโนมัติเมื่อไม่ใช้งานเกิน 3 นาที</strong> (Idle Timeout) กรณีลืมรหัสผ่านให้กด <em>ลืมการเข้าใช้งาน?</em> ที่หน้าล็อกอินแล้วระบุ <strong>ชื่อ-สกุล</strong> เพื่อแจ้ง Admin รีเซ็ตให้</li>
+                                <li><strong>การป้องกันรหัสผ่านและเซสชัน:</strong> กรอกรหัสผิดครบ <strong>5 ครั้ง</strong> ระบบจะระงับการเข้าสู่ระบบ <strong>3 นาที</strong> พร้อมแจ้งเตือน Admin และระบบจะ <strong>ออกจากระบบอัตโนมัติเมื่อไม่ใช้งานเกิน 10 นาที</strong> (Idle Timeout) กรณีลืมรหัสผ่านให้กด <em>ลืมการเข้าใช้งาน?</em> ที่หน้าล็อกอินแล้วระบุ <strong>ชื่อ-สกุล</strong> เพื่อแจ้ง Admin รีเซ็ตให้</li>
                                 <li><strong>ระบบจดจำอุปกรณ์ (Trusted Device) & แป้นพิมพ์สุ่ม 4 หลัก:</strong>
                                     <br><span class="ml-4 inline-block">📱 <strong>เข้าผ่านไอคอนหน้าจอโฮม (ติดตั้งเป็นแอป):</strong> ยืนยันรหัสสุ่ม 4 หลัก <strong>เพียงครั้งเดียว</strong> เพื่อจดจำเครื่อง จากนั้นทำรายการได้ทันทีไม่ต้องกรอกซ้ำ</span>
                                     <br><span class="ml-4 inline-block">🌐 <strong>เข้าผ่านลิงก์ใน LINE / เบราว์เซอร์ทั่วไป:</strong> ระบบจะถือเป็นโหมดชั่วคราว (ไม่จดจำเครื่อง) จะให้ยืนยันรหัสสุ่ม 4 หลัก <strong>ทุกครั้งก่อนบันทึกข้อมูล</strong> และส่งแจ้งเตือนไปที่ Admin เพื่อป้องกันผู้อื่นแอบใช้บัญชี</span>
@@ -2083,6 +2102,7 @@
 <script>
         (function initMobileBottomNavSync() {
             const syncPairs = [
+                { src: 'myLeaveHistoryBtn', dst: 'mobNavHistoryBtn', copyText: false },
                 { src: 'userMessageBoxBtn', dst: 'mobNavChatBtn', copyText: false },
                 { src: 'chatUnreadBadge', dst: 'mobNavChatBadge', copyText: true },
                 { src: 'announcementUnreadDot', dst: 'mobNavAnnounceDot', copyText: false },
@@ -2164,7 +2184,7 @@
         const SECURITY_SALT = 'LMS_SEC_SALT_#2026_@V57';
         const MAX_LOGIN_ATTEMPTS = 5;
         const LOCKOUT_DURATION_MS = 3 * 60 * 1000; // 3 นาที
-        const MAX_LOGS_COUNT = 500;
+        const MAX_LOGS_COUNT = 200;
         const LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 วัน
         const THREE_YEARS_MS = 3 * 365 * 24 * 60 * 60 * 1000; // 3 ปี
 	const CHAT_RETENTION_MS = 15 * 24 * 60 * 60 * 1000; // 15 วัน
@@ -2388,11 +2408,21 @@
             showToast('ล้างการจดจำอุปกรณ์นี้แล้ว (เข้าผ่านไอคอนหน้าจอโฮมรอบหน้าจะให้ยืนยันใหม่)', 'success');
         }
 
-	// --- [เพิ่มใหม่] IDLE TIMEOUT (ตัดเซสชันอัตโนมัติเมื่อไม่ใช้งานเกิน 3 นาที) --- //
-        const IDLE_TIMEOUT_MS = 3 * 60 * 1000; // 3 นาที
+	// --- IDLE TIMEOUT (ตัดเซสชันอัตโนมัติเมื่อไม่ใช้งานเกิน 10 นาที) --- //
+        const IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 นาที
         let idleTimeoutTimer = null;
         let idleEventsBound = false;
         let lastActivityAt = 0;
+        let lastSessionSaveAt = 0;
+
+        function touchActiveSession(force = false) {
+            if (!currentUser) return;
+            const now = Date.now();
+            if (force || (now - lastSessionSaveAt) > 15000) {
+                localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: currentUser.id, lastActive: now }));
+                lastSessionSaveAt = now;
+            }
+        }
 
         function checkIdleExpired() {
             if (!currentUser || !lastActivityAt) return false;
@@ -2411,6 +2441,7 @@
             }
             if (!currentUser) return;
             lastActivityAt = Date.now();
+            touchActiveSession(false);
             idleTimeoutTimer = setTimeout(() => {
                 if (currentUser) {
                     logout(true);
@@ -2420,12 +2451,15 @@
 
         function startIdleMonitor() {
             lastActivityAt = Date.now();
+            touchActiveSession(true);
             if (!idleEventsBound) {
                 ['click', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
                     window.addEventListener(evt, resetIdleTimer, { passive: true });
                 });
                 document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'visible') {
+                    if (document.visibilityState === 'hidden') {
+                        touchActiveSession(true);
+                    } else if (document.visibilityState === 'visible') {
                         checkIdleExpired();
                     }
                 });
@@ -2977,13 +3011,35 @@
                 })
             );
 
-            // 3. Transfers
-            activeListeners.push(
-                fs.collection(COL.TRANSFERS).onSnapshot((snapshot) => {
-                    db.transfers = snapshot.docs.map(doc => doc.data());
+            // 3. Transfers (Admin โหลดทั้งหมด / User โหลดเฉพาะรายการที่เกี่ยวกับตัวเอง)
+            if (currentUser.role === 'admin') {
+                activeListeners.push(
+                    fs.collection(COL.TRANSFERS).onSnapshot((snapshot) => {
+                        db.transfers = snapshot.docs.map(doc => doc.data());
+                        if (currentUser) syncActiveViews();
+                    })
+                );
+            } else {
+                let toMeMap = new Map();
+                let fromMeMap = new Map();
+                const mergeUserTransfers = () => {
+                    const merged = new Map([...toMeMap, ...fromMeMap]);
+                    db.transfers = Array.from(merged.values());
                     if (currentUser) syncActiveViews();
-                })
-            );
+                };
+                activeListeners.push(
+                    fs.collection(COL.TRANSFERS).where('toId', '==', currentUser.id).onSnapshot((snapshot) => {
+                        toMeMap = new Map(snapshot.docs.map(doc => [doc.id, doc.data()]));
+                        mergeUserTransfers();
+                    })
+                );
+                activeListeners.push(
+                    fs.collection(COL.TRANSFERS).where('fromId', '==', currentUser.id).onSnapshot((snapshot) => {
+                        fromMeMap = new Map(snapshot.docs.map(doc => [doc.id, doc.data()]));
+                        mergeUserTransfers();
+                    })
+                );
+            }
 
             // 3.5 Daily Assignments (โหลดเฉพาะย้อนหลัง 7 วัน)
             const assignCutoff = getLocalDateStr(new Date(getSystemNow() - DAILY_ASSIGN_WINDOW_MS));
@@ -3033,7 +3089,7 @@
             // 5. Group Chat (เฉพาะนักรังสีการแพทย์ และ Admin)
             if (canAccessGroupChat(currentUser)) {
                 activeListeners.push(
-                    fs.collection(COL.MESSAGES).orderBy('timestamp', 'desc').limit(200).onSnapshot((snapshot) => {
+                    fs.collection(COL.MESSAGES).orderBy('timestamp', 'desc').limit(50).onSnapshot((snapshot) => {
                         db.messages = snapshot.docs.map(doc => doc.data());
                         if (currentUser) {
                             updateChatUnreadBadge();
@@ -3099,8 +3155,9 @@
             const unsubAuthRestore = auth.onAuthStateChanged(async (fbUser) => {
                 unsubAuthRestore();
                 try {
-                    const savedSession = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
-                    if (savedSession && savedSession.userId && fbUser && !currentUser) {
+                    const savedSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+                    const isWithinTimeout = savedSession && savedSession.lastActive && ((Date.now() - savedSession.lastActive) < IDLE_TIMEOUT_MS);
+                    if (savedSession && savedSession.userId && isWithinTimeout && fbUser && !currentUser) {
                         const userDoc = await withFsTimeout(fs.collection(COL.USERS).doc(savedSession.userId).get(), 8000);
                         if (userDoc.exists) {
                             const u = userDoc.data();
@@ -3108,14 +3165,15 @@
                             if (!u.jobTitle) u.jobTitle = u.role === 'admin' ? 'admin' : 'นักรังสีการแพทย์';
                             if (u.isActive === undefined) u.isActive = true;
                             currentUser = u;
+                            touchActiveSession(true);
                             startUserListeners();
                             showApp();
                             return;
                         }
                     }
-                    sessionStorage.removeItem(SESSION_KEY);
+                    localStorage.removeItem(SESSION_KEY);
                 } catch (e) {
-                    sessionStorage.removeItem(SESSION_KEY);
+                    localStorage.removeItem(SESSION_KEY);
                 }
             });
         }
@@ -3268,6 +3326,7 @@
                 if (currentAdminTab === 'holidays') loadHolidays();
                 if (currentAdminTab === 'reports' && !document.getElementById('printArea').classList.contains('hidden')) previewReport();
                 if (currentAdminTab === 'logs') loadLogs();
+                if (currentAdminTab === 'qa' && window.LMS_QA) LMS_QA.renderAll();
             }
 	    if (document.getElementById('convertModal') && !document.getElementById('convertModal').classList.contains('hidden')) {
                 updateConvertPreview();
@@ -4925,7 +4984,7 @@
             await syncUserAuthRecord(matchedUser, authCred.user);
             saveLockoutState({ attempts: 0, lockedUntil: 0 });
             currentUser = matchedUser;
-            sessionStorage.setItem(SESSION_KEY, JSON.stringify({ userId: matchedUser.id }));
+            localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: matchedUser.id, lastActive: Date.now() }));
             const sysNowDate = getSystemDateObj();
             currentViewDate = new Date(sysNowDate.getFullYear(), sysNowDate.getMonth(), 1);
             clearLoginInputs();
@@ -4977,7 +5036,7 @@
 
         async function logout(isIdleTimeout = false) {
             stopIdleMonitor();
-            await addLog(isIdleTimeout ? `ระบบตัดเซสชันอัตโนมัติ (ไม่มีการใช้งานเกิน 3 นาที)` : `ออกจากระบบ`);
+            await addLog(isIdleTimeout ? `ระบบตัดเซสชันอัตโนมัติ (ไม่มีการใช้งานเกิน 10 นาที)` : `ออกจากระบบ`);
             stopUserListeners();
             try { await auth.signOut(); } catch (_) {}
             currentUser = null;
@@ -4985,7 +5044,7 @@
             hasCheckedAutoAnnouncement = false;
             activeAdminOperator = null;
             sessionStorage.removeItem(ADMIN_OP_SESSION_KEY);
-            sessionStorage.removeItem(SESSION_KEY);
+            localStorage.removeItem(SESSION_KEY);
             [
                 'adminVerifyModal', 'deviceSecurityModal',
                 'myLeaveHistoryModal', 'maintenanceOverlay', 'userAccountModal',
@@ -5006,7 +5065,7 @@
             clearLoginInputs();
             checkLoginLockout();
             if (isIdleTimeout) {
-                showToast('ออกจากระบบอัตโนมัติ เนื่องจากไม่มีการใช้งานเกิน 3 นาที', 'warning');
+                showToast('ออกจากระบบอัตโนมัติ เนื่องจากไม่มีการใช้งานเกิน 10 นาที', 'warning');
             }
         }
 
@@ -5109,8 +5168,12 @@
             const menu = document.getElementById('mobileNavDropdown');
             const accBtn = document.getElementById('mobileUserAccountBtn');
             if (!menu) return;
-            if (accBtn && currentUser) {
-                accBtn.classList.toggle('hidden', currentUser.role === 'admin');
+            if (currentUser) {
+                const nameEl = document.getElementById('mobileMenuUserName');
+                const roleEl = document.getElementById('mobileMenuUserRole');
+                if (nameEl) nameEl.textContent = (currentUser.role === 'admin' && activeAdminOperator) ? `${currentUser.name} (${activeAdminOperator})` : currentUser.name;
+                if (roleEl) roleEl.textContent = currentUser.role === 'admin' ? 'ผู้ดูแลระบบ (Admin)' : (currentUser.jobTitle || '-');
+                if (accBtn) accBtn.classList.toggle('hidden', currentUser.role === 'admin');
             }
             if (forceState === false) menu.classList.add('hidden');
             else menu.classList.toggle('hidden');
@@ -6191,6 +6254,7 @@
             if(tabName === 'settings') loadSettings();
             if(tabName === 'reports') loadReportsData();
             if(tabName === 'logs') loadLogs();
+            if(tabName === 'qa' && window.LMS_QA) LMS_QA.renderAll();
         }
 
         // Admin: Security Alerts & Access Reset
@@ -8220,7 +8284,7 @@
                         }
                     }
                     localStorage.removeItem(LOCKOUT_KEY);
-                    sessionStorage.removeItem(SESSION_KEY);
+                    localStorage.removeItem(SESSION_KEY);
                     sessionStorage.removeItem(ADMIN_OP_SESSION_KEY);
                     try { await auth.signOut(); } catch (_) {}
                     alert('รีเซ็ตระบบเรียบร้อย ระบบจะทำการโหลดหน้าเว็บใหม่');
@@ -8252,7 +8316,7 @@
                     const e = document.getElementById('logEndDate').value;
                     statusText.textContent = `แสดงข้อมูลจาก Cloud ช่วงวันที่ ${formatDateStr(s)} ถึง ${formatDateStr(e)} (พบ ${list.length} รายการ)`;
                 } else {
-                    statusText.textContent = `แสดงประวัติล่าสุดสูงสุด 500 รายการ ย้อนหลัง 30 วัน (พบ ${list.length} รายการ)`;
+                    statusText.textContent = `แสดงประวัติล่าสุดสูงสุด ${MAX_LOGS_COUNT} รายการ ย้อนหลัง 30 วัน (พบ ${list.length} รายการ)`;
                 }
             }
 
@@ -9193,5 +9257,6 @@
 <script src="./xray-pet.js?v=2"></script>
 <script src="./xray-brain.js?v=3"></script>
 <script src="./xray-world.js?v=2"></script>
+<script src="./lms-qa.js?v=1"></script>
 </body>
 </html>

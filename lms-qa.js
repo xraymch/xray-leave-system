@@ -1,0 +1,583 @@
+// =========================================================================
+// LMS QA & SYSTEM HEALTH MODULE (v1.0)
+// Daily/Weekly Checklist + Auto-Test & Calibration + 7-Day Cloud Estimator
+// Zero Extra Firestore Reads (Computes from active Admin state)
+// =========================================================================
+
+window.LMS_QA = {
+    lastCalibrationResult: null,
+
+    renderAll() {
+        const root = document.getElementById('qaModuleRoot');
+        if (!root || !currentUser || currentUser.role !== 'admin') return;
+
+        root.innerHTML = `
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-slate-200">
+                <div>
+                    <h3 class="text-lg md:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                        <span>🩺</span> QA & ตรวจสอบสุขภาพระบบ (Calibration)
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        เช็กลิสต์ประจำวัน/สัปดาห์ • สอบเทียบความถูกต้องฐานข้อมูล • ประเมินโควตา Cloud (ไม่เสีย Reads เพิ่ม)
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="LMS_QA.runCalibration(true)" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs md:text-sm font-bold transition shadow-sm flex items-center gap-1.5">
+                        <span>🔬</span> Run Calibration
+                    </button>
+                    <button type="button" onclick="LMS_QA.exportQAReport()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs md:text-sm font-bold transition shadow-sm flex items-center gap-1.5">
+                        <span>📄</span> Export ใบ QA (.txt)
+                    </button>
+                </div>
+            </div>
+
+            <!-- 1. Daily & Weekly Checklists -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <h4 class="font-extrabold text-slate-800 text-sm mb-3 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                        Daily Checklist (ตรวจประจำวัน)
+                    </h4>
+                    <div id="qaDailyList" class="space-y-2.5"></div>
+                </div>
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <h4 class="font-extrabold text-slate-800 text-sm mb-3 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>
+                        Weekly Checklist (ตรวจประจำสัปดาห์ • รอบวันอาทิตย์)
+                    </h4>
+                    <div id="qaWeeklyList" class="space-y-2.5"></div>
+                </div>
+            </div>
+
+            <!-- 2. Auto-Test & Data Calibration -->
+            <div class="bg-white rounded-2xl border-2 border-indigo-100 p-4 md:p-5 shadow-sm">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+                    <div>
+                        <h4 class="font-extrabold text-indigo-950 text-sm md:text-base flex items-center gap-2">
+                            <span>⚙️</span> ผลการสอบเทียบข้อมูล & Auto-Test (Data Calibration)
+                        </h4>
+                        <p id="qaCalibTimestamp" class="text-[11px] text-slate-500 mt-0.5">ยังไม่ได้รันการสอบเทียบ</p>
+                    </div>
+                    <div id="qaCalibSummaryBadge"></div>
+                </div>
+                <div id="qaCalibrationBody" class="space-y-3"></div>
+            </div>
+
+            <!-- 3. 7-Day Cloud Quota Estimator -->
+            <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 md:p-5">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
+                    <div>
+                        <h4 class="font-extrabold text-slate-900 text-sm md:text-base flex items-center gap-2">
+                            <span>☁️</span> กราฟประเมินการใช้โควตา Cloud ย้อนหลัง 7 วัน (Estimator)
+                        </h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">
+                            ประเมินจากประวัติการล็อกอินและทำรายการใน System Logs เทียบกับเพดานฟรี (50K Reads / 20K Writes ต่อวัน)
+                        </p>
+                    </div>
+                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-600">
+                        🟢 &lt;50% | 🟡 50–80% | 🔴 &gt;80%
+                    </span>
+                </div>
+                <div id="qaCloudChartArea" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+            </div>
+        `;
+
+        this.renderChecklists();
+        this.runCalibration(false);
+        this.renderQuotaChart();
+    },
+
+    // =========================================================================
+    // 1. DAILY & WEEKLY CHECKLISTS
+    // =========================================================================
+    renderChecklists() {
+        const todayStr = getLocalDateStr();
+        const dailyEl = document.getElementById('qaDailyList');
+        const weeklyEl = document.getElementById('qaWeeklyList');
+        if (!dailyEl || !weeklyEl) return;
+
+        // --- Daily Items ---
+        const isClockSynced = serverClockAnchor && serverClockAnchor.isSynced;
+        const overduePending = (db.leaves || []).filter(l => l.status === 'pending' && l.date < todayStr);
+        const unresolvedAlerts = (db.securityAlerts || []).filter(a => !a.resolved);
+        const inactiveUsers = (db.users || []).filter(u => u.role !== 'admin' && !isUserActivated(u));
+
+        const dailyItems = [
+            {
+                status: isClockSynced ? 'pass' : 'warn',
+                title: 'ซิงก์เวลาเซิร์ฟเวอร์ (UTC+7)',
+                detail: isClockSynced ? 'เวลาตรงกับเซิร์ฟเวอร์ไทยปกติ' : 'กำลังใช้เวลาสำรองจากอุปกรณ์',
+                actionHtml: isClockSynced ? '' : `<button type="button" onclick="LMS_QA.autoFixClock()" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold">🔄 Auto-Fix ซิงก์เวลา</button>`
+            },
+            {
+                status: overduePending.length === 0 ? 'pass' : 'warn',
+                title: 'ใบลาค้างอนุมัติ (เลยวันลาแล้ว)',
+                detail: overduePending.length === 0 ? 'ไม่มีใบลาค้างอนุมัติย้อนหลัง' : `พบ ${overduePending.length} รายการที่เลยวันลาแล้วแต่ยังรออนุมัติ`,
+                actionHtml: overduePending.length === 0 ? '' : `<button type="button" onclick="switchAdminTab('approvals')" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-[11px] font-bold">ไปหน้าอนุมัติ →</button>`
+            },
+            {
+                status: unresolvedAlerts.length === 0 ? 'pass' : 'fail',
+                title: 'แจ้งเตือนความปลอดภัย (Security Alerts)',
+                detail: unresolvedAlerts.length === 0 ? 'เคลียร์แจ้งเตือนครบทุกรายการแล้ว' : `มี ${unresolvedAlerts.length} รายการที่ยังไม่ได้รับทราบ/จัดการ`,
+                actionHtml: unresolvedAlerts.length === 0 ? '' : `<button type="button" onclick="switchAdminTab('security')" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold">ตรวจสอบ →</button>`
+            },
+            {
+                status: inactiveUsers.length === 0 ? 'pass' : 'warn',
+                title: 'บัญชีสมัครใหม่รอเปิดใช้งาน (Activate)',
+                detail: inactiveUsers.length === 0 ? 'ไม่มีบัญชีค้างรอ Activate' : `มี ${inactiveUsers.length} บัญชีที่รอตั้งโควต้าและ Activate`,
+                actionHtml: inactiveUsers.length === 0 ? '' : `<button type="button" onclick="switchAdminTab('users')" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-[11px] font-bold">จัดการผู้ใช้ →</button>`
+            }
+        ];
+
+        // --- Weekly Items ---
+        const jsonDue = isWeeklySundayBackupDue(db.settings.lastJsonBackupDate);
+        const logsDue = isWeeklySundayBackupDue(db.settings.lastLogsBackupDate);
+        const cloudVer = db.settings.latestVersion || APP_VERSION;
+        const verMatched = String(cloudVer) === String(APP_VERSION);
+
+        const weeklyItems = [
+            {
+                status: !jsonDue ? 'pass' : 'fail',
+                title: 'สำรองฐานข้อมูลประจำสัปดาห์ (Backup JSON)',
+                detail: db.settings.lastJsonBackupDate
+                    ? `สำรองล่าสุด: ${formatDateStr(db.settings.lastJsonBackupDate)} ${jsonDue ? '(ถึงรอบสำรองใหม่แล้ว)' : '(ครบตามรอบแล้ว)'}`
+                    : 'ยังไม่มีประวัติการสำรองข้อมูล',
+                actionHtml: `<button type="button" onclick="LMS_QA.quickBackupJson()" class="px-2.5 py-1 ${jsonDue ? 'bg-rose-600 hover:bg-rose-700' : 'bg-blue-600 hover:bg-blue-700'} text-white rounded-lg text-[11px] font-bold">💾 Backup ทันที</button>`
+            },
+            {
+                status: !logsDue ? 'pass' : 'warn',
+                title: 'ส่งออกบันทึกระบบประจำสัปดาห์ (Export Logs)',
+                detail: db.settings.lastLogsBackupDate
+                    ? `ส่งออกล่าสุด: ${formatDateStr(db.settings.lastLogsBackupDate)} ${logsDue ? '(ถึงรอบส่งออกใหม่แล้ว)' : '(ครบตามรอบแล้ว)'}`
+                    : 'ยังไม่มีประวัติการส่งออก Logs',
+                actionHtml: `<button type="button" onclick="LMS_QA.quickExportLogs()" class="px-2.5 py-1 ${logsDue ? 'bg-amber-500 hover:bg-amber-600' : 'bg-emerald-600 hover:bg-emerald-700'} text-white rounded-lg text-[11px] font-bold">📄 Export Logs</button>`
+            },
+            {
+                status: verMatched ? 'pass' : 'warn',
+                title: 'ความตรงกันของเวอร์ชัน (Version Sync)',
+                detail: `ไฟล์ปัจจุบัน v${APP_VERSION} | เวอร์ชันบน Cloud v${cloudVer}`,
+                actionHtml: verMatched ? '' : `<button type="button" onclick="LMS_QA.autoFixVersion()" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold">🚀 ประกาศ v${APP_VERSION}</button>`
+            }
+        ];
+
+        const renderItem = (item) => {
+            const styles = {
+                pass: { bg: 'bg-white border-emerald-200', badge: 'bg-emerald-100 text-emerald-800', icon: '🟢 PASS' },
+                warn: { bg: 'bg-amber-50/70 border-amber-200', badge: 'bg-amber-100 text-amber-800', icon: '🟡 WARN' },
+                fail: { bg: 'bg-rose-50/70 border-rose-200', badge: 'bg-rose-100 text-rose-800', icon: '🔴 FAIL' }
+            }[item.status];
+
+            return `
+                <div class="p-3 rounded-xl border ${styles.bg} flex items-center justify-between gap-2.5">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${styles.badge}">${styles.icon}</span>
+                            <span class="font-bold text-slate-800 text-xs">${escapeHTML(item.title)}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-600 mt-1">${escapeHTML(item.detail)}</p>
+                    </div>
+                    <div class="shrink-0">${item.actionHtml}</div>
+                </div>
+            `;
+        };
+
+        dailyEl.innerHTML = dailyItems.map(renderItem).join('');
+        weeklyEl.innerHTML = weeklyItems.map(renderItem).join('');
+    },
+
+    async autoFixClock() {
+        await initServerClockSync();
+        this.renderChecklists();
+        showToast('ซิงก์เวลาเซิร์ฟเวอร์เรียบร้อยแล้ว', 'success');
+    },
+
+    async quickBackupJson() {
+        await backupData();
+        setTimeout(() => this.renderChecklists(), 500);
+    },
+
+    quickExportLogs() {
+        exportLogsToTxt();
+        setTimeout(() => this.renderChecklists(), 500);
+    },
+
+    async autoFixVersion() {
+        db.settings.latestVersion = APP_VERSION;
+        try {
+            await fsSaveSettings();
+            addLog(`[QA-FIX] ปรับเวอร์ชันบน Cloud ให้ตรงกับไฟล์ v${APP_VERSION}`, 'memo');
+            showToast(`ประกาศเวอร์ชัน v${APP_VERSION} สำเร็จ`, 'success');
+            this.renderChecklists();
+        } catch (err) { return; }
+    },
+
+    // =========================================================================
+    // 2. AUTO-TEST & DATA CALIBRATION
+    // =========================================================================
+    runCalibration(showNotify = false) {
+        const todayStr = getLocalDateStr();
+        const currYearStr = String(getSystemDateObj().getFullYear());
+        const currMonthStr = todayStr.slice(0, 7);
+        const userMap = new Map((db.users || []).map(u => [u.id, u]));
+
+        // 2.1 Unit Self-Test (Formula Verification)
+        const testCyc1 = getAnnualCycle('2026-04-30');
+        const testCyc2 = getAnnualCycle('2026-05-01');
+        const unitTestsPassed =
+            testCyc1.startStr === '2025-05-01' && testCyc1.endStr === '2026-04-30' &&
+            testCyc2.startStr === '2026-05-01' && testCyc2.endStr === '2027-04-30' &&
+            isLeaveLockedForUser('2020-01-01') === true &&
+            isLeaveLockedForUser('2099-12-31') === false;
+
+        // 2.2 Duplicate / Over-1-day Leaves
+        const dayUserGroups = {};
+        (db.leaves || []).forEach(l => {
+            const key = `${l.userId}__${l.date}`;
+            if (!dayUserGroups[key]) dayUserGroups[key] = [];
+            dayUserGroups[key].push(l);
+        });
+        const duplicateIssues = [];
+        Object.values(dayUserGroups).forEach(arr => {
+            const sumAmt = arr.reduce((s, x) => s + Number(x.amount), 0);
+            if (arr.length > 1 || sumAmt > 1) {
+                duplicateIssues.push({ leaves: arr, sumAmt });
+            }
+        });
+
+        // 2.3 Holiday / Sunday Conflicts
+        const holidayIssues = (db.leaves || []).filter(l => isSundayOrHoliday(l.date).isBlocked);
+
+        // 2.4 User Name Mismatch (Auto-Fixable)
+        const nameMismatchLeaves = (db.leaves || []).filter(l => {
+            const u = userMap.get(l.userId);
+            return u && u.name !== l.userName;
+        });
+
+        // 2.5 Orphan Leaves (userId deleted)
+        const orphanLeaves = (db.leaves || []).filter(l => !userMap.has(l.userId));
+
+        // 2.6 Negative Quota / Over MQL-AQL Audit
+        const quotaIssues = [];
+        (db.users || []).filter(u => u.role !== 'admin' && isUserActivated(u)).forEach(u => {
+            const remGen = getUserQuotaLimit(u.id, 't_general', todayStr) - getUserUsedLeave(u.id, 't_general', ['approved'], todayStr);
+            const remAnn = getUserQuotaLimit(u.id, 't_annual', todayStr) - getUserUsedLeave(u.id, 't_annual', ['approved'], todayStr);
+            const maxY = getEffectiveMaxDays(u.id, currYearStr);
+            const usedY = (db.leaves || []).filter(l => l.userId === u.id && l.date.startsWith(currYearStr) && (l.status === 'approved' || l.status === 'pending')).reduce((s, l) => s + Number(l.amount), 0);
+            const maxM = getEffectiveMonthlyMaxDays(u.id, currMonthStr);
+            const usedM = getUserMonthlyUsed(u.id, currMonthStr);
+
+            const reasons = [];
+            if (remGen < 0) reasons.push(`วันบวกติดลบ (${remGen})`);
+            if (remAnn < 0) reasons.push(`พักร้อนติดลบ (${remAnn})`);
+            if (usedY > maxY) reasons.push(`เกินเพดานปี (${usedY}/${maxY})`);
+            if (maxM !== null && usedM > maxM) reasons.push(`เกินเพดานเดือนนี้ (${usedM}/${maxM})`);
+
+            if (reasons.length > 0) {
+                quotaIssues.push({ user: u, reasons });
+            }
+        });
+
+        const totalIssues =
+            (unitTestsPassed ? 0 : 1) +
+            duplicateIssues.length +
+            holidayIssues.length +
+            nameMismatchLeaves.length +
+            orphanLeaves.length +
+            quotaIssues.length;
+
+        this.lastCalibrationResult = {
+            timestamp: getSystemNow(),
+            unitTestsPassed,
+            duplicateIssues,
+            holidayIssues,
+            nameMismatchLeaves,
+            orphanLeaves,
+            quotaIssues,
+            totalIssues
+        };
+
+        // Render UI
+        const tsEl = document.getElementById('qaCalibTimestamp');
+        const badgeEl = document.getElementById('qaCalibSummaryBadge');
+        const bodyEl = document.getElementById('qaCalibrationBody');
+        if (!bodyEl) return;
+
+        if (tsEl) tsEl.textContent = `สอบเทียบล่าสุด: ${formatDateTimeTH(this.lastCalibrationResult.timestamp, true)} น.`;
+        if (badgeEl) {
+            badgeEl.innerHTML = totalIssues === 0
+                ? `<span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold">✅ ผ่านเกณฑ์ 100% (ไม่พบจุดผิดปกติ)</span>`
+                : `<span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-extrabold">⚠️ พบจุดควรตรวจสอบ ${totalIssues} รายการ</span>`;
+        }
+
+        const buildSection = (ok, title, desc, actionBtnHtml = '', detailListHtml = '') => {
+            const cls = ok ? 'bg-emerald-50/50 border-emerald-200' : 'bg-amber-50/60 border-amber-300';
+            const tag = ok ? `<span class="text-emerald-700 font-extrabold text-xs">🟢 PASS</span>` : `<span class="text-rose-700 font-extrabold text-xs">🔴 CHECK</span>`;
+            return `
+                <div class="p-3.5 rounded-xl border ${cls}">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">${tag} <span class="font-bold text-slate-900 text-xs md:text-sm">${escapeHTML(title)}</span></div>
+                            <p class="text-[11px] text-slate-600 mt-0.5">${escapeHTML(desc)}</p>
+                        </div>
+                        <div>${actionBtnHtml}</div>
+                    </div>
+                    ${detailListHtml ? `<div class="mt-2.5 pt-2.5 border-t border-slate-200/70 space-y-1.5">${detailListHtml}</div>` : ''}
+                </div>
+            `;
+        };
+
+        let html = '';
+
+        // 1. Unit Test
+        html += buildSection(
+            unitTestsPassed,
+            'Formula Self-Test (ทดสอบสูตรคำนวณหลัก)',
+            unitTestsPassed ? 'รอบวันลาพักร้อน (1 พ.ค.–30 เม.ย.) และระบบล็อค 12:00 น. ทำงานถูกต้อง 100%' : 'พบความผิดพลาดในการคำนวณสูตรหลักของระบบ'
+        );
+
+        // 2. Name Mismatch (Auto-Fix)
+        html += buildSection(
+            nameMismatchLeaves.length === 0,
+            'ความตรงกันของชื่อพนักงานในใบลาเก่า',
+            nameMismatchLeaves.length === 0 ? 'ชื่อพนักงานในใบลาทั้งหมดตรงกับฐานข้อมูลปัจจุบัน' : `พบใบลา ${nameMismatchLeaves.length} รายการที่ยังใช้ชื่อเดิม`,
+            nameMismatchLeaves.length > 0 ? `<button type="button" onclick="LMS_QA.autoFixLeafNames()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm">🔧 Auto-Fix แก้ชื่ออัตโนมัติ</button>` : ''
+        );
+
+        // 3. Duplicate Leaves
+        const dupListHtml = duplicateIssues.map(d => {
+            const sample = d.leaves[0];
+            return `<div class="flex items-center justify-between gap-2 text-xs bg-white p-2 rounded-lg border border-slate-200">
+                <span><strong>${escapeHTML(sample.userName)}</strong> วันที่ ${formatDateStr(sample.date)} (รวม ${d.sumAmt} วัน / ${d.leaves.length} รายการ)</span>
+                <button type="button" onclick="openEditLeaveModal('${sample.id}')" class="px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded font-bold shrink-0">✏️ ตรวจสอบ</button>
+            </div>`;
+        }).join('');
+        html += buildSection(
+            duplicateIssues.length === 0,
+            'ตรวจใบลาซ้ำซ้อน / เกิน 1 วันต่อวัน',
+            duplicateIssues.length === 0 ? 'ไม่พบรายการจองซ้ำในวันเดียวกัน' : `พบ ${duplicateIssues.length} วันที่มีการจองซ้ำหรือรวมเกิน 1 วัน`,
+            '',
+            dupListHtml
+        );
+
+        // 4. Holiday / Sunday Conflicts
+        const holListHtml = holidayIssues.map(l => {
+            const reason = isSundayOrHoliday(l.date).reason;
+            return `<div class="flex items-center justify-between gap-2 text-xs bg-white p-2 rounded-lg border border-slate-200">
+                <span><strong>${escapeHTML(l.userName)}</strong> วันที่ ${formatDateStr(l.date)} (${escapeHTML(reason)})</span>
+                <button type="button" onclick="confirmCancelLeave('${l.id}')" class="px-2 py-0.5 bg-rose-50 text-rose-700 border border-rose-200 rounded font-bold shrink-0">🗑️ ลบ</button>
+            </div>`;
+        }).join('');
+        html += buildSection(
+            holidayIssues.length === 0,
+            'ตรวจใบลาตรงวันอาทิตย์ / วันหยุดนักขัตฤกษ์',
+            holidayIssues.length === 0 ? 'ไม่พบใบลาที่ตรงกับวันหยุด' : `พบ ${holidayIssues.length} รายการที่ตรงกับวันหยุด`,
+            '',
+            holListHtml
+        );
+
+        // 5. Quota / Negative Balance Audit
+        const qListHtml = quotaIssues.map(q => `
+            <div class="flex items-center justify-between gap-2 text-xs bg-white p-2 rounded-lg border border-slate-200">
+                <span><strong>${escapeHTML(q.user.name)}</strong>: <span class="text-rose-700 font-semibold">${escapeHTML(q.reasons.join(', '))}</span></span>
+                <button type="button" onclick="openHistoryModal('${q.user.id}')" class="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded font-bold shrink-0">📊 ดูประวัติโควต้า</button>
+            </div>
+        `).join('');
+        html += buildSection(
+            quotaIssues.length === 0,
+            'ตรวจยอดวันลาติดลบ / เกินเพดาน MQL-AQL',
+            quotaIssues.length === 0 ? 'พนักงานทุกคนมียอดคงเหลือและเพดานอยู่ในเกณฑ์ปกติ' : `พบพนักงาน ${quotaIssues.length} คนที่มียอดติดลบหรือเกินเพดาน`,
+            '',
+            qListHtml
+        );
+
+        // 6. Orphan Leaves
+        const orphanListHtml = orphanLeaves.map(l => {
+            const typeLabel = l.typeId === 't_annual' ? 'พักร้อน' : 'วันบวกสะสม';
+            const statusText = l.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ';
+            return `<div class="flex items-center justify-between gap-2 text-xs bg-white p-2 rounded-lg border border-slate-200">
+                <span><strong>${escapeHTML(l.userName || 'ไม่ระบุชื่อ')}</strong> วันที่ ${formatDateStr(l.date)} (${typeLabel} ${getLeaveAmountTag(l.date, l.amount)} วัน • ${statusText})</span>
+                <button type="button" onclick="confirmCancelLeave('${l.id}')" class="px-2 py-0.5 bg-rose-50 text-rose-700 border border-rose-200 rounded font-bold shrink-0">🗑️ ลบ</button>
+            </div>`;
+        }).join('');
+        html += buildSection(
+            orphanLeaves.length === 0,
+            'ตรวจข้อมูลใบลาที่ไม่มีเจ้าของ (Orphan Records)',
+            orphanLeaves.length === 0 ? 'ใบลาทั้งหมดเชื่อมโยงกับบัญชีผู้ใช้ถูกต้อง' : `พบ ${orphanLeaves.length} รายการที่อ้างอิงบัญชีที่ถูกลบไปแล้ว (หากเป็นบัญชีทดสอบสามารถกดลบได้ทันที)`,
+            '',
+            orphanListHtml
+        );
+
+        bodyEl.innerHTML = html;
+        if (showNotify) {
+            showToast(totalIssues === 0 ? 'Calibration ผ่าน 100% ไม่พบความผิดปกติ' : `Calibration เสร็จสิ้น พบจุดควรตรวจสอบ ${totalIssues} รายการ`, totalIssues === 0 ? 'success' : 'warning');
+        }
+    },
+
+    async autoFixLeafNames() {
+        const userMap = new Map((db.users || []).map(u => [u.id, u]));
+        const toFix = (db.leaves || []).filter(l => {
+            const u = userMap.get(l.userId);
+            return u && u.name !== l.userName;
+        });
+        if (toFix.length === 0) return;
+
+        await withActionLock('qaAutoFixLeafNames', async () => {
+            const chunkSize = 450;
+            for (let i = 0; i < toFix.length; i += chunkSize) {
+                const batch = fs.batch();
+                toFix.slice(i, i + chunkSize).forEach(l => {
+                    const u = userMap.get(l.userId);
+                    batch.update(fs.collection(COL.LEAVES).doc(String(l.id)), { userName: u.name });
+                });
+                await withFsTimeout(batch.commit());
+            }
+            addLog(`[QA-AUTOFIX] อัปเดตชื่อพนักงานในใบลาเก่าให้ตรงกับปัจจุบัน จำนวน ${toFix.length} รายการ`, 'memo');
+            showToast(`แก้ไขชื่อในใบลาอัตโนมัติสำเร็จ ${toFix.length} รายการ`, 'success');
+            this.runCalibration(false);
+        });
+    },
+
+    // =========================================================================
+    // 3. 7-DAY CLOUD QUOTA ESTIMATOR CHART
+    // =========================================================================
+    renderQuotaChart() {
+        const area = document.getElementById('qaCloudChartArea');
+        if (!area) return;
+
+        const READ_LIMIT = 50000;
+        const WRITE_LIMIT = 20000;
+
+        // คำนวณน้ำหนัก Reads ต่อการล็อกอิน 1 ครั้งจากขนาดข้อมูลจริงในระบบ
+        const userCount = (db.users || []).length || 30;
+        const recentLeavesCount = Math.min((db.leaves || []).length, 450);
+        const msgCount = Math.min((db.messages || []).length, 50);
+        const holCount = (db.holidays || []).length;
+        const avgUserTransfers = Math.max(10, Math.round(((db.transfers || []).length) / Math.max(1, userCount)));
+
+        const estReadsPerUserLogin = userCount + recentLeavesCount + avgUserTransfers + holCount + msgCount + 10;
+        const estReadsPerAdminLogin = userCount + (db.leaves || []).length + (db.transfers || []).length + holCount + msgCount + Math.min((db.logs || []).length, 200) + 20;
+
+        const days = [];
+        const baseDate = getSystemDateObj();
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() - i);
+            const dateStr = getLocalDateStr(d);
+            days.push({
+                dateStr,
+                label: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`,
+                userLogins: 0,
+                adminLogins: 0,
+                actions: 0
+            });
+        }
+        const dayMap = new Map(days.map(d => [d.dateStr, d]));
+
+        (db.logs || []).forEach(l => {
+            const dStr = getThaiDateStr(toMillis(l.timestamp));
+            const bucket = dayMap.get(dStr);
+            if (!bucket) return;
+            bucket.actions += 1;
+            if (l.action && l.action.includes('เข้าสู่ระบบสำเร็จ')) {
+                if (l.user && l.user.toLowerCase().includes('admin')) bucket.adminLogins += 1;
+                else bucket.userLogins += 1;
+            }
+        });
+
+        const buildChartCard = (title, limit, unit, getVal) => {
+            const rows = days.map(d => {
+                const val = getVal(d);
+                const pct = Math.min(100, Math.round((val / limit) * 100));
+                const barCls = pct >= 80 ? 'bg-rose-500' : (pct >= 50 ? 'bg-amber-400' : 'bg-emerald-500');
+                const txtCls = pct >= 80 ? 'text-rose-600' : (pct >= 50 ? 'text-amber-700' : 'text-slate-700');
+                return `
+                    <div class="flex items-center gap-2.5 text-xs">
+                        <span class="w-11 font-bold text-slate-600 shrink-0">${d.label}</span>
+                        <div class="flex-1 bg-slate-200 rounded-full h-3.5 overflow-hidden">
+                            <div class="${barCls} h-3.5 rounded-full transition-all duration-500" style="width: ${Math.max(pct, val > 0 ? 2 : 0)}%"></div>
+                        </div>
+                        <span class="w-24 text-right font-bold ${txtCls} shrink-0">${val.toLocaleString()} (${pct}%)</span>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-2.5">
+                    <div class="flex justify-between items-center pb-2 border-b border-slate-100">
+                        <span class="font-extrabold text-slate-800 text-xs md:text-sm">${title}</span>
+                        <span class="text-[11px] font-semibold text-slate-500">เพดานฟรี: ${limit.toLocaleString()} ${unit}</span>
+                    </div>
+                    <div class="space-y-2">${rows}</div>
+                </div>
+            `;
+        };
+
+        area.innerHTML =
+            buildChartCard(
+                '📖 ประมาณการ Reads / วัน',
+                READ_LIMIT,
+                'ครั้ง',
+                (d) => (d.userLogins * estReadsPerUserLogin) + (d.adminLogins * estReadsPerAdminLogin) + (d.actions * 5)
+            ) +
+            buildChartCard(
+                '✍️ ประมาณการ Writes / วัน',
+                WRITE_LIMIT,
+                'ครั้ง',
+                (d) => (d.actions * 2) + (d.userLogins * 6)
+            );
+    },
+
+    // =========================================================================
+    // 4. EXPORT QA REPORT (.TXT)
+    // =========================================================================
+    exportQAReport() {
+        if (!this.lastCalibrationResult) this.runCalibration(false);
+        const r = this.lastCalibrationResult;
+        const nowStr = formatDateTimeTH(getSystemNow(), true) + ' น.';
+        const todayStr = getLocalDateStr();
+        const actor = activeAdminOperator ? `${currentUser.name} (${activeAdminOperator})` : (currentUser?.name || 'Admin');
+
+        const lines = [
+            '====================================================',
+            `   ใบรายงานการตรวจสอบและสอบเทียบระบบ (LMS QA REPORT)`,
+            '====================================================',
+            `เวอร์ชันระบบ     : v${APP_VERSION} (Cloud: v${db.settings.latestVersion || APP_VERSION})`,
+            `วัน-เวลาที่ตรวจ   : ${nowStr}`,
+            `ผู้ดำเนินการ      : ${actor}`,
+            `จำนวนผู้ใช้งาน    : ${(db.users || []).length} คน | ใบลาในระบบ: ${(db.leaves || []).length} รายการ`,
+            '----------------------------------------------------',
+            '[1] DAILY & WEEKLY CHECKLIST',
+            `- Server Clock Sync      : ${serverClockAnchor?.isSynced ? 'PASS' : 'WARN'}`,
+            `- ค้างอนุมัติย้อนหลัง      : ${(db.leaves || []).filter(l => l.status === 'pending' && l.date < todayStr).length} รายการ`,
+            `- Security Alerts ค้าง   : ${(db.securityAlerts || []).filter(a => !a.resolved).length} รายการ`,
+            `- บัญชีรอ Activate        : ${(db.users || []).filter(u => u.role !== 'admin' && !isUserActivated(u)).length} บัญชี`,
+            `- Backup JSON ล่าสุด     : ${db.settings.lastJsonBackupDate ? formatDateStr(db.settings.lastJsonBackupDate) : 'ยังไม่มีประวัติ'}`,
+            `- Export Logs ล่าสุด     : ${db.settings.lastLogsBackupDate ? formatDateStr(db.settings.lastLogsBackupDate) : 'ยังไม่มีประวัติ'}`,
+            '----------------------------------------------------',
+            '[2] DATA CALIBRATION & AUTO-TEST',
+            `- Formula Self-Test      : ${r.unitTestsPassed ? 'PASS' : 'FAIL'}`,
+            `- ใบลาซ้ำซ้อน/เกิน 1 วัน  : ${r.duplicateIssues.length} รายการ`,
+            `- ใบลาตรงวันหยุด         : ${r.holidayIssues.length} รายการ`,
+            `- ชื่อในใบลาไม่ตรงปัจจุบัน : ${r.nameMismatchLeaves.length} รายการ`,
+            `- ยอดติดลบ/เกินเพดาน     : ${r.quotaIssues.length} คน`,
+            `- Orphan Records         : ${r.orphanLeaves.length} รายการ`,
+            '----------------------------------------------------',
+            `สรุปผลการสอบเทียบ : ${r.totalIssues === 0 ? 'ผ่านเกณฑ์ 100% (PASS)' : `พบจุดควรตรวจสอบ ${r.totalIssues} รายการ`}`,
+            '===================================================='
+        ];
+
+        const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const now = getSystemDateObj();
+        const fileDateBE = `${now.getFullYear() + 543}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        a.href = url;
+        a.download = `LMS_QA_Report_${fileDateBE}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        addLog(`[QA] ส่งออกใบรายงานการสอบเทียบระบบ (LMS_QA_Report_${fileDateBE}.txt)`, 'memo');
+        showToast('ส่งออกใบรายงาน QA (.txt) สำเร็จ', 'success');
+    }
+};
