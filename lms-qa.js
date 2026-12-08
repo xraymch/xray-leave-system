@@ -82,9 +82,20 @@ window.LMS_QA = {
             </div>
         `;
 
-        this.renderChecklists();
-        this.runCalibration(false);
-        this.renderQuotaChart();
+        try {
+            this.renderChecklists();
+            this.runCalibration(false);
+            this.renderQuotaChart();
+        } catch (err) {
+            console.error('LMS_QA render error:', err);
+            root.innerHTML = `
+                <div class="p-5 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-900 space-y-2">
+                    <div class="font-extrabold text-sm">🔴 โมดูล QA พบข้อผิดพลาดระหว่างประมวลผล</div>
+                    <div class="text-xs font-mono bg-white p-3 rounded-xl border border-rose-200 text-rose-700 break-all">${escapeHTML(err?.message || String(err))}</div>
+                    <button type="button" onclick="LMS_QA.renderAll()" class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold">🔄 ลองโหลดใหม่</button>
+                </div>
+            `;
+        }
     },
 
     // =========================================================================
@@ -97,17 +108,33 @@ window.LMS_QA = {
         if (!dailyEl || !weeklyEl) return;
 
         // --- Daily Items ---
+        const isOnline = navigator.onLine;
         const isClockSynced = serverClockAnchor && serverClockAnchor.isSynced;
-        const overduePending = (db.leaves || []).filter(l => l.status === 'pending' && l.date < todayStr);
+        const offsetSec = (typeof cachedServerOffsetMs === 'number') ? (cachedServerOffsetMs / 1000).toFixed(1) : '0.0';
+        const overduePending = (db.leaves || []).filter(l => l.status === 'pending' && (l.date || '') < todayStr);
         const unresolvedAlerts = (db.securityAlerts || []).filter(a => !a.resolved);
         const inactiveUsers = (db.users || []).filter(u => u.role !== 'admin' && !isUserActivated(u));
 
+        const missingScripts = [];
+        if (typeof XrayML === 'undefined') missingScripts.push('xray-nlp.js');
+        if (typeof XrayAssistant === 'undefined') missingScripts.push('xray-pet.js');
+        if (typeof XrayBrain === 'undefined') missingScripts.push('xray-brain.js');
+        if (typeof XrayWorld === 'undefined') missingScripts.push('xray-world.js');
+
         const dailyItems = [
             {
-                status: isClockSynced ? 'pass' : 'warn',
-                title: 'ซิงก์เวลาเซิร์ฟเวอร์ (UTC+7)',
-                detail: isClockSynced ? 'เวลาตรงกับเซิร์ฟเวอร์ไทยปกติ' : 'กำลังใช้เวลาสำรองจากอุปกรณ์',
-                actionHtml: isClockSynced ? '' : `<button type="button" onclick="LMS_QA.autoFixClock()" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold">🔄 Auto-Fix ซิงก์เวลา</button>`
+                status: isOnline && isClockSynced ? 'pass' : (!isOnline ? 'fail' : 'warn'),
+                title: 'เครือข่าย & ซิงก์เวลาเซิร์ฟเวอร์ (UTC+7)',
+                detail: !isOnline
+                    ? `ออฟไลน์ (ใช้แคชส่วนต่างเวลา ${offsetSec} วินาที)`
+                    : (isClockSynced ? `ออนไลน์ • เวลาตรงกับเซิร์ฟเวอร์ไทย (Offset ${offsetSec}s)` : `ออนไลน์ • รอซิงก์เวลา (ใช้แคช ${offsetSec}s)`),
+                actionHtml: (isOnline && !isClockSynced) ? `<button type="button" onclick="LMS_QA.autoFixClock()" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold">🔄 Auto-Fix ซิงก์เวลา</button>` : ''
+            },
+            {
+                status: missingScripts.length === 0 ? 'pass' : 'fail',
+                title: 'ความสมบูรณ์ของสคริปต์เสริม (Script Health)',
+                detail: missingScripts.length === 0 ? 'โหลดครบทั้ง 4 โมดูล (NLP, Pet, Brain, World)' : `โหลดไม่สำเร็จ: ${missingScripts.join(', ')}`,
+                actionHtml: missingScripts.length === 0 ? '' : `<button type="button" onclick="location.reload()" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold">🔄 รีเฟรช</button>`
             },
             {
                 status: overduePending.length === 0 ? 'pass' : 'warn',
@@ -262,7 +289,7 @@ window.LMS_QA = {
             const remGen = getUserQuotaLimit(u.id, 't_general', todayStr) - getUserUsedLeave(u.id, 't_general', ['approved'], todayStr);
             const remAnn = getUserQuotaLimit(u.id, 't_annual', todayStr) - getUserUsedLeave(u.id, 't_annual', ['approved'], todayStr);
             const maxY = getEffectiveMaxDays(u.id, currYearStr);
-            const usedY = (db.leaves || []).filter(l => l.userId === u.id && l.date.startsWith(currYearStr) && (l.status === 'approved' || l.status === 'pending')).reduce((s, l) => s + Number(l.amount), 0);
+            const usedY = (db.leaves || []).filter(l => l.userId === u.id && (l.date || '').startsWith(currYearStr) && (l.status === 'approved' || l.status === 'pending')).reduce((s, l) => s + Number(l.amount), 0);
             const maxM = getEffectiveMonthlyMaxDays(u.id, currMonthStr);
             const usedM = getUserMonthlyUsed(u.id, currMonthStr);
 
@@ -277,13 +304,20 @@ window.LMS_QA = {
             }
         });
 
+        // 2.7 Invalid Amount / Missing Date Audit (Leaves & Transfers)
+        const invalidDataIssues = [
+            ...(db.leaves || []).filter(l => !l.date || !Number.isFinite(Number(l.amount)) || Number(l.amount) <= 0).map(l => ({ kind: 'ใบลา', id: l.id, label: `${l.userName || '-'} (${l.date || 'ไม่มีวันที่'} / ${l.amount})` })),
+            ...(db.transfers || []).filter(t => !Number.isFinite(Number(t.amount)) || Number(t.amount) <= 0).map(t => ({ kind: 'โควต้า', id: t.id, label: `${t.memo || t.typeId} (${t.amount})` }))
+        ];
+
         const totalIssues =
             (unitTestsPassed ? 0 : 1) +
             duplicateIssues.length +
             holidayIssues.length +
             nameMismatchLeaves.length +
             orphanLeaves.length +
-            quotaIssues.length;
+            quotaIssues.length +
+            invalidDataIssues.length;
 
         this.lastCalibrationResult = {
             timestamp: getSystemNow(),
@@ -293,6 +327,7 @@ window.LMS_QA = {
             nameMismatchLeaves,
             orphanLeaves,
             quotaIssues,
+            invalidDataIssues,
             totalIssues
         };
 
@@ -407,6 +442,20 @@ window.LMS_QA = {
             orphanListHtml
         );
 
+        // 7. Invalid Data (Missing Date / Invalid Amount)
+        const invalidListHtml = invalidDataIssues.map(item => `
+            <div class="text-xs bg-white p-2 rounded-lg border border-slate-200">
+                <span class="font-bold text-rose-700">[${item.kind}]</span> ${escapeHTML(item.label)} <span class="text-slate-400">(${escapeHTML(item.id)})</span>
+            </div>
+        `).join('');
+        html += buildSection(
+            invalidDataIssues.length === 0,
+            'ตรวจความสมบูรณ์ของข้อมูลวันที่และจำนวนวัน (Data Integrity)',
+            invalidDataIssues.length === 0 ? 'ข้อมูลวันที่และจำนวนวันในใบลา/โควต้าครบถ้วนถูกต้อง' : `พบข้อมูลไม่สมบูรณ์ ${invalidDataIssues.length} รายการ`,
+            '',
+            invalidListHtml
+        );
+        
         bodyEl.innerHTML = html;
         if (showNotify) {
             showToast(totalIssues === 0 ? 'Calibration ผ่าน 100% ไม่พบความผิดปกติ' : `Calibration เสร็จสิ้น พบจุดควรตรวจสอบ ${totalIssues} รายการ`, totalIssues === 0 ? 'success' : 'warning');
