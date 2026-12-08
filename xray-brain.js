@@ -21,11 +21,26 @@
     };
 
     const PERSONALITIES = {
-        warm:    { label: 'อ่อนโยน', suffix: 'นะครับ 🤍', tone: 'soft' },
-        funny:   { label: 'สายฮา',   suffix: 'ค้าบผม 😄', tone: 'fun' },
-        calm:    { label: 'สุขุม',    suffix: 'ครับ 🌿',   tone: 'zen' },
-        clingy:  { label: 'ขี้อ้อน',  suffix: 'น้าา 🥺💖', tone: 'cute' }
+        warm:    { label: 'อ่อนโยน',       suffix: 'นะครับ 🤍',    tone: 'soft',  minLv: 1 },
+        funny:   { label: 'สายฮา',         suffix: 'ค้าบผม 😄',    tone: 'fun',   minLv: 1 },
+        calm:    { label: 'สุขุม',          suffix: 'ครับ 🌿',      tone: 'zen',   minLv: 1 },
+        clingy:  { label: 'ขี้อ้อน',        suffix: 'น้าา 🥺💖',    tone: 'cute',  minLv: 1 },
+        wise:    { label: '✨ ปราชญ์รังสี', suffix: 'นะครับท่าน 🌌', tone: 'wise',  minLv: 7 },
+        royal:   { label: '👑 จักรพรรดิ',  suffix: 'พ่ะย่ะค่ะ 👑',  tone: 'royal', minLv: 10 }
     };
+
+    function getPetLevel() {
+        if (!window.XrayAssistant || typeof XrayAssistant.getPetStage !== 'function') return 1;
+        return XrayAssistant.getPetStage().level || 1;
+    }
+
+    function getBrainTier() {
+        const lv = getPetLevel();
+        if (lv >= 10) return { tier: 4, name: 'สมองจักรพรรดิ (MAX)', maxMem: 120, maxReplies: 7, lr: 0.11 };
+        if (lv >= 7)  return { tier: 3, name: 'สมองควอนตัม',        maxMem: 90,  maxReplies: 5, lr: 0.10 };
+        if (lv >= 4)  return { tier: 2, name: 'สมองผู้เชี่ยวชาญ',    maxMem: 75,  maxReplies: 5, lr: 0.095 };
+        return               { tier: 1, name: 'สมองมาตรฐาน',        maxMem: 60,  maxReplies: 5, lr: 0.09 };
+    }
 
     // --- 1. DEEP NEURAL NETWORK (12 -> 16 -> 12 -> 6) WITH MOMENTUM SGD --- //
     const XrayDNN = {
@@ -189,7 +204,8 @@
 
         recordFeedback(targetIdx) {
             if (!this.lastDecision) return;
-            this.train(this.lastDecision.features, targetIdx, 0.09, true);
+            const lr = getBrainTier().lr;
+            this.train(this.lastDecision.features, targetIdx, lr, true);
             this.lastDecision = null;
         },
 
@@ -201,7 +217,8 @@
 
     // --- 2. SEMANTIC FUZZY MEMORY (TRIGRAM COSINE + MULTI-REPLY) --- //
     const XrayMemory = {
-        MAX_ITEMS: 60,
+        getMaxItems() { return getBrainTier().maxMem; },
+        getMaxReplies() { return getBrainTier().maxReplies; },
 
         _trigrams(str) {
             const s = String(str || '').toLowerCase().replace(/[^ก-๙a-z0-9]/g, '');
@@ -230,7 +247,7 @@
         saveList(list) {
             if (!window.XrayAssistant) return;
             const st = XrayAssistant.getPetState();
-            st.customMemory = list.slice(-this.MAX_ITEMS);
+            st.customMemory = list.slice(-this.getMaxItems());
             XrayAssistant.savePetState(st);
         },
 
@@ -243,7 +260,7 @@
             if (existing) {
                 const replies = Array.isArray(existing.rs) ? existing.rs : [existing.r];
                 if (!replies.includes(r)) replies.push(r);
-                existing.rs = replies.slice(-5); // เก็บได้สูงสุด 5 คำตอบต่อ 1 คำถาม
+                existing.rs = replies.slice(-this.getMaxReplies());
                 delete existing.r;
             } else {
                 list.push({ t, rs: [r] });
@@ -293,7 +310,13 @@
             return PERSONALITIES[key] || PERSONALITIES.warm;
         },
         setPersonality(key) {
-            if (!PERSONALITIES[key] || !window.XrayAssistant) return false;
+            const pers = PERSONALITIES[key];
+            if (!pers || !window.XrayAssistant) return false;
+            const lv = getPetLevel();
+            if (pers.minLv && lv < pers.minLv) {
+                showToast(`🔒 นิสัย "${pers.label}" จะปลดล็อกเมื่อน้องถึง Lv.${pers.minLv} ครับ (ตอนนี้ Lv.${lv})`, 'warning');
+                return false;
+            }
             const st = XrayAssistant.getPetState();
             st.personality = key;
             XrayAssistant.savePetState(st);
@@ -521,17 +544,22 @@
                     const ans = Array.isArray(it.rs) ? it.rs.join(' | ') : it.r;
                     return `<div class="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px]">
                         <div class="truncate"><strong>${escapeHTML(it.t)}</strong> → ${escapeHTML(ans)}</div>
-                        <button type="button" onclick="XrayBrain.deleteMemory(${idx})" class="text-rose-600 font-bold px-1.5 shrink-0">ลบ</button>
+                        <button type="button" onclick="XrayBrain.openModal()" class="text-indigo-600 font-bold px-1.5 shrink-0">จัดการ</button>
                     </div>`;
                 }).join('');
-                return wrap(`<div class="font-bold text-indigo-900 mb-1.5">🧠 ความจำส่วนตัว (${list.length}/${XrayMemory.MAX_ITEMS})</div><div class="space-y-1 max-h-48 overflow-y-auto">${rows}</div>`);
+                return wrap(`<div class="font-bold text-indigo-900 mb-1.5">🧠 ความจำส่วนตัว (${list.length}/${XrayMemory.getMaxItems()})</div><div class="space-y-1 max-h-48 overflow-y-auto">${rows}</div>`);
             }
 
             // คำสั่ง: /นิสัย
             if (text.startsWith('/นิสัย')) {
+                const lv = getPetLevel();
                 const btns = Object.entries(PERSONALITIES).map(([k, v]) => {
+                    const locked = v.minLv && lv < v.minLv;
                     const active = XrayProfile.getPersonality().label === v.label;
-                    return `<button type="button" onclick="XrayBrain.setPersonality('${k}')" class="px-2.5 py-1 rounded-xl text-xs font-bold border ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'}">${v.label}</button>`;
+                    const cls = locked
+                        ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                        : (active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50');
+                    return `<button type="button" onclick="XrayBrain.setPersonality('${k}')" class="px-2.5 py-1 rounded-xl text-xs font-bold border ${cls}">${locked ? `🔒 ${v.label} (Lv.${v.minLv})` : v.label}</button>`;
                 }).join('');
                 return wrap(`<div class="font-bold text-indigo-900 mb-1.5">🎭 เลือกนิสัยของน้อง Xray</div><div class="flex flex-wrap gap-1.5">${btns}</div>`);
             }
@@ -540,15 +568,16 @@
             if (text === '/สมอง') {
                 XrayDNN.loadFromPet();
                 const st = XrayAssistant.getPetState();
+                const tier = getBrainTier();
                 const samplePred = XrayDNN.predict('เหนื่อยมากเลยวันนี้ เคสแน่นไปหมด', { score: -3.5 });
                 const probRows = POLICIES.map((pol, i) =>
                     `<div class="flex justify-between text-[11px]"><span>• ${POLICY_LABELS[pol]}</span><strong>${Math.round(samplePred.probs[i] * 100)}%</strong></div>`
                 ).join('');
                 const ss = st.stressStats || { body: 0, social: 0, work: 0, night: 0 };
                 return wrap(`<div class="text-xs space-y-1">
-                    <div class="font-bold text-indigo-900">🧠 Xray-Brain v2.0 (Deep MLP 12→16→12→6)</div>
+                    <div class="font-bold text-indigo-900">🧠 Xray-Brain v2.0 • ${tier.name} (Lv.${getPetLevel()})</div>
                     <div>• นิสัยปัจจุบัน: <strong>${XrayProfile.getPersonality().label}</strong> (พิมพ์ <code>/นิสัย</code> เพื่อเปลี่ยน)</div>
-                    <div>• เรียนรู้จากคุณแล้ว: <strong>${XrayDNN.trainCount} ครั้ง</strong> | คำสอน: <strong>${XrayMemory.getList().length}/${XrayMemory.MAX_ITEMS}</strong></div>
+                    <div>• เรียนรู้จากคุณแล้ว: <strong>${XrayDNN.trainCount} ครั้ง</strong> | คำสอน: <strong>${XrayMemory.getList().length}/${tier.maxMem}</strong></div>
                     <div class="text-[11px] text-slate-500">• สถิติเรื่องที่บ่นบ่อย: งาน ${ss.work} | คนไข้/ทีม ${ss.social} | ล้ากาย ${ss.body} | ดึก ${ss.night}</div>
                     <div class="pt-1 text-[11px] font-bold text-slate-700">จำลองการตัดสินใจ ("เหนื่อยมากเลยวันนี้ เคสแน่นไปหมด"):</div>
                     <div class="p-2 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-0.5">${probRows}</div>
@@ -559,8 +588,8 @@
             if (text === '/โลก' || /(โลกเสมือน|อาชีพอะไร|กระเป๋ามีอะไร|วัตถุดิบเหลือ|ไปสำรวจ|เปิดตลาด)/.test(text)) {
                 return wrap(XrayWorldBridge.buildWorldSummaryHtml(), 'world_status');
             }
-            // ตรวจเช็ก Semantic Custom Memory ก่อน (ไม่ทับคำสั่งวันลา)
-            const isSystemLeaveQuery = /(ลา|โควต้า|คิว|อนุมัติ|ปฏิทิน|รหัส|แอดมิน|admin|วันหยุด|assign|12:00|พักร้อน|วันบวก)/i.test(text);
+            // ตรวจเช็ก Semantic Custom Memory ก่อน (ไม่ทับคำสั่ง / และคำสั่งวันลา)
+            const isSystemLeaveQuery = text.startsWith('/') || /(ลา|โควต้า|คิว|อนุมัติ|ปฏิทิน|รหัส|แอดมิน|admin|วันหยุด|assign|12:00|พักร้อน|วันบวก)/i.test(text);
             if (!isSystemLeaveQuery) {
                 const customReply = XrayMemory.match(text);
                 if (customReply) {
@@ -585,6 +614,23 @@
             XrayDNN.loadFromPet();
         };
 
+        const origShow = XrayAssistant.show.bind(XrayAssistant);
+        XrayAssistant.show = function () {
+            origShow();
+            injectBrainUI();
+            const brainChip = document.getElementById('xrayBrainChipBtn');
+            if (brainChip) brainChip.classList.toggle('hidden', currentUser?.role === 'admin');
+        };
+
+        const origHide = XrayAssistant.hide.bind(XrayAssistant);
+        XrayAssistant.hide = function () {
+            origHide();
+            XrayBrain.closeModal();
+            XrayDNN.W = [];
+            XrayDNN.b = [];
+            XrayDNN.lastDecision = null;
+        };
+
         const origResetPet = XrayAssistant.resetMyPet.bind(XrayAssistant);
         XrayAssistant.resetMyPet = async function () {
             await origResetPet();
@@ -594,7 +640,7 @@
                 renderBrainModal();
             }
         };
-    injectBrainUI();
+        injectBrainUI();
     }
 
     // --- 6. AUTO-INJECT BUTTON & MODAL (ไม่ต้องแก้ index.html) --- //
@@ -625,7 +671,7 @@
                             <!-- เลือกนิสัยน้อง -->
                             <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
                                 <div class="text-xs font-bold text-slate-800 mb-2">🎭 นิสัยของน้อง Xray</div>
-                                <div id="brainPersonalityGrid" class="grid grid-cols-4 gap-1.5"></div>
+                                <div id="brainPersonalityGrid" class="grid grid-cols-3 gap-1.5"></div>
                             </div>
 
                             <!-- ฟอร์มสอนน้องพูด -->
@@ -647,7 +693,7 @@
                             <!-- รายการความจำที่สอนไว้ -->
                             <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
                                 <div class="flex items-center justify-between mb-2">
-                                    <span class="text-xs font-bold text-slate-800">📚 คำที่สอนไว้ (<span id="brainMemCount">0</span>/${XrayMemory.MAX_ITEMS})</span>
+                                    <span class="text-xs font-bold text-slate-800">📚 คำที่สอนไว้ (<span id="brainMemCount">0</span>/<span id="brainMemMax">60</span>)</span>
                                     <span id="brainDnnStat" class="text-[10px] font-semibold text-indigo-600"></span>
                                 </div>
                                 <div id="brainMemList" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
@@ -671,15 +717,23 @@
         const dnnStat = document.getElementById('brainDnnStat');
         if (!pGrid || !memList) return;
 
+        const lv = getPetLevel();
+        const tier = getBrainTier();
         const curLabel = XrayProfile.getPersonality().label;
         pGrid.innerHTML = Object.entries(PERSONALITIES).map(([k, v]) => {
+            const locked = v.minLv && lv < v.minLv;
             const active = curLabel === v.label;
-            return `<button type="button" onclick="XrayBrain.setPersonality('${k}')" class="py-1.5 px-1 rounded-xl text-[11px] font-bold border transition ${active ? 'bg-purple-600 text-white border-purple-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-purple-50'}">${v.label}</button>`;
+            const cls = locked
+                ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                : (active ? 'bg-purple-600 text-white border-purple-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-purple-50');
+            return `<button type="button" onclick="XrayBrain.setPersonality('${k}')" class="py-1.5 px-1 rounded-xl text-[11px] font-bold border transition ${cls}">${locked ? `🔒 Lv.${v.minLv}` : v.label}</button>`;
         }).join('');
 
         const list = XrayMemory.getList();
         if (memCount) memCount.textContent = list.length;
-        if (dnnStat) dnnStat.textContent = `DNN เรียนรู้แล้ว ${XrayDNN.trainCount} ครั้ง`;
+        const memMaxEl = document.getElementById('brainMemMax');
+        if (memMaxEl) memMaxEl.textContent = tier.maxMem;
+        if (dnnStat) dnnStat.textContent = `${tier.name} • เรียนรู้ ${XrayDNN.trainCount} ครั้ง`;
 
         if (list.length === 0) {
             memList.innerHTML = `<div class="text-center text-xs text-slate-400 py-4">ยังไม่มีคำที่สอนไว้ ลองสอนคำแรกด้านบนได้เลย!</div>`;

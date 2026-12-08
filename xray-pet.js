@@ -11,6 +11,8 @@ window.XrayAssistant = {
 
     _chatterTimer: null,
     _chatterHideTimer: null,
+    _cloudSyncVerified: false,
+    _pendingPetInit: false,
 
     show() {
         const el = document.getElementById('xrayFloatingContainer');
@@ -39,6 +41,8 @@ window.XrayAssistant = {
         this._friendsById = {};
         this._visitingFriendId = null;
         this._friendsLastManualRefresh = 0;
+        this._cloudSyncVerified = false;
+        this._pendingPetInit = false;
         this.memory = { lastDateStr: null, lastIntent: null, pendingActions: {}, convTopic: null, convTurns: 0, lastReplies: [] };
     },
 
@@ -330,7 +334,10 @@ window.XrayAssistant = {
         next();
     },
     savePetState(state, skipCloudSync = false) {
-        state.updatedAtMs = Date.now();
+        if ((state.exp || 0) > 0 || (state.ownedItems || []).length > 0 || (state.homeItems || []).length > 0) {
+            delete state.isManualReset;
+        }
+        state.updatedAtMs = typeof getSystemNow === 'function' ? getSystemNow() : Date.now();
         localStorage.setItem(this._petKey(), JSON.stringify(state));
         this.applyPetStageVisual();
         if (!skipCloudSync) this.scheduleCloudPetSync(state);
@@ -340,8 +347,33 @@ window.XrayAssistant = {
         if (exp >= 1400) return { level: 5, name: 'ปรมาจารย์เซน', icon: '👑', trait: 'อบอุ่น • ลึกซึ้ง • สมดุลชีวิต', nextExp: 2500, emote: '💛' };
         if (exp >= 700)  return { level: 4, name: 'ผู้เชี่ยวชาญเฉพาะทาง', icon: '🎖️', trait: 'สุขุม • มั่นคง • คลายกังวล', nextExp: 1400, emote: '🛡️' };
         if (exp >= 300)  return { level: 3, name: 'ผู้ช่วยรังสีรุ่นพี่', icon: '🥽', trait: 'เข้าใจหน้างาน • เพื่อนร่วมเวร', nextExp: 700, emote: '💙' };
-        if (exp >= 100)  return { level: 2, name: 'ผู้ช่วยนักศึกษาฝึกงาน', icon: '🎒', trait: 'กระตือรือร้น • ช่างสังเกต', nextExp: 300, emote: '📝' };
+        if (exp >= 100)   return { level: 2, name: 'ผู้ช่วยนักศึกษาฝึกงาน', icon: '🎒', trait: 'กระตือรือร้น • ช่างสังเกต', nextExp: 300, emote: '📝' };
         return { level: 1, name: 'ผู้ช่วยฝึกหัด', icon: '🍼', trait: 'ไร้เดียงสา • ขี้อ้อน • เชียร์เก่ง', nextExp: 100, emote: '🐾' };
+    },
+    getEvolutionOverlaySvg(level, equipped = {}) {
+        if (level < 7) return '';
+        let svg = '';
+        if (level === 7) {
+            svg += '<path d="M22 48 L4 34 L10 54 L4 64 L22 58 Z M58 48 L76 34 L70 54 L76 64 L58 58 Z" fill="#38bdf8" fill-opacity="0.45" stroke="#0284c7" stroke-width="1.4" stroke-linejoin="round"/>';
+            svg += '<ellipse cx="40" cy="46" rx="36" ry="14" transform="rotate(-12 40 46)" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5 3" opacity="0.75"/>';
+        } else if (level === 8) {
+            svg += '<polygon points="10,28 14,20 18,28 14,36" fill="#67e8f9" stroke="#0891b2" stroke-width="1.2"/><polygon points="62,28 66,20 70,28 66,36" fill="#67e8f9" stroke="#0891b2" stroke-width="1.2"/>';
+            svg += '<polygon points="6,54 11,46 16,54 11,62" fill="#818cf8" stroke="#4f46e5" stroke-width="1.2"/><polygon points="64,54 69,46 74,54 69,62" fill="#818cf8" stroke="#4f46e5" stroke-width="1.2"/>';
+            if (!equipped?.head) {
+                svg += '<polygon points="40,3 45,14 40,17 35,14" fill="#38bdf8" stroke="#0284c7" stroke-width="1.3"/>';
+            }
+        } else if (level === 9) {
+            svg += '<path d="M23 48 Q6 32 3 46 Q9 52 14 54 Q6 58 8 66 Q17 64 24 58 Z M57 48 Q74 32 77 46 Q71 52 66 54 Q74 58 72 66 Q63 64 56 58 Z" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" stroke-linejoin="round"/>';
+            svg += '<circle cx="14" cy="20" r="2.2" fill="#fde047"/><circle cx="66" cy="20" r="2.2" fill="#fde047"/><circle cx="40" cy="4" r="2.5" fill="#facc15"/>';
+        } else if (level >= 10) {
+            svg += '<circle cx="40" cy="45" r="36" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="7 4" opacity="0.8"/>';
+            svg += '<path d="M23 47 Q4 28 2 44 Q9 51 14 54 Q5 59 7 68 Q17 65 24 58 Z M57 47 Q76 28 78 44 Q71 51 66 54 Q75 59 73 68 Q63 65 56 58 Z" fill="#fef08a" stroke="#d97706" stroke-width="1.6" stroke-linejoin="round"/>';
+            svg += '<path d="M23 50 Q10 40 9 49 Q14 54 23 56 Z M57 50 Q70 40 71 49 Q66 54 57 56 Z" fill="#38bdf8" opacity="0.75"/>';
+            if (!equipped?.head) {
+                svg += '<polygon points="27,16 30,5 36,12 40,2 44,12 50,5 53,16" fill="#facc15" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round"/><circle cx="40" cy="11" r="2" fill="#38bdf8"/>';
+            }
+        }
+        return svg;
     },
     addCoinsCapped(state, amount, isUsageBonus = false) {
         const remainDaily = Math.max(0, 10 - (state.dailyCoinsEarned || 0));
@@ -361,7 +393,16 @@ window.XrayAssistant = {
             this.applyPetStageVisual();
             return;
         }
-        await this.syncPetFromCloud();
+        if (!this._cloudSyncVerified) {
+            await this.syncPetFromCloud();
+            if (!currentUser || currentUser.role === 'admin') return;
+        }
+        if (typeof isLeavesLoaded !== 'undefined' && !isLeavesLoaded) {
+            this._pendingPetInit = true;
+            this.applyPetStageVisual();
+            return;
+        }
+        this._pendingPetInit = false;
         const state = this.getPetState();
         const today = getLocalDateStr();
         if (state.lastVisitDate !== today) {
@@ -449,8 +490,8 @@ window.XrayAssistant = {
         document.getElementById('xrayStageGear2')?.classList.toggle('hidden', stage.level < 2 || !!state.equipped?.body);
         document.getElementById('xrayStageGear3')?.classList.toggle('hidden', stage.level < 3 || !!state.equipped?.eye);
         document.getElementById('xrayStageGear4')?.classList.toggle('hidden', stage.level < 4 || !!state.equipped?.body);
-        document.getElementById('xrayStageGear5')?.classList.toggle('hidden', stage.level < 5 || !!state.equipped?.head);
-        document.getElementById('xrayStageGear6')?.classList.toggle('hidden', stage.level < 6 || !!state.equipped?.aura);
+        document.getElementById('xrayStageGear5')?.classList.toggle('hidden', stage.level < 5 || stage.level >= 8 || !!state.equipped?.head);
+        document.getElementById('xrayStageGear6')?.classList.toggle('hidden', stage.level !== 6 || !!state.equipped?.aura);
         document.getElementById('xrayNatural1')?.classList.toggle('hidden', stage.level !== 1 || isDead);
         document.getElementById('xrayNatural5')?.classList.toggle('hidden', stage.level < 5 || isDead);
         document.getElementById('xraySickOverlay')?.classList.toggle('hidden', !isSick);
@@ -643,8 +684,8 @@ window.XrayAssistant = {
         clone.querySelector('#xrayStageGear2')?.classList.toggle('hidden', stage.level < 2 || !!merged.body);
         clone.querySelector('#xrayStageGear3')?.classList.toggle('hidden', stage.level < 3 || !!merged.eye);
         clone.querySelector('#xrayStageGear4')?.classList.toggle('hidden', stage.level < 4 || !!merged.body);
-        clone.querySelector('#xrayStageGear5')?.classList.toggle('hidden', stage.level < 5 || !!merged.head);
-        clone.querySelector('#xrayStageGear6')?.classList.toggle('hidden', stage.level < 6 || !!merged.aura);
+        clone.querySelector('#xrayStageGear5')?.classList.toggle('hidden', stage.level < 5 || stage.level >= 8 || !!merged.head);
+        clone.querySelector('#xrayStageGear6')?.classList.toggle('hidden', stage.level !== 6 || !!merged.aura);
         clone.querySelector('#xrayNatural1')?.classList.toggle('hidden', stage.level !== 1 || state.hp <= 0);
         clone.querySelector('#xrayNatural5')?.classList.toggle('hidden', stage.level < 5 || state.hp <= 0);
         if (gearLayer) {
@@ -707,8 +748,8 @@ window.XrayAssistant = {
         clone.querySelector('#xrayStageGear2')?.classList.toggle('hidden', stage.level < 2 || !!eq.body);
         clone.querySelector('#xrayStageGear3')?.classList.toggle('hidden', stage.level < 3 || !!eq.eye);
         clone.querySelector('#xrayStageGear4')?.classList.toggle('hidden', stage.level < 4 || !!eq.body);
-        clone.querySelector('#xrayStageGear5')?.classList.toggle('hidden', stage.level < 5 || !!eq.head);
-        clone.querySelector('#xrayStageGear6')?.classList.toggle('hidden', stage.level < 6 || !!eq.aura);
+        clone.querySelector('#xrayStageGear5')?.classList.toggle('hidden', stage.level < 5 || stage.level >= 8 || !!eq.head);
+        clone.querySelector('#xrayStageGear6')?.classList.toggle('hidden', stage.level !== 6 || !!eq.aura);
         clone.querySelector('#xrayNatural1')?.classList.toggle('hidden', stage.level !== 1 || isDead);
         clone.querySelector('#xrayNatural5')?.classList.toggle('hidden', stage.level < 5 || isDead);
         clone.querySelector('#xraySickOverlay')?.classList.toggle('hidden', !isSick);
@@ -987,9 +1028,13 @@ window.XrayAssistant = {
             showToast(`🏠 ซื้อ "${item.name}" จัดวางใน${rm ? rm.name : 'บ้าน'}เรียบร้อย!`, 'success');
             return;
         }
+        if (state.ownedItems?.includes(item.id)) {
+            showToast('คุณมีไอเทมชิ้นนี้อยู่แล้วครับ!', 'warning');
+            return;
+        }
         state.coins -= item.price;
         if (!state.ownedItems) state.ownedItems = [];
-        if (!state.ownedItems.includes(item.id)) state.ownedItems.push(item.id);
+        state.ownedItems.push(item.id);
         if (!state.equipped) state.equipped = {};
         state.equipped[item.cat] = item.id;
         this.savePetState(state);
@@ -1012,6 +1057,12 @@ window.XrayAssistant = {
         if (!currentUser || currentUser.role === 'admin' || !navigator.onLine) return;
         if (this._cloudSyncTimer) clearTimeout(this._cloudSyncTimer);
         this._cloudSyncTimer = setTimeout(async () => {
+            if (!currentUser || currentUser.role === 'admin' || !navigator.onLine) return;
+            if (!this._cloudSyncVerified && !state.isManualReset) {
+                const ok = await this.syncPetFromCloud();
+                if (!ok) return; // ยังติดต่อ Cloud ไม่ได้ ห้ามเขียนทับเด็ดขาด
+                state = this.getPetState(); // ใช้ข้อมูลล่าสุดหลัง merge แล้ว
+            }
             try {
                 const stage = this.getPetStage(state.exp);
                 await fsSet(COL.PETS, currentUser.id, {
@@ -1034,32 +1085,61 @@ window.XrayAssistant = {
         }, 2000);
     },
     async syncPetFromCloud() {
-        if (!currentUser || !navigator.onLine) return;
+        if (!currentUser || !navigator.onLine) return false;
+        const uid = currentUser.id;
         try {
-            const doc = await withFsTimeout(fs.collection(COL.PETS).doc(currentUser.id).get(), 6000);
-            if (!doc.exists) return;
-            const cloud = doc.data();
-            if (!cloud || !cloud.petData) return;
+            const doc = await withFsTimeout(fs.collection(COL.PETS).doc(uid).get(), 6000);
+            if (!currentUser || currentUser.id !== uid) return false;
+            this._cloudSyncVerified = true;
 
             const local = this.getPetState();
+            if (!doc.exists) {
+                if (!local._syncedFromCloud) {
+                    local._syncedFromCloud = true;
+                    localStorage.setItem(this._petKey(), JSON.stringify(local));
+                }
+                return true;
+            }
+            const cloud = doc.data();
+            if (!cloud || !cloud.petData) return true;
+
             const cloudTime = Number(cloud.updatedAtMs || cloud.petData.updatedAtMs || 0);
             const localTime = Number(local.updatedAtMs || 0);
-            const localIsFresh = (local.exp || 0) === 0 && (local.ownedItems || []).length === 0;
+            const localIsFresh = (local.exp || 0) === 0 && (local.ownedItems || []).length === 0 && (local.homeItems || []).length === 0;
+            const cloudIsFresh = (cloud.petData.exp || 0) === 0 && (cloud.petData.ownedItems || []).length === 0 && (cloud.petData.homeItems || []).length === 0;
+            const neverSyncedOnDevice = !local._syncedFromCloud && !local.isManualReset;
+            const cloudHasMoreProgress = (cloud.petData.exp || 0) > (local.exp || 0)
+                || (cloud.petData.ownedItems || []).length > (local.ownedItems || []).length
+                || (cloud.petData.homeItems || []).length > (local.homeItems || []).length;
 
             if (Array.isArray(cloud.petData.learnedSamples) && cloud.petData.learnedSamples.length > 0) {
-                XrayML.mergeCloudSamples(cloud.petData.learnedSamples);
+                if (typeof XrayML !== 'undefined' && typeof XrayML.mergeCloudSamples === 'function') {
+                    XrayML.mergeCloudSamples(cloud.petData.learnedSamples);
+                }
             }
 
-            if (localIsFresh || cloudTime > localTime) {
-                const merged = { ...local, ...cloud.petData };
+            if (cloudIsFresh && !localIsFresh && !cloud.petData.isManualReset) {
+                local._syncedFromCloud = true;
+                localStorage.setItem(this._petKey(), JSON.stringify(local));
+                this.scheduleCloudPetSync(local);
+                return true;
+            }
+
+            if (localIsFresh || cloudTime > localTime || (neverSyncedOnDevice && cloudHasMoreProgress)) {
+                const merged = { ...local, ...cloud.petData, _syncedFromCloud: true };
                 localStorage.setItem(this._petKey(), JSON.stringify(merged));
                 this.applyPetStageVisual();
                 if (!document.getElementById('xrayPetModal')?.classList.contains('hidden')) {
                     this.renderPetModal();
                 }
+            } else if (!local._syncedFromCloud) {
+                local._syncedFromCloud = true;
+                localStorage.setItem(this._petKey(), JSON.stringify(local));
             }
+            return true;
         } catch (err) {
             console.warn('Sync pet from cloud skipped:', err?.code || err?.message);
+            return false;
         }
     },
     async resetMyPet() {
@@ -1075,7 +1155,9 @@ window.XrayAssistant = {
             dailyDonatedCoins: 0, dailyVisitedFriends: {},
             dailyActions: {}, lastVisitDate: getLocalDateStr(),
             ownedItems: [], homeItems: [], equipped: { head: null, eye: null, body: null, hand: null, aura: null },
-            updatedAtMs: Date.now()
+            isManualReset: true,
+            _syncedFromCloud: true,
+            updatedAtMs: typeof getSystemNow === 'function' ? getSystemNow() : Date.now()
         };
         this._previewEquipped = {};
         localStorage.setItem(this._petKey(), JSON.stringify(freshState));
@@ -1557,9 +1639,10 @@ window.XrayAssistant = {
 
         const rect = container.getBoundingClientRect();
         const margin = 16;
+        const bottomGap = window.innerWidth < 768 ? 84 : 20;
         const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
         const targetLeft = Math.round(margin + Math.random() * (maxLeft - margin));
-        const targetTop = Math.round(window.innerHeight - rect.height - 20);
+        const targetTop = Math.round(window.innerHeight - rect.height - bottomGap);
 
         if (!container.style.left || container.style.left === 'auto') {
             container.style.left = rect.left + 'px';
@@ -2774,6 +2857,42 @@ window.XrayAssistant = {
                 <div>• คำที่สอนเพิ่ม (Cloud Sync): <b>${Array.isArray(st.learnedSamples) ? st.learnedSamples.length + '/80 คำ' : '❌ ไม่พบฟิลด์'}</b></div>
             </div>`;
             return wrap(html, 'system_check');
+        }
+        const lvMatch = rawText.trim().match(/^\/lv\s*(\d+)$/i);
+        if (currentUser?.role === 'admin' && lvMatch) {
+            const targetLv = Number(lvMatch[1]);
+            const expMap = { 1: 0, 2: 100, 3: 300, 4: 700, 5: 1400, 6: 2500, 7: 4000, 8: 6000, 9: 8500, 10: 12000 };
+            if (targetLv === 0) {
+                this.applyPetStageVisual();
+                return wrap('🔄 กลับสู่ร่างจริงเรียบร้อยครับ', 'system_check');
+            }
+            if (expMap[targetLv] !== undefined) {
+                const st = this.getPetState();
+                const stage = this.getPetStage(expMap[targetLv]);
+                const btn = document.getElementById('xrayMascotBtn');
+                if (btn) {
+                    btn.classList.remove('xray-stage-1','xray-stage-2','xray-stage-3','xray-stage-4','xray-stage-5','xray-stage-6','xray-stage-7','xray-stage-8','xray-stage-9','xray-stage-10');
+                    btn.classList.add(`xray-stage-${stage.level}`);
+                }
+                document.getElementById('xrayStageGear2')?.classList.toggle('hidden', stage.level < 2 || !!st.equipped?.body);
+                document.getElementById('xrayStageGear3')?.classList.toggle('hidden', stage.level < 3 || !!st.equipped?.eye);
+                document.getElementById('xrayStageGear4')?.classList.toggle('hidden', stage.level < 4 || !!st.equipped?.body);
+                document.getElementById('xrayStageGear5')?.classList.toggle('hidden', stage.level < 5 || stage.level >= 8 || !!st.equipped?.head);
+                document.getElementById('xrayStageGear6')?.classList.toggle('hidden', stage.level !== 6 || !!st.equipped?.aura);
+                document.getElementById('xrayNatural1')?.classList.toggle('hidden', stage.level !== 1);
+                document.getElementById('xrayNatural5')?.classList.toggle('hidden', stage.level < 5);
+
+                const gearLayer = document.getElementById('xrayEquippedGear');
+                if (gearLayer) {
+                    let svgHtml = this.getEvolutionOverlaySvg(stage.level, st.equipped);
+                    ['aura', 'body', 'hand', 'eye', 'head'].forEach(slot => {
+                        const item = this.getAllShopItems().find(i => i.id === st.equipped?.[slot]);
+                        if (item && item.svg) svgHtml += item.svg;
+                    });
+                    gearLayer.innerHTML = svgHtml;
+                }
+                return wrap(`✨ พรีวิวร่าง <b>${stage.icon} Lv.${stage.level} ${stage.name}</b> บนตัวน้องแล้ว (พิมพ์ <code>/lv 0</code> เพื่อกลับร่างจริง)`, 'system_check');
+            }
         }
         const q = resolvedText.toLowerCase().trim();
         const parsedRange = this.extractDateRange(q);

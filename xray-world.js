@@ -244,18 +244,21 @@
                 6000
             );
             if (snap.empty) return;
-            const { st, w } = getWorldState();
             let returnedItems = 0, refundedCoins = 0;
 
             for (const doc of snap.docs) {
                 const d = doc.data();
                 if (d.status === 'open' && d.tradingDate && d.tradingDate < today) {
+                    let reclaimed = false;
                     await withFsTimeout(fs.runTransaction(async (tx) => {
                         const fresh = await tx.get(doc.ref);
                         if (!fresh.exists || fresh.data().status !== 'open') return;
                         tx.delete(doc.ref);
+                        reclaimed = true;
                     }), 6000);
 
+                    if (!reclaimed) continue;
+                    const { st, w } = getWorldState();
                     if (d.orderType === 'bid') {
                         st.coins = (st.coins || 0) + Number(d.price || 0);
                         refundedCoins += Number(d.price || 0);
@@ -263,10 +266,10 @@
                         w.inventory[d.itemId] = (w.inventory[d.itemId] || 0) + 1;
                         returnedItems += 1;
                     }
+                    saveWorldState(st);
                 }
             }
             if (returnedItems > 0 || refundedCoins > 0) {
-                saveWorldState(st);
                 const parts = [];
                 if (returnedItems > 0) parts.push(`คืนสินค้า ${returnedItems} ชิ้น`);
                 if (refundedCoins > 0) parts.push(`คืนเหรียญ ${refundedCoins} 🪙`);
@@ -300,10 +303,14 @@
     }
 
     function saveWorldState(st) {
+        if (!st || !window.XrayAssistant || typeof XrayAssistant.savePetState !== 'function') return;
         XrayAssistant.savePetState(st);
     }
 
     function getExtendedStage(exp) {
+        if (window.XrayAssistant && typeof XrayAssistant.getPetStage === 'function') {
+            return XrayAssistant.getPetStage(exp || 0);
+        }
         let cur = EXTENDED_STAGES[0];
         for (const s of EXTENDED_STAGES) {
             if (exp >= s.minExp) cur = s;
@@ -312,23 +319,24 @@
         return { ...cur, nextExp: next ? next.minExp : null };
     }
 
+    function awardWorldExp(st, amount) {
+        if (!amount || amount <= 0) return;
+        const oldLv = getExtendedStage(st.exp || 0).level;
+        st.exp = (st.exp || 0) + amount;
+        const newStage = getExtendedStage(st.exp);
+        if (newStage.level > oldLv) {
+            const petName = getPetDisplayName(st);
+            setTimeout(() => {
+                XrayAssistant.triggerEmote('happy', '🎉');
+                showToast(`🎉 ${petName} เติบโตเป็น "${newStage.icon} Lv.${newStage.level} ${newStage.name}" แล้ว!`, 'success');
+            }, 600);
+        }
+    }
+
     // --- UI INJECTION --- //
     let currentWorldTab = 'prof';
 
-    function injectWorldStyles() {
-        if (document.getElementById('xrayWorldExtendedStyles')) return;
-        document.head.insertAdjacentHTML('beforeend', `
-            <style id="xrayWorldExtendedStyles">
-                .xray-stage-7 svg, .xray-stage-8 svg, .xray-stage-9 svg, .xray-stage-10 svg { transform: scale(1.15, 1.17); transform-origin: bottom center; }
-                .xray-stage-7 svg { filter: drop-shadow(0 0 12px rgba(139, 92, 246, 0.75)); }
-                .xray-stage-8 svg { filter: drop-shadow(0 0 13px rgba(14, 165, 233, 0.8)); }
-                .xray-stage-9 svg { filter: drop-shadow(0 0 14px rgba(236, 72, 153, 0.8)); }
-                .xray-stage-10 svg { filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.9)); }
-                .xray-face-left.xray-stage-7 svg, .xray-face-left.xray-stage-8 svg, .xray-face-left.xray-stage-9 svg, .xray-face-left.xray-stage-10 svg { transform: scaleX(-1.15) scaleY(1.17); }
-                .xray-stage-7.xray-float, .xray-stage-8.xray-float, .xray-stage-9.xray-float, .xray-stage-10.xray-float { animation-duration: 3.8s !important; }
-            </style>
-        `);
-    }
+    function injectWorldStyles() {}
 
     function injectWorldUI() {
         injectWorldStyles();
@@ -732,9 +740,11 @@
             renderCurrentTab();
         },
         async refreshMarket() {
-            await XrayAssistant.claimPendingGifts();
-            updateWorldHeader();
-            loadMarketTab();
+            await withActionLock('worldRefreshMarket', async () => {
+                await XrayAssistant.claimPendingGifts();
+                updateWorldHeader();
+                await loadMarketTab();
+            });
         },
         selectZone(zoneId) {
             const { st, w } = getWorldState();
@@ -765,6 +775,10 @@
         gatherMaterials() {
             const { st, w } = getWorldState();
             const petName = getPetDisplayName(st);
+            if ((st.hp || 0) <= 0) {
+                showToast(`${petName} ตุยอยู่ ต้องชุบชีวิตก่อนออกสำรวจครับ!`, 'error');
+                return;
+            }
             if ((w.dailyGatherCount || 0) >= 3) {
                 showToast('ครบสิทธิ์สำรวจ 3 ครั้งสำหรับวันนี้แล้วครับ', 'warning');
                 return;
@@ -778,7 +792,7 @@
                 found.push(`${MATERIALS[k].icon}${MATERIALS[k].name}`);
             }
             w.dailyGatherCount = (w.dailyGatherCount || 0) + 1;
-            st.exp = (st.exp || 0) + 12;
+            awardWorldExp(st, 12);
             saveWorldState(st);
             showToast(`🧭 ${petName} สำรวจ${zone.name} พบ: ${found.join(', ')} (+12 EXP)!`, 'success');
             renderGatherTab();
@@ -789,6 +803,10 @@
             if (!recipe) return;
             const { st, w } = getWorldState();
             const petName = getPetDisplayName(st);
+            if ((st.hp || 0) <= 0) {
+                showToast(`${petName} ตุยอยู่ ต้องชุบชีวิตก่อนผลิตสินค้าครับ!`, 'error');
+                return;
+            }
             for (const [mId, qty] of Object.entries(recipe.req)) {
                 if ((w.materials[mId] || 0) < qty) {
                     showToast('วัตถุดิบไม่เพียงพอครับ', 'warning');
@@ -799,7 +817,7 @@
                 w.materials[mId] -= qty;
             }
             w.inventory[recipeId] = (w.inventory[recipeId] || 0) + 1;
-            st.exp = (st.exp || 0) + 18;
+            awardWorldExp(st, 18);
             saveWorldState(st);
             showToast(`🔨 ${petName} ผลิต "${recipe.icon} ${recipe.name}" สำเร็จ! (+18 EXP)`, 'success');
             renderProfTab();
@@ -820,7 +838,7 @@
             const ef = item.effect || {};
             if (ef.hp) st.hp = Math.min(100, (st.hp || 0) + ef.hp);
             if (ef.mood) st.mood = Math.min(100, (st.mood || 0) + ef.mood);
-            if (ef.exp) st.exp = (st.exp || 0) + ef.exp;
+            if (ef.exp) awardWorldExp(st, ef.exp);
             if (ef.coins) st.coins = (st.coins || 0) + ef.coins;
 
             saveWorldState(st);
@@ -917,8 +935,20 @@
                         if ((d.ownerId || d.sellerId) === currentUser.id) throw new Error('OWN_ITEM');
                         if ((st.coins || 0) < d.price) throw new Error('NO_COINS');
                         boughtData = d;
+                        const giftId = `mktpay_${listingId}`;
+                        const giftRef = fs.collection(COL.PET_GIFTS).doc(giftId);
                         tx.update(ref, { status: 'filled', buyerId: currentUser.id, soldAt: firebase.firestore.FieldValue.serverTimestamp() });
-                    }), 8000);
+                        tx.set(giftRef, {
+                            id: giftId,
+                            fromUserId: currentUser.id,
+                            fromName: `ตลาดแผนก (${getPetDisplayName(st)} ซื้อ ${d.itemName})`,
+                            toUserId: d.ownerId || d.sellerId,
+                            type: 'coins',
+                            coins: d.price,
+                            hpBoost: 0,
+                            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                    }), 10000);
                 } catch (err) {
                     if (err.message === 'SOLD_OUT') showToast('เสียดายจัง! สินค้าชิ้นนี้มีเพื่อนซื้อไปแล้วครับ', 'warning');
                     else if (err.message === 'NO_COINS') showToast('เหรียญไม่พอซื้อสินค้าชิ้นนี้ครับ', 'warning');
@@ -930,19 +960,7 @@
                 st.coins -= boughtData.price;
                 w.inventory[boughtData.itemId] = (w.inventory[boughtData.itemId] || 0) + 1;
                 saveWorldState(st);
-
                 const buyerPetName = getPetDisplayName(st);
-                const giftId = generateId('mktpay');
-                await fsSet(COL.PET_GIFTS, giftId, {
-                    id: giftId,
-                    fromUserId: currentUser.id,
-                    fromName: `ตลาดแผนก (${buyerPetName} ซื้อ ${boughtData.itemName})`,
-                    toUserId: boughtData.ownerId || boughtData.sellerId,
-                    type: 'coins',
-                    coins: boughtData.price,
-                    hpBoost: 0,
-                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
-                }, true);
 
                 showToast(`🛍️ ${buyerPetName} ซื้อ "${boughtData.itemName}" สำเร็จ! เก็บเข้ากระเป๋าแล้ว`, 'success');
                 updateWorldHeader();
@@ -1003,8 +1021,21 @@
                         if ((d.ownerId || d.sellerId) === currentUser.id) throw new Error('OWN_ORDER');
                         if ((w.inventory[d.itemId] || 0) <= 0) throw new Error('NO_ITEM');
                         bidData = d;
+                        const giftId = `mktitem_${orderId}`;
+                        const giftRef = fs.collection(COL.PET_GIFTS).doc(giftId);
                         tx.update(ref, { status: 'filled', buyerId: currentUser.id, soldAt: firebase.firestore.FieldValue.serverTimestamp() });
-                    }), 8000);
+                        tx.set(giftRef, {
+                            id: giftId,
+                            fromUserId: currentUser.id,
+                            fromName: `ตลาดแผนก (${getPetDisplayName(st)} ขาย ${d.itemName} ให้)`,
+                            toUserId: d.ownerId || d.sellerId,
+                            type: 'item',
+                            itemId: d.itemId,
+                            coins: 0,
+                            hpBoost: 0,
+                            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                    }), 10000);
                 } catch (err) {
                     if (err.message === 'NOT_OPEN') showToast('ออเดอร์รับซื้อนี้ถูกปิดไปแล้วครับ', 'warning');
                     else if (err.message === 'NO_ITEM') showToast('คุณไม่มีสินค้านี้ในกระเป๋าครับ', 'warning');
@@ -1018,19 +1049,6 @@
                 saveWorldState(st);
 
                 const sellerPetName = getPetDisplayName(st);
-                const giftId = generateId('mktitem');
-                await fsSet(COL.PET_GIFTS, giftId, {
-                    id: giftId,
-                    fromUserId: currentUser.id,
-                    fromName: `ตลาดแผนก (${sellerPetName} ขาย ${bidData.itemName} ให้)`,
-                    toUserId: bidData.ownerId || bidData.sellerId,
-                    type: 'item',
-                    itemId: bidData.itemId,
-                    coins: 0,
-                    hpBoost: 0,
-                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
-                }, true);
-
                 showToast(`💰 ${sellerPetName} ขาย "${bidData.itemName}" รับ +${bidData.price} 🪙 สำเร็จ!`, 'success');
                 updateWorldHeader();
                 loadMarketTab();
@@ -1040,6 +1058,10 @@
         openMysteryBox() {
             const { st, w } = getWorldState();
             const petName = getPetDisplayName(st);
+            if ((st.hp || 0) <= 0) {
+                showToast(`${petName} ตุยอยู่ ต้องชุบชีวิตก่อนเปิดกล่องสุ่มครับ!`, 'error');
+                return;
+            }
             if ((st.coins || 0) < 8) {
                 showToast('เหรียญไม่พอครับ (ต้องการ 8 🪙)', 'warning');
                 return;
@@ -1054,7 +1076,7 @@
                 if (!w.rareCollection.some(r => r.id === theme.rare.id)) {
                     w.rareCollection.push({ id: theme.rare.id, name: theme.rare.name, icon: theme.rare.icon });
                 }
-                st.exp = (st.exp || 0) + theme.rare.exp;
+                awardWorldExp(st, theme.rare.exp);
                 st.mood = Math.min(100, (st.mood || 80) + theme.rare.mood);
                 msg = `🎉 แจ็กพอต! ${petName} ได้รับของสะสมเทศกาล "${theme.rare.icon} ${theme.rare.name}" (+${theme.rare.exp} EXP)!`;
             } else if (roll < 0.68) {
@@ -1067,7 +1089,7 @@
                 }
                 msg = `📦 ${petName} เปิดกล่องได้วัตถุดิบ 4 ชิ้น: ${got.join(', ')}!`;
             } else {
-                st.exp = (st.exp || 0) + 60;
+                awardWorldExp(st, 60);
                 st.coins += 4;
                 msg = `✨ ${petName} ได้รับโบนัส +60 EXP และเงินคืน +4 🪙!`;
             }
@@ -1084,11 +1106,6 @@
     function attachWorld() {
         if (!window.XrayAssistant || window.XrayAssistant._worldAttached) return;
         window.XrayAssistant._worldAttached = true;
-
-        // ขยายเลเวล Lv.1 - Lv.10 ให้ใช้ร่วมกันทั้งระบบ
-        XrayAssistant.getPetStage = function (exp = this.getPetState().exp) {
-            return getExtendedStage(exp || 0);
-        };
 
         // ซิงก์คลาส CSS Lv.7 - Lv.10 บนตัวน้อง
         const origApplyVisual = XrayAssistant.applyPetStageVisual.bind(XrayAssistant);

@@ -2147,6 +2147,15 @@
         const secondaryApp = firebase.initializeApp(firebaseConfig, 'SecondaryAuth');
         const secondaryAuth = secondaryApp.auth();
 
+	// เปิดใช้งาน Offline Cache (IndexedDB) สำหรับการอ่านข้อมูลเมื่อเน็ตช้าหรือขาดช่วง
+        fs.enablePersistence({ synchronizeTabs: true }).catch((err) => {
+            if (err.code === 'failed-precondition') {
+                console.warn('Firestore persistence skipped: multiple tabs open');
+            } else if (err.code === 'unimplemented') {
+                console.warn('Firestore persistence not supported in this browser');
+            }
+        });
+
         // Firestore Collection Names
         const COL = {
             USERS: 'lms_users',
@@ -2188,7 +2197,7 @@
         const LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 วัน
         const THREE_YEARS_MS = 3 * 365 * 24 * 60 * 60 * 1000; // 3 ปี
 	const CHAT_RETENTION_MS = 15 * 24 * 60 * 60 * 1000; // 15 วัน
-        const APP_VERSION = '1.6';
+        const APP_VERSION = '1.6.1';
 	const ADMIN_OP_SESSION_KEY = 'lms_admin_op_v10';
 
         // --- [เพิ่มใหม่] DEVICE CHANNEL DETECTION, TRUST & DYNAMIC RANDOMIZED KEYPAD --- //
@@ -2615,7 +2624,9 @@
 
         // --- THAI BUDDHIST ERA (พ.ศ.) DATE & TIME UTILS --- //
         // --- INTERNAL MONOTONIC CLOCK & THAI TIMEZONE (Asia/Bangkok) --- //
+        const SERVER_OFFSET_KEY = 'lms_server_time_offset_ms';
         let serverClockAnchor = { serverMs: null, perfMs: 0, isSynced: false };
+        let cachedServerOffsetMs = Number(localStorage.getItem(SERVER_OFFSET_KEY) || 0) || 0;
         let systemClockInterval = null;
 
         function updateClockAnchor(serverMs) {
@@ -2625,6 +2636,8 @@
                 perfMs: performance.now(),
                 isSynced: true
             };
+            cachedServerOffsetMs = Math.round(Number(serverMs) - Date.now());
+            try { localStorage.setItem(SERVER_OFFSET_KEY, String(cachedServerOffsetMs)); } catch (_) {}
             updateClockUI();
         }
 
@@ -2650,7 +2663,7 @@
             if (serverClockAnchor.isSynced && serverClockAnchor.serverMs !== null) {
                 return Math.round(serverClockAnchor.serverMs + (performance.now() - serverClockAnchor.perfMs));
             }
-            return Date.now();
+            return Date.now() + cachedServerOffsetMs;
         }
 
         function getThaiDateStr(ms = getSystemNow()) {
@@ -2797,6 +2810,7 @@
         let hasCheckedAutoAnnouncement = false;
 	let activeAdminOperator = null;
         let activeListeners = [];
+        let isLeavesLoaded = false;
 
         const COLORS = {
             blue: { bg: 'bg-blue-100', text: 'text-blue-800', border: 'border-blue-200', accent: 'bg-blue-600' },
@@ -2838,8 +2852,8 @@
         function handleFsError(err, actionLabel) {
             if (!navigator.onLine || (err && err.code === 'client-offline')) {
                 showToast(`ไม่สามารถ${actionLabel}ได้ — อุปกรณ์ของคุณไม่ได้เชื่อมต่ออินเทอร์เน็ต กรุณาตรวจสอบสัญญาณแล้วลองใหม่`, 'error');
-            } else if (err && err.code === 'timeout') {
-                showToast(`หมดเวลาการเชื่อมต่อ (${actionLabel}ไม่สำเร็จ) — สัญญาณอินเทอร์เน็ตไม่เสถียรหรือระบบ Cloud ขัดข้อง กรุณาลองใหม่อีกครั้ง`, 'error');
+            } else if (err && (err.code === 'timeout' || err.code === 'deadline-exceeded')) {
+                showToast(`สัญญาณเน็ตล่าช้าขณะ${actionLabel} กรุณารอสักครู่แล้วตรวจสอบข้อมูลในปฏิทินก่อนกดทำรายการซ้ำครับ`, 'warning');
             } else {
                 const codeText = err && err.code ? ` (${err.code})` : '';
                 showToast(`ระบบ Cloud ขัดข้อง ไม่สามารถ${actionLabel}ได้${codeText} กรุณาลองใหม่อีกครั้ง`, 'error');
@@ -2917,6 +2931,7 @@
                 if (typeof unsub === 'function') unsub();
             });
             activeListeners = [];
+            isLeavesLoaded = false;
             db.leaves = [];
             db.holidays = [];
             db.transfers = [];
@@ -2962,6 +2977,7 @@
                 activeListeners.push(
                     fs.collection(COL.LEAVES).onSnapshot((snapshot) => {
                         db.leaves = snapshot.docs.map(doc => doc.data());
+                        isLeavesLoaded = true;
                         if (currentUser) {
                             syncActiveViews();
                             if (!hasRunAdminCleanup) {
@@ -2989,6 +3005,12 @@
                         .onSnapshot((snapshot) => {
                             myLeavesMap = new Map(snapshot.docs.map(doc => [doc.id, doc.data()]));
                             mergeUserLeaves();
+                            if (!isLeavesLoaded) {
+                                isLeavesLoaded = true;
+                                if (window.XrayAssistant && XrayAssistant._pendingPetInit) {
+                                    XrayAssistant.initPet();
+                                }
+                            }
                         })
                 );
 
@@ -3774,6 +3796,7 @@
             const text = input.value.trim();
             if (!text) return;
 
+            const sendBtn = document.querySelector('#userMessageModal button[onclick="sendUserMessage()"]');
             await withActionLock('sendUserMessage', async () => {
                 const msgObj = {
                     id: generateId('msg'),
@@ -3787,7 +3810,7 @@
                 await fsSet(COL.MESSAGES, msgObj.id, msgObj);
                 input.value = '';
                 markChatAsRead();
-            });
+            }, sendBtn);
         }
 
         function renderUserMessagesHistory() {
@@ -4093,8 +4116,9 @@
             };
             window.addEventListener('online', () => {
                 updateStatus();
-                showToast('เชื่อมต่ออินเทอร์เน็ตกลับมาแล้ว', 'success');
-		initServerClockSync();
+                showToast('เชื่อมต่ออินเทอร์เน็ตกลับมาแล้ว กำลังซิงก์ข้อมูลล่าสุด...', 'success');
+                initServerClockSync();
+                if (currentUser) syncActiveViews();
             });
             window.addEventListener('offline', updateStatus);
             updateStatus();
@@ -4908,25 +4932,28 @@
                 return;
             }
 
-            const hasContent = plainText.length > 0 || pdfUrl.length > 0;
-            db.settings.announcement = plainText.length > 0 ? sanitized : '';
-            db.settings.announcementPdfTitle = pdfUrl ? pdfTitle : '';
-            db.settings.announcementPdfUrl = pdfUrl;
-            db.settings.announcementUpdated = firebase.firestore.FieldValue.serverTimestamp();
-            try {
-                await fsSaveSettings();
+            const saveBtn = document.querySelector('#tab-settings button[onclick="saveAnnouncement()"]');
+            await withActionLock('saveAnnouncement', async () => {
+                const hasContent = plainText.length > 0 || pdfUrl.length > 0;
+                db.settings.announcement = plainText.length > 0 ? sanitized : '';
+                db.settings.announcementPdfTitle = pdfUrl ? pdfTitle : '';
+                db.settings.announcementPdfUrl = pdfUrl;
+                db.settings.announcementUpdated = firebase.firestore.FieldValue.serverTimestamp();
+                try {
+                    await fsSaveSettings();
 
-                if (hasContent) {
-                    const preview = plainText
-                        ? (plainText.length > 120 ? plainText.substring(0, 120) + '...' : plainText)
-                        : `📁 เอกสารแนบ: ${pdfTitle || 'คลังเอกสาร Google Drive'}`;
-                    const pdfNote = (plainText && pdfUrl) ? `\n📁 แนบลิงก์: ${pdfTitle || 'คลังเอกสาร Google Drive'}` : '';
-                    await sendSystemChatMessage(`📢 ประกาศใหม่จากระบบ:\n"${preview}"${pdfNote}\n(กรุณากดปุ่ม "ประกาศ" ด้านบนเพื่ออ่านรายละเอียดทั้งหมด)`);
-                }
+                    if (hasContent) {
+                        const preview = plainText
+                            ? (plainText.length > 120 ? plainText.substring(0, 120) + '...' : plainText)
+                            : `📁 เอกสารแนบ: ${pdfTitle || 'คลังเอกสาร Google Drive'}`;
+                        const pdfNote = (plainText && pdfUrl) ? `\n📁 แนบลิงก์: ${pdfTitle || 'คลังเอกสาร Google Drive'}` : '';
+                        await sendSystemChatMessage(`📢 ประกาศใหม่จากระบบ:\n"${preview}"${pdfNote}\n(กรุณากดปุ่ม "ประกาศ" ด้านบนเพื่ออ่านรายละเอียดทั้งหมด)`);
+                    }
 
-                addLog(hasContent ? `อัปเดตข้อความประกาศระบบ${pdfUrl ? ` (แนบลิงก์ PDF: ${pdfTitle || 'ไม่ระบุชื่อ'})` : ''}` : `ล้างข้อความประกาศระบบ`);
-                showToast('บันทึกประกาศสำเร็จ');
-            } catch (err) { return; }
+                    addLog(hasContent ? `อัปเดตข้อความประกาศระบบ${pdfUrl ? ` (แนบลิงก์ PDF: ${pdfTitle || 'ไม่ระบุชื่อ'})` : ''}` : `ล้างข้อความประกาศระบบ`);
+                    showToast('บันทึกประกาศสำเร็จ');
+                } catch (err) { return; }
+            }, saveBtn);
         }
 
         // --- UI UTILS --- //
@@ -6276,6 +6303,7 @@
                 }
 
                 requireDeviceStepUp(`แก้ไขวันลาวันที่ ${formatDateStr(req.date)}`, async () => {
+                    const saveBtn = document.querySelector('#editLeaveModal button[onclick="saveEditLeave()"]');
                     await withActionLock('saveEditLeave', async () => {
                         const updatedReq = { ...req, typeId: newTypeId, amount: newAmount, status: newStatus, adminNote: newAdminNote };
                         await fsSet(COL.LEAVES, req.id, updatedReq);
@@ -6315,7 +6343,7 @@
                             closeDateModal();
                         }
                         closeEditLeaveModal();
-                    });
+                    }, saveBtn);
                 });
             } else {
                 closeEditLeaveModal();
@@ -6482,9 +6510,11 @@
 
             const u = db.users.find(x => x.id === userId);
             if (u) {
-                try {
-                    // สร้างบัญชี Auth ใหม่ผ่าน secondaryAuth เพื่อไม่ให้ Admin หลุดออกจากระบบ
-                    const newAuthEmail = `${u.username.toLowerCase()}.${Date.now()}@lms.local`;
+                const saveBtn = document.querySelector('#adminResetPassModal button[onclick="confirmAdminResetPass()"]');
+                await withActionLock(`adminResetPass_${u.id}`, async () => {
+                    try {
+                        // สร้างบัญชี Auth ใหม่ผ่าน secondaryAuth เพื่อไม่ให้ Admin หลุดออกจากระบบ
+                        const newAuthEmail = `${u.username.toLowerCase()}.${Date.now()}@lms.local`;
                     const cred = await secondaryAuth.createUserWithEmailAndPassword(newAuthEmail, toAuthPassword(newPass));
                     const newUid = cred.user.uid;
                     await secondaryAuth.signOut();
@@ -6512,11 +6542,12 @@
                     }
 
                     addLog(`Admin รีเซ็ตรหัสผ่านให้ผู้ใช้งาน ${u.name} (@${u.username})`, 'memo');
-                    showToast(`รีเซ็ตรหัสผ่านให้ ${u.name} สำเร็จ`, 'success');
-                    closeAdminResetPassModal();
-                } catch (err) {
-                    handleFsError(err, 'รีเซ็ตรหัสผ่าน');
-                }
+                        showToast(`รีเซ็ตรหัสผ่านให้ ${u.name} สำเร็จ`, 'success');
+                        closeAdminResetPassModal();
+                    } catch (err) {
+                        handleFsError(err, 'รีเซ็ตรหัสผ่าน');
+                    }
+                }, saveBtn);
             }
         }
 
@@ -6763,7 +6794,10 @@
         }
 
         // Transfer / Quota Management
+        let currentTransferDraftId = null;
+
         function openTransferModal() {
+            currentTransferDraftId = generateId('tr');
             populateAdminUserDropdown();
             document.getElementById('transActionType').value = 'add';
             toggleTransFields();
@@ -6786,7 +6820,10 @@
 
             document.getElementById('transferModal').classList.remove('hidden');
         }
-        function closeTransferModal() { document.getElementById('transferModal').classList.add('hidden'); }
+        function closeTransferModal() {
+            currentTransferDraftId = null;
+            document.getElementById('transferModal').classList.add('hidden');
+        }
         
         function toggleTransFields() {
             const type = document.getElementById('transActionType').value;
@@ -6971,9 +7008,10 @@
                 }
             }
 
+            const saveBtn = document.querySelector('#transferModal button[onclick="saveTransfer()"]');
             await withActionLock('saveTransfer', async () => {
                 const transferObj = {
-                    id: generateId('tr'),
+                    id: currentTransferDraftId || generateId('tr'),
                     fromId: fId,
                     toId: tId,
                     typeId: typeId,
@@ -7014,7 +7052,12 @@
             return `${m}/${Number(y) + 543}`;
         }
 
+        let currentConvertDeductId = null;
+        let currentConvertAddId = null;
+
         function openConvertModal() {
+            currentConvertDeductId = generateId('tr_cvd');
+            currentConvertAddId = generateId('tr_cva');
             const sel = document.getElementById('convertUser');
             if (sel) {
                 sel.innerHTML = '<option value="" disabled selected>-- เลือกพนักงาน --</option>' +
@@ -7046,6 +7089,8 @@
         }
 
         function closeConvertModal() {
+            currentConvertDeductId = null;
+            currentConvertAddId = null;
             document.getElementById('convertModal').classList.add('hidden');
         }
 
@@ -7252,8 +7297,8 @@
 
                         const todayStr = getLocalDateStr();
                         const ts = firebase.firestore.FieldValue.serverTimestamp();
-                        const deductId = generateId('tr_cvd');
-                        const addId = generateId('tr_cva');
+                        const deductId = currentConvertDeductId || generateId('tr_cvd');
+                        const addId = currentConvertAddId || generateId('tr_cva');
 
                         const deductTr = {
                             id: deductId,
@@ -7826,8 +7871,10 @@
             let maxMonthlyDaysInput = document.getElementById('editUserMaxMonthlyDays').value;
             let finalMaxMonthlyDays = maxMonthlyDaysInput !== '' ? Number(maxMonthlyDaysInput) : null;
 
-            try {
-                if(id) {
+            const saveBtn = document.querySelector('#userModal button[onclick="saveUser()"]');
+            await withActionLock('saveUser', async () => {
+                try {
+                    if(id) {
                     const u = db.users.find(x => x.id === id);
                     if (db.users.find(x => x.id !== id && x.username.toLowerCase() === un.toLowerCase())) {
                         showToast('ชื่อผู้ใช้งาน (Username) นี้มีในระบบแล้ว', 'error');
@@ -7960,14 +8007,15 @@
                     addLog(`เพิ่มผู้ใช้งานใหม่: ${name} (${jobTitle})`);
                 }
                 showToast('บันทึกข้อมูลผู้ใช้สำเร็จ');
-                closeUserModal();
-            } catch (err) {
-                if (err && err.code === 'auth/email-already-in-use') {
-                    showToast('ชื่อผู้ใช้งาน (Username) นี้มีในระบบแล้ว', 'error');
-                } else {
-                    handleFsError(err, 'บันทึกข้อมูลผู้ใช้');
+                    closeUserModal();
+                } catch (err) {
+                    if (err && err.code === 'auth/email-already-in-use') {
+                        showToast('ชื่อผู้ใช้งาน (Username) นี้มีในระบบแล้ว', 'error');
+                    } else {
+                        handleFsError(err, 'บันทึกข้อมูลผู้ใช้');
+                    }
                 }
-            }
+            }, saveBtn);
         }
 
         function confirmDeleteUser(userId) {
@@ -8432,8 +8480,15 @@
                     }
                     localStorage.removeItem(LOCKOUT_KEY);
                     localStorage.removeItem(SESSION_KEY);
+                    Object.keys(localStorage).forEach(k => {
+                        if (k.startsWith('lms_xray_pet_v2_') || k.startsWith('lms_xray_learned_')) localStorage.removeItem(k);
+                    });
                     sessionStorage.removeItem(ADMIN_OP_SESSION_KEY);
                     try { await auth.signOut(); } catch (_) {}
+                    try {
+                        await fs.terminate();
+                        await fs.clearPersistence();
+                    } catch (_) {}
                     alert('รีเซ็ตระบบเรียบร้อย ระบบจะทำการโหลดหน้าเว็บใหม่');
                     location.reload();
                 } catch (err) {
@@ -8903,10 +8958,13 @@
         initRealtimeDB();
         startSystemClockUI();
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && navigator.onLine && currentUser) {
-                const elapsed = performance.now() - serverClockAnchor.perfMs;
-                if (!serverClockAnchor.isSynced || elapsed > 5 * 60 * 1000) {
-                    initServerClockSync();
+            if (document.visibilityState === 'visible' && currentUser) {
+                syncActiveViews();
+                if (navigator.onLine) {
+                    const elapsed = performance.now() - serverClockAnchor.perfMs;
+                    if (!serverClockAnchor.isSynced || elapsed > 5 * 60 * 1000) {
+                        initServerClockSync();
+                    }
                 }
             }
         });
@@ -8990,6 +9048,10 @@
         .xray-stage-4 svg { transform: scale(1.02, 1.04); transform-origin: bottom center; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.5)); }
         .xray-stage-5 svg { transform: scale(1.07, 1.09); transform-origin: bottom center; filter: drop-shadow(0 0 9px rgba(250, 204, 21, 0.6)); }
         .xray-stage-6 svg { transform: scale(1.13, 1.15); transform-origin: bottom center; filter: drop-shadow(0 0 12px rgba(168, 85, 247, 0.7)); }
+        .xray-stage-7 svg { transform: scale(1.15, 1.17); transform-origin: bottom center; filter: drop-shadow(0 0 13px rgba(56, 189, 248, 0.8)); }
+        .xray-stage-8 svg { transform: scale(1.17, 1.19); transform-origin: bottom center; filter: drop-shadow(0 0 14px rgba(99, 102, 241, 0.85)); }
+        .xray-stage-9 svg { transform: scale(1.19, 1.21); transform-origin: bottom center; filter: drop-shadow(0 0 15px rgba(245, 158, 11, 0.85)); }
+        .xray-stage-10 svg { transform: scale(1.22, 1.24); transform-origin: bottom center; filter: drop-shadow(0 0 18px rgba(250, 204, 21, 0.95)); }
 
         .xray-face-left.xray-stage-1 svg { transform: scaleX(-0.68) scaleY(0.62); }
         .xray-face-left.xray-stage-2 svg { transform: scaleX(-0.80) scaleY(0.78); }
@@ -8997,11 +9059,15 @@
         .xray-face-left.xray-stage-4 svg { transform: scaleX(-1.02) scaleY(1.04); }
         .xray-face-left.xray-stage-5 svg { transform: scaleX(-1.07) scaleY(1.09); }
         .xray-face-left.xray-stage-6 svg { transform: scaleX(-1.13) scaleY(1.15); }
+        .xray-face-left.xray-stage-7 svg { transform: scaleX(-1.15) scaleY(1.17); }
+        .xray-face-left.xray-stage-8 svg { transform: scaleX(-1.17) scaleY(1.19); }
+        .xray-face-left.xray-stage-9 svg { transform: scaleX(-1.19) scaleY(1.21); }
+        .xray-face-left.xray-stage-10 svg { transform: scaleX(-1.22) scaleY(1.24); }
 
         /* จังหวะการหายใจ/ขยับตามวัย: ลูกแมวดุ๊กดิ๊กเร็ว วัยเซนนิ่งสงบ */
         .xray-stage-1.xray-float { animation-duration: 1.6s !important; }
         .xray-stage-2.xray-float { animation-duration: 2.1s !important; }
-        .xray-stage-5.xray-float, .xray-stage-6.xray-float { animation-duration: 3.8s !important; }
+        .xray-stage-5.xray-float, .xray-stage-6.xray-float, .xray-stage-7.xray-float, .xray-stage-8.xray-float, .xray-stage-9.xray-float, .xray-stage-10.xray-float { animation-duration: 3.8s !important; }
 	@keyframes xrayEat {
             0%, 100% { transform: scale(1, 1); }
             25%, 75% { transform: scale(1.08, 0.92) translateY(2px); }
@@ -9400,10 +9466,9 @@
             </svg>
         </div>
     </div>
-<script src="./xray-nlp.js?v=1"></script>
-<script src="./xray-pet.js?v=2"></script>
-<script src="./xray-brain.js?v=3"></script>
-<script src="./xray-world.js?v=2"></script>
-<script src="./lms-qa.js?v=1"></script>
+<script src="./xray-nlp.js?v=3"></script>
+<script src="./xray-pet.js?v=4"></script>
+<script src="./xray-brain.js?v=5"></script>
+<script src="./xray-world.js?v=4"></script>
 </body>
 </html>

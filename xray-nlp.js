@@ -7,7 +7,7 @@ window.XrayML = {
     _nbStats: null,
     trainingData: [
         { intent: 'greeting', samples: ['สวัสดี', 'หวัดดี', 'ดีครับ', 'ดีค่ะ', 'ทักทาย', 'ขอบคุณ', 'ขอบใจ', 'เก่งมาก', 'น่ารัก'] },
-        { intent: 'emotion_tired', samples: ['เหนื่อยจัง', 'เหนื่อยมาก', 'ท้อจัง', 'งานหนักมาก', 'เคสเยอะ', 'อยากพักแล้ว', 'ง่วงนอน', 'อยู่เวรเหนื่อย', 'ขอกำลังใจ', 'เบื่อจัง', 'หมดแรง'] },
+        { intent: 'emotion_tired', samples: ['เหนื่อยจัง', 'เหนื่อยมาก', 'ท้อจัง', 'งานหนักมาก', 'เคสเยอะ', 'อยากพักแล้ว', 'อยู่เวรเหนื่อย', 'ขอกำลังใจ', 'หมดแรง'] },
         { intent: 'fun_food', samples: ['กินอะไรดี', 'เที่ยงนี้กินอะไร', 'เย็นนี้กินอะไร', 'หิวจัง', 'สุ่มเมนู', 'แนะนำอาหาร', 'มื้อนี้กินไรดี'] },
         { intent: 'date_queue', samples: ['วันนี้ใครลาบ้าง', 'พรุ่งนี้ใครลา', 'สถานการณ์วันนี้', 'คิววันลา', 'วันที่ 15 ว่างไหม', 'วันนั้นมีคนลาไหม', 'เช็กคิววันพรุ่งนี้'] },
         { intent: 'best_days', samples: ['วันน่าจองลา', 'วันไหนทีมว่างที่สุด', 'เดือนนี้วันไหนว่าง', 'เดือนหน้าว่างวันไหน', 'แนะนำวันลา', 'ลาวันไหนดี', 'คนลาน้อยสุด'] },
@@ -51,7 +51,7 @@ window.XrayML = {
         { intent: 'rule_sunday_holiday', samples: ['กติกาวันอาทิตย์', 'วันหยุดนักขัตฤกษ์จองได้ไหม', 'ทำไมวันอาทิตย์จองไม่ได้', 'วันหยุดพิเศษ'] },
         { intent: 'rule_xray_alerts', samples: ['จุดสีแดงบนตัวน้อง xray คืออะไร', 'ป้ายคำพูดเตือนอะไรบ้าง', 'ปิดแจ้งเตือนน้อง xray ยังไง', 'ลากย้ายน้อง xray ได้ไหม'] },
         { intent: 'chat_vent', samples: ['หงุดหงิด', 'เครียดจัง', 'ปวดหัวมาก', 'คนไข้ดุ', 'โดนดุมา', 'เครื่องเสีย', 'เครื่องค้าง', 'ระบบล่ม', 'วันนี้นอยด์', 'เศร้าจัง', 'อยากร้องไห้', 'ไม่ไหวแล้ว', 'งานล้นมือ', 'เคสพัง'] },
-        { intent: 'chat_happy', samples: ['ดีใจจัง', 'อารมณ์ดี', 'เลิกเวรแล้ว', 'วันศุกร์แล้ว', 'สบายใจ', 'วันนี้ชิลมาก', 'เคสเบา', 'ถูกหวย', 'เย้', 'มีความสุข', 'โล่งใจ', 'ผ่านไปด้วยดี'] },
+        { intent: 'chat_happy', samples: ['ดีใจจัง', 'อารมณ์ดี', 'เลิกเวรแล้ว', 'สบายใจ', 'วันนี้ชิลมาก', 'เคสเบา', 'ถูกหวย', 'เย้', 'มีความสุข', 'โล่งใจ', 'ผ่านไปด้วยดี'] },
         { intent: 'chat_sleepy', samples: ['ง่วงมาก', 'ง่วงนอน', 'ตาจะปิด', 'อยู่เวรดึก', 'นอนไม่หลับ', 'อดนอน', 'หาวแล้ว', 'อยากนอน'] },
         { intent: 'chat_joke', samples: ['เบื่อจัง', 'ขอมุกตลก', 'เล่าเรื่องตลก', 'เหงาจัง', 'ชวนคุยหน่อย', 'ไม่มีอะไรทำ', 'ขำๆ'] },
         { intent: 'chat_drink', samples: ['กินกาแฟยัง', 'อยากกินกาแฟ', 'อยากกินชานม', 'หิวน้ำ', 'สุ่มเครื่องดื่ม', 'กินน้ำอะไรดี', 'อยากกินของหวาน', 'ชาเขียว'] },
@@ -107,7 +107,7 @@ window.XrayML = {
         rule_effective_date: 'วันที่มีผล (Effective Date) ของโควต้าที่เพิ่มล่วงหน้า',
         rule_new_account_zero: 'บัญชีสมัครใหม่โควต้า 0 วัน และการรอ Activate',
         admin_backup_reset: '[Admin] ระบบสำรอง/นำเข้าข้อมูล (JSON) และ Factory Reset',
-        admin_logs: '[Admin] ระบบเก็บประวัติ System Logs (500 รายการ / 30 วัน)',
+        admin_logs: '[Admin] ระบบเก็บประวัติ System Logs (200 รายการ / 30 วัน)',
         admin_manage_users: '[Admin] การอนุมัติคิว, ตั้งโควต้าล่วงหน้า และ Activate ผู้ใช้',
         rule_xray_guide: 'คู่มือคำสั่งลัด: น้อง Xray ทำอะไรได้บ้าง?',
         rule_sunday_holiday: 'กติกาวันอาทิตย์และวันหยุดนักขัตฤกษ์',
@@ -135,7 +135,8 @@ window.XrayML = {
         [/(ลาเที่ยว|ลาพักผ่อน|ลาหยุดยาว)/g, 'พักร้อน'],
         [/(เหลือสิทธิ์|สิทธิ์ลา|วันลาคงเหลือ|ยอดคงเหลือ)/g, 'โควต้าคงเหลือ'],
         [/(ล็อคเวลา|เลยเที่ยง|หลังเที่ยง|หมดเวลาจอง)/g, '12:00'],
-        [/(หมดไฟ|เบิร์นเอาท์|burnout|ท้อแท้|ท้อจัง|หมดแรง|ไม่ไหวแล้ว)/gi, 'เครียด เหนื่อย'],
+        [/burnout/gi, 'หมดไฟ'],
+        [/(ท้อแท้|เหนื่อยล้า)/gi, 'เหนื่อย'],
         [/(โดนเหวี่ยง|โดนวีน|คนไข้วีน|คนไข้เรื่องมาก)/g, 'คนไข้ดุ หงุดหงิด'],
         [/(ตาปรือ|สัปหงก|เพลียมาก|ง่วงสุดๆ)/g, 'ง่วงมาก'],
         [/(เครื่องแฮงค์|เครื่องเอ๋อ|คอมค้าง|ระบบช้า)/g, 'เครื่องค้าง']
@@ -226,7 +227,9 @@ window.XrayML = {
         return s.replace(/\s+/g, ' ').trim();
     },
     tokenize(text) {
-        const clean = this.normalizeText(text).replace(/[^ก-๙a-z0-9]/g, '');
+        const norm = this.normalizeText(text);
+        const stripped = norm.replace(/(นะครับ|นะคะ|ครับ|ค่ะ|หน่อย|ได้ไหม|ได้มั้ย)/g, '');
+        const clean = (stripped.replace(/[^ก-๙a-z0-9]/g, '').length >= 2 ? stripped : norm).replace(/[^ก-๙a-z0-9]/g, '');
         const tokens = [];
         for (let n = 2; n <= 3; n++) {
             for (let i = 0; i <= clean.length - n; i++) {
@@ -405,6 +408,9 @@ window.XrayML = {
         }
         this._learnedLoaded = false;
         this._trained = false;
+        if (window.XrayNLG && typeof XrayNLG.resetContext === 'function') {
+            XrayNLG.resetContext();
+        }
     },
     learn(intent, rawPhrase) {
         const phrase = String(rawPhrase || '').trim();
@@ -479,6 +485,10 @@ window.XrayNLG = {
         lastScore: null,
         negStreak: 0,
         turnCount: 0
+    },
+    resetContext() {
+        this._recent = [];
+        this._ctx = { lastTopicTag: null, topicTTL: 0, lastScore: null, negStreak: 0, turnCount: 0 };
     },
     pick(arr) {
         return arr[Math.floor(Math.random() * arr.length)];
@@ -633,6 +643,8 @@ window.XrayNLG = {
         return '';
     },
     getPetFlavor(species) {
+        const alias = { 'แมว': 'cat', 'ชิบะ': 'shiba', 'กระต่าย': 'rabbit', 'หมี': 'bear', 'เพนกวิน': 'penguin' };
+        const key = alias[species] || species;
         const map = {
             cat: ['นั่งคลอเคลียอยู่ข้างๆ นะครับ 🐱', 'เอาอุ้งเท้านุ่มๆ ตบไหล่เบาๆ นะครับ 🐾'],
             shiba: ['กระดิกหางส่งกำลังใจให้สุดแรงเลยครับ 🐕', 'ยืนเฝ้าเป็นเพื่อนอยู่ตรงนี้ไม่ไปไหนนะครับ 🦴'],
@@ -669,7 +681,7 @@ window.XrayNLG = {
         const mirror = this.extractMirror(rawText);
         const traj = this.evaluateTrajectory(score);
         const timeHint = (mirror || style.isShort) ? '' : this.getTimeEmpathy(period, level);
-        const flavor = this.getPetFlavor(pet?.species);
+        const flavor = this.getPetFlavor(pet?.species || pet?.speciesName);
         const openPrompt = style.isShort ? '' : this.getOpenPrompt(level, period, traj.negStreak);
         const petName = escapeHTML(pet?.name || 'น้อง Xray');
 
