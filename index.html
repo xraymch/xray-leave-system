@@ -715,16 +715,22 @@
 
             <!-- Tab Content: Approvals -->
             <div id="tab-approvals" class="admin-content hidden bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-slate-200 no-print">
-                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-5 gap-3">
-                    <h3 class="text-lg font-bold text-slate-900">รายการจองลาทั้งหมดในระบบ</h3>
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-4 gap-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">รายการจองลาในระบบ</h3>
+                        <p id="adminApprovalsStatusText" class="text-xs text-slate-500 mt-0.5">ค่าเริ่มต้น: รออนุมัติ + วันนี้และเมื่อวาน (สูงสุด 20 รายการ)</p>
+                    </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <label class="text-sm text-slate-600 font-medium">กรองผู้ใช้:</label>
-                        <select id="adminApprovalUserFilter" onchange="loadApprovals()" class="p-2 border border-slate-300 rounded-xl outline-none focus:border-indigo-500 text-sm h-10 bg-slate-50 min-w-[160px]">
+                        <label class="text-xs md:text-sm text-slate-600 font-medium">กรองผู้ใช้:</label>
+                        <select id="adminApprovalUserFilter" onchange="onApprovalFilterChange()" class="p-2 border border-slate-300 rounded-xl outline-none focus:border-indigo-500 text-xs md:text-sm h-10 bg-slate-50 min-w-[150px]">
                             <option value="">-- ผู้ใช้ทั้งหมด --</option>
                         </select>
-                        <label class="text-sm text-slate-600 font-medium">กรองเดือน:</label>
-                        <input type="month" id="adminApprovalMonthFilter" onchange="loadApprovals()" class="p-2 border border-slate-300 rounded-xl outline-none focus:border-indigo-500 text-sm h-10 bg-slate-50">
-                        <button onclick="document.getElementById('adminApprovalMonthFilter').value=''; document.getElementById('adminApprovalUserFilter').value=''; loadApprovals()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-semibold transition h-10">ทั้งหมด</button>
+                        <label class="text-xs md:text-sm text-slate-600 font-medium">ตั้งแต่:</label>
+                        <input type="date" id="adminApprovalStartDate" onchange="onApprovalFilterChange()" class="p-2 border border-slate-300 rounded-xl outline-none focus:border-indigo-500 text-xs md:text-sm h-10 bg-slate-50">
+                        <label class="text-xs md:text-sm text-slate-600 font-medium">ถึง:</label>
+                        <input type="date" id="adminApprovalEndDate" onchange="onApprovalFilterChange()" class="p-2 border border-slate-300 rounded-xl outline-none focus:border-indigo-500 text-xs md:text-sm h-10 bg-slate-50">
+                        <button type="button" onclick="resetApprovalsToDefault()" class="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs md:text-sm font-semibold transition h-10">ค่าเริ่มต้น</button>
+                        <button type="button" onclick="showAllApprovals()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs md:text-sm font-semibold transition h-10">ทั้งหมด</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto rounded-xl border border-slate-200">
@@ -740,6 +746,11 @@
                         </thead>
                         <tbody id="adminApprovalsTableBody" class="divide-y divide-slate-100"></tbody>
                     </table>
+                </div>
+                <div id="adminApprovalsLoadMoreWrap" class="hidden mt-4 text-center">
+                    <button type="button" id="adminApprovalsLoadMoreBtn" onclick="loadMoreApprovals()" class="px-5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs md:text-sm font-bold transition shadow-sm">
+                        ดูเพิ่มเติม
+                    </button>
                 </div>
             </div>
 
@@ -1306,7 +1317,7 @@
     <div id="howToUseModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[80] fade-in p-4 no-print">
         <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
             <!-- Header -->
-            <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+            <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
                 <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
                     <span id="howToVersionBadge" class="px-2 py-0.5 bg-indigo-600 text-white rounded-lg text-xs font-bold">v<span class="app-version-text">1.6</span></span>
                     <span id="howToModalTitle">คู่มือและเงื่อนไขการใช้งานระบบ</span>
@@ -1317,13 +1328,15 @@
             </div>
 
             <!-- Tabs Bar -->
-            <div class="px-6 pt-3 bg-slate-50 border-b border-slate-200 flex gap-2">
-                <button type="button" id="howToTabBtnGuide" onclick="switchHowToUseTab('guide')" class="px-4 py-2 text-xs md:text-sm font-bold rounded-t-xl border-b-2 border-indigo-600 text-indigo-700 bg-white transition">
+            <div class="px-4 md:px-6 pt-3 bg-slate-50 border-b border-slate-200 flex gap-1.5 overflow-x-auto shrink-0">
+                <button type="button" id="howToTabBtnGuide" onclick="switchHowToUseTab('guide')" class="compact-btn shrink-0 px-3 py-2 text-xs md:text-sm font-bold rounded-t-xl border-b-2 border-indigo-600 text-indigo-700 bg-white whitespace-nowrap transition">
                     📖 ขั้นตอนการใช้งาน
                 </button>
-                <button type="button" id="howToTabBtnTerms" onclick="switchHowToUseTab('terms')" class="px-4 py-2 text-xs md:text-sm font-bold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+                <button type="button" id="howToTabBtnTerms" onclick="switchHowToUseTab('terms')" class="compact-btn shrink-0 px-3 py-2 text-xs md:text-sm font-bold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
                     📋 เงื่อนไข & ข้อมูลระบบ
                 </button>
+                <button type="button" id="howToTabBtnEbook" onclick="switchHowToUseTab('ebook')" class="compact-btn shrink-0 px-3 py-2 text-xs md:text-sm font-bold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition"> 📘 หลักเกณฑ์ & โควต้า
+		</button>
             </div>
 
             <!-- Body -->
@@ -1563,10 +1576,13 @@
                         <p class="text-[11px] text-slate-400">จัดทำขึ้นเพื่อใช้งานภายในแผนกรังสีวิทยา โรงพยาบาลแมคคอร์มิค</p>
                     </div>
                 </div>
+
+                <!-- TAB 3: คู่มือใช้งานแบบละเอียด (eBook - โหลดจาก lms-ebook.js) -->
+                <div id="howToTabEbook" class="hidden"></div>
             </div>
 
             <!-- Footer -->
-            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
                 <button type="button" id="howToUseCloseBtn" onclick="closeHowToUseModal()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm transition shadow-sm">ปิดหน้าต่าง</button>
             </div>
         </div>
@@ -4354,32 +4370,31 @@
         }
 
         function switchHowToUseTab(tab) {
-            const isTerms = tab === 'terms';
-            if (isTerms) hasViewedTermsTab = true;
+            if (tab === 'terms') hasViewedTermsTab = true;
 
-            const guideEl = document.getElementById('howToTabGuide');
-            const termsEl = document.getElementById('howToTabTerms');
-            const btnGuide = document.getElementById('howToTabBtnGuide');
-            const btnTerms = document.getElementById('howToTabBtnTerms');
-            const bodyEl = document.getElementById('howToUseBody');
-
-            if (guideEl) guideEl.classList.toggle('hidden', isTerms);
-            if (termsEl) termsEl.classList.toggle('hidden', !isTerms);
-
+            const tabs = [
+                { key: 'guide', el: document.getElementById('howToTabGuide'), btn: document.getElementById('howToTabBtnGuide') },
+                { key: 'terms', el: document.getElementById('howToTabTerms'), btn: document.getElementById('howToTabBtnTerms') },
+                { key: 'ebook', el: document.getElementById('howToTabEbook'), btn: document.getElementById('howToTabBtnEbook') }
+            ];
             const activeCls = ['border-indigo-600', 'text-indigo-700', 'bg-white'];
             const inactiveCls = ['border-transparent', 'text-slate-500'];
 
-            if (btnGuide && btnTerms) {
-                activeCls.forEach(c => {
-                    btnGuide.classList.toggle(c, !isTerms);
-                    btnTerms.classList.toggle(c, isTerms);
-                });
-                inactiveCls.forEach(c => {
-                    btnGuide.classList.toggle(c, isTerms);
-                    btnTerms.classList.toggle(c, !isTerms);
-                });
+            tabs.forEach(t => {
+                const isActive = t.key === tab;
+                if (t.el) t.el.classList.toggle('hidden', !isActive);
+                if (t.btn) {
+                    activeCls.forEach(c => t.btn.classList.toggle(c, isActive));
+                    inactiveCls.forEach(c => t.btn.classList.toggle(c, !isActive));
+                }
+            });
+
+            if (tab === 'ebook' && window.LMS_EBOOK) {
+                window.LMS_EBOOK.render();
             }
+
             updateHowToModalChrome(tab);
+            const bodyEl = document.getElementById('howToUseBody');
             if (bodyEl) bodyEl.scrollTop = 0;
         }
 
@@ -5201,6 +5216,8 @@
             confirmActionCallback = null;
             selectedDateStr = null;
             currentHistoryUserId = null;
+            if (typeof resetLogFilter === 'function') resetLogFilter();
+            if (typeof resetApprovalsToDefault === 'function') resetApprovalsToDefault(false);
             document.getElementById('mainView').classList.add('hidden');
             document.getElementById('adminView').classList.add('hidden');
             if (window.XrayAssistant) XrayAssistant.hide();
@@ -6633,9 +6650,59 @@
             }
         }
 
+        let approvalViewMode = 'default'; // 'default' | 'filter' | 'all'
+        let approvalDisplayLimit = 20;
+
+        function onApprovalFilterChange() {
+            const userVal = document.getElementById('adminApprovalUserFilter')?.value || '';
+            const startVal = document.getElementById('adminApprovalStartDate')?.value || '';
+            const endVal = document.getElementById('adminApprovalEndDate')?.value || '';
+            if (!userVal && !startVal && !endVal) {
+                approvalViewMode = 'default';
+                approvalDisplayLimit = 20;
+            } else {
+                approvalViewMode = 'filter';
+                approvalDisplayLimit = 30;
+            }
+            loadApprovals();
+        }
+
+        function resetApprovalsToDefault(shouldRender = true) {
+            const uEl = document.getElementById('adminApprovalUserFilter');
+            const sEl = document.getElementById('adminApprovalStartDate');
+            const eEl = document.getElementById('adminApprovalEndDate');
+            if (uEl) uEl.value = '';
+            if (sEl) sEl.value = '';
+            if (eEl) eEl.value = '';
+            approvalViewMode = 'default';
+            approvalDisplayLimit = 20;
+            if (shouldRender) loadApprovals();
+        }
+
+        function showAllApprovals() {
+            const uEl = document.getElementById('adminApprovalUserFilter');
+            const sEl = document.getElementById('adminApprovalStartDate');
+            const eEl = document.getElementById('adminApprovalEndDate');
+            if (uEl) uEl.value = '';
+            if (sEl) sEl.value = '';
+            if (eEl) eEl.value = '';
+            approvalViewMode = 'all';
+            approvalDisplayLimit = 30;
+            loadApprovals();
+        }
+
+        function loadMoreApprovals() {
+            approvalDisplayLimit += (approvalViewMode === 'default' ? 20 : 30);
+            loadApprovals();
+        }
+
         function loadApprovals() {
             const tbody = document.getElementById('adminApprovalsTableBody');
-            const monthFilter = document.getElementById('adminApprovalMonthFilter') ? document.getElementById('adminApprovalMonthFilter').value : '';
+            const statusText = document.getElementById('adminApprovalsStatusText');
+            const loadMoreWrap = document.getElementById('adminApprovalsLoadMoreWrap');
+            const loadMoreBtn = document.getElementById('adminApprovalsLoadMoreBtn');
+            const startDate = document.getElementById('adminApprovalStartDate')?.value || '';
+            const endDate = document.getElementById('adminApprovalEndDate')?.value || '';
             const userSelect = document.getElementById('adminApprovalUserFilter');
             let userFilter = '';
 
@@ -6646,46 +6713,90 @@
                 userSelect.value = userFilter;
             }
 
-            let filteredReqs = [...db.leaves];
-            if (monthFilter) {
-                filteredReqs = filteredReqs.filter(req => req.date.startsWith(monthFilter));
-            }
-            if (userFilter) {
-                filteredReqs = filteredReqs.filter(req => req.userId === userFilter);
+            const todayStr = getLocalDateStr();
+            const yesterdayObj = getSystemDateObj();
+            yesterdayObj.setDate(yesterdayObj.getDate() - 1);
+            const yesterdayStr = getLocalDateStr(yesterdayObj);
+
+            let filteredReqs = [];
+            if (approvalViewMode === 'default' && !userFilter && !startDate && !endDate) {
+                filteredReqs = db.leaves.filter(req =>
+                    req.status === 'pending' || req.date === todayStr || req.date === yesterdayStr
+                );
+            } else {
+                filteredReqs = db.leaves.filter(req => {
+                    if (userFilter && req.userId !== userFilter) return false;
+                    if (startDate && req.date < startDate) return false;
+                    if (endDate && req.date > endDate) return false;
+                    return true;
+                });
             }
 
-            const allReqs = filteredReqs.sort((a,b) => {
-                if(a.status === 'pending' && b.status !== 'pending') return -1;
-                if(a.status !== 'pending' && b.status === 'pending') return 1;
-                return new Date(b.date) - new Date(a.date);
+            const allReqs = filteredReqs.sort((a, b) => {
+                if (a.status === 'pending' && b.status !== 'pending') return -1;
+                if (a.status !== 'pending' && b.status === 'pending') return 1;
+                return (b.date || '').localeCompare(a.date || '');
             });
-            
-            tbody.innerHTML = '';
-            
-            if(allReqs.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-500">ไม่มีรายการในระบบ</td></tr>`;
+
+            const visibleReqs = allReqs.slice(0, approvalDisplayLimit);
+
+            if (statusText) {
+                if (approvalViewMode === 'default') {
+                    statusText.textContent = `แสดง ${visibleReqs.length} จาก ${allReqs.length} รายการ (ค่าเริ่มต้น: รออนุมัติ + วันนี้และเมื่อวาน)`;
+                } else if (approvalViewMode === 'all') {
+                    statusText.textContent = `แสดง ${visibleReqs.length} จาก ${allReqs.length} รายการ (รายการทั้งหมดในระบบ)`;
+                } else {
+                    statusText.textContent = `แสดง ${visibleReqs.length} จาก ${allReqs.length} รายการ (ตามเงื่อนไขที่กรอง)`;
+                }
+            }
+
+            if (loadMoreWrap && loadMoreBtn) {
+                const remainCount = allReqs.length - visibleReqs.length;
+                if (remainCount > 0) {
+                    const step = approvalViewMode === 'default' ? 20 : 30;
+                    loadMoreBtn.textContent = `ดูเพิ่มเติม (+${Math.min(step, remainCount)} รายการ • เหลืออีก ${remainCount} รายการ)`;
+                    loadMoreWrap.classList.remove('hidden');
+                } else {
+                    loadMoreWrap.classList.add('hidden');
+                }
+            }
+
+            if (visibleReqs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-500">ไม่มีรายการในช่วงที่เลือก</td></tr>`;
                 return;
             }
 
-            allReqs.forEach(req => {
+            // Cache ยอดคงเหลือรายคนและ Map ผู้ใช้ ลดการคำนวณซ้ำในลูป
+            const userMap = new Map(db.users.map(u => [u.id, u]));
+            const generalRemainCache = {};
+            const annualRemainCache = {};
+
+            const rowsHtml = visibleReqs.map(req => {
                 const type = db.leaveTypes.find(t => t.id === req.typeId) || { id: req.typeId, name: 'ไม่ทราบประเภท', color: 'gray' };
-                let typeLabel = type.id === 't_general' ? 'หักวันบวกสะสม' : (type.id === 't_annual' ? 'หักวันลาพักร้อน' : type.name);
-                const reqUser = db.users.find(u => u.id === req.userId);
+                const typeLabel = type.id === 't_general' ? 'หักวันบวกสะสม' : (type.id === 't_annual' ? 'หักวันลาพักร้อน' : type.name);
+                const reqUser = userMap.get(req.userId);
                 const jobTitleDisplay = reqUser && reqUser.jobTitle !== 'admin' ? `(${reqUser.jobTitle})` : '';
 
-                const todayStr = getLocalDateStr();
                 const reqAnnualCycle = getAnnualCycle(req.date);
-                const remainGeneral = getUserQuotaLimit(req.userId, 't_general', todayStr) - getUserUsedLeave(req.userId, 't_general', ['approved'], todayStr);
-                const remainAnnual = getUserQuotaLimit(req.userId, 't_annual', req.date) - getUserUsedLeave(req.userId, 't_annual', ['approved'], req.date);
+                if (generalRemainCache[req.userId] === undefined) {
+                    generalRemainCache[req.userId] = getUserQuotaLimit(req.userId, 't_general', todayStr) - getUserUsedLeave(req.userId, 't_general', ['approved'], todayStr);
+                }
+                const annualKey = `${req.userId}__${reqAnnualCycle.startStr}`;
+                if (annualRemainCache[annualKey] === undefined) {
+                    annualRemainCache[annualKey] = getUserQuotaLimit(req.userId, 't_annual', req.date) - getUserUsedLeave(req.userId, 't_annual', ['approved'], req.date);
+                }
+                const remainGeneral = generalRemainCache[req.userId];
+                const remainAnnual = annualRemainCache[annualKey];
+
                 const quotaSummaryHtml = `<div class="text-[11px] text-slate-500 font-normal mt-0.5">คงเหลือ: <span class="text-blue-700 font-semibold">สะสม ${remainGeneral}</span> | <span class="text-emerald-700 font-semibold">พักร้อน (${reqAnnualCycle.labelTH}) ${remainAnnual}</span></div>`;
-                
-                let sBadge = req.status === 'pending' ? `<span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-amber-200">รออนุมัติ</span>` : `<span class="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-200">อนุมัติแล้ว</span>`;
-                
-                let adminToggleBtn = req.status === 'pending' 
+                const sBadge = req.status === 'pending'
+                    ? `<span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-amber-200">รออนุมัติ</span>`
+                    : `<span class="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-200">อนุมัติแล้ว</span>`;
+                const adminToggleBtn = req.status === 'pending'
                     ? `<button onclick="toggleLeaveStatusAdmin('${req.id}')" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold transition border border-emerald-200 whitespace-nowrap">✅ อนุมัติ</button>`
                     : `<button onclick="toggleLeaveStatusAdmin('${req.id}')" class="px-2.5 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg text-xs font-bold transition border border-amber-200 whitespace-nowrap">⏳ ยกเลิกอนุมัติ</button>`;
 
-                tbody.innerHTML += `
+                return `
                     <tr class="hover:bg-slate-50 transition border-b border-slate-100">
                         <td class="p-3.5 font-semibold text-slate-900 whitespace-nowrap">${formatDateStr(req.date)}</td>
                         <td class="p-3.5 text-slate-700 font-semibold whitespace-nowrap">${escapeHTML(req.userName)} <span class="text-[11px] text-slate-400 font-normal ml-1">${escapeHTML(jobTitleDisplay)}</span>${quotaSummaryHtml}</td>
@@ -6702,6 +6813,8 @@
                     </tr>
                 `;
             });
+
+            tbody.innerHTML = rowsHtml.join('');
         }
 
         // Admin: Users & Activation
@@ -9470,6 +9583,7 @@
 <script src="./xray-pet.js?v=4"></script>
 <script src="./xray-brain.js?v=5"></script>
 <script src="./xray-world.js?v=4"></script>
-<script src="./lms-qa.js?v=2"></script>
+<script src="./lms-qa.js?v=1"></script>
+<script src="./lms-ebook.js?v=2"></script>
 </body>
 </html>
