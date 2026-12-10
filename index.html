@@ -2954,65 +2954,6 @@
                 } catch (_) {}
             }
         };
-
-        // --- DELTA SYNC CACHE (IndexedDB + Auto-Fallback) --- //
-        const DELTA_COLS = new Set([COL.USERS, COL.LEAVES, COL.TRANSFERS]);
-        const DELTA_IDB_NAME = 'lms_delta_cache_v1';
-        const DELTA_IDB_STORE = 'collections';
-        let activeCacheEpoch = null;
-
-        const DeltaCache = {
-            _open() {
-                return new Promise((resolve, reject) => {
-                    try {
-                        if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
-                        const req = indexedDB.open(DELTA_IDB_NAME, 1);
-                        req.onupgradeneeded = () => {
-                            if (!req.result.objectStoreNames.contains(DELTA_IDB_STORE)) {
-                                req.result.createObjectStore(DELTA_IDB_STORE);
-                            }
-                        };
-                        req.onsuccess = () => resolve(req.result);
-                        req.onerror = () => reject(req.error);
-                    } catch (e) { reject(e); }
-                });
-            },
-            async get(key) {
-                try {
-                    const idb = await this._open();
-                    return await new Promise((resolve) => {
-                        const tx = idb.transaction(DELTA_IDB_STORE, 'readonly');
-                        const req = tx.objectStore(DELTA_IDB_STORE).get(key);
-                        req.onsuccess = () => resolve(req.result || null);
-                        req.onerror = () => resolve(null);
-                    });
-                } catch (_) { return null; }
-            },
-            async set(key, value) {
-                try {
-                    const safeVal = JSON.parse(JSON.stringify(value));
-                    const idb = await this._open();
-                    await new Promise((resolve) => {
-                        const tx = idb.transaction(DELTA_IDB_STORE, 'readwrite');
-                        tx.objectStore(DELTA_IDB_STORE).put(safeVal, key);
-                        tx.oncomplete = () => resolve(true);
-                        tx.onerror = () => resolve(false);
-                    });
-                } catch (_) {}
-            },
-            async clearAll() {
-                try {
-                    const idb = await this._open();
-                    await new Promise((resolve) => {
-                        const tx = idb.transaction(DELTA_IDB_STORE, 'readwrite');
-                        tx.objectStore(DELTA_IDB_STORE).clear();
-                        tx.oncomplete = () => resolve(true);
-                        tx.onerror = () => resolve(false);
-                    });
-                } catch (_) {}
-            }
-        };
-
         async function fsSet(colName, docId, data, silent = false) {
             try {
                 if (!navigator.onLine) {
