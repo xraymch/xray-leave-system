@@ -1121,12 +1121,15 @@
                             <h4 class="font-bold text-blue-950 mb-1.5">สำรองและนำเข้าข้อมูล (Export / Import JSON)</h4>
                             <p class="text-xs text-blue-700 mb-4">ดาวน์โหลดข้อมูลทั้งหมดจาก Cloud เป็นไฟล์ JSON หรือนำเข้าไฟล์ JSON เดิมขึ้น Cloud</p>
                         </div>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2">
                             <button onclick="backupData()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold text-sm transition flex-1 shadow-sm text-center">ดาวน์โหลดสำรองข้อมูล</button>
                             <label class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-sm transition flex-1 shadow-sm text-center cursor-pointer">
                                 นำเข้าข้อมูลขึ้น Cloud
                                 <input type="file" id="importDataInput" accept=".json" class="hidden" onchange="importData(event)">
                             </label>
+                            <button type="button" onclick="forceFullResyncFromCloud()" class="w-full px-4 py-2 bg-white hover:bg-blue-100 text-blue-800 border border-blue-300 rounded-xl font-bold text-xs transition shadow-sm">
+                                🔄 ล้างแคชในเครื่องนี้และรีซิงก์จาก Cloud ใหม่ทั้งหมด
+                            </button>
                         </div>
                     </div>
 		    <!-- Maintenance Mode -->
@@ -1617,8 +1620,18 @@
                 </div>
                 <div id="myHistoryQuotaSummary" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4"></div>
 
-                <!-- แท็บ 1: รายการจองลาของฉัน -->
+                <!-- แท็บ 1: รายการจองลาของฉัน (แสดงเฉพาะเดือนที่เลือก สูงสุดครั้งละ 20 รายการ) -->
                 <div id="myHistTab-leaves">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" id="btnMyLeavePrevMonth" onclick="stepMyLeaveMonth(-1)" class="compact-btn px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition" title="เดือนก่อนหน้า">◀</button>
+                            <select id="myLeaveMonthSelect" onchange="onChangeMyLeaveMonth(this.value)" class="px-2.5 py-1.5 rounded-lg text-xs md:text-sm font-bold border border-indigo-300 bg-white text-indigo-950 outline-none focus:border-indigo-600"></select>
+                            <button type="button" id="btnMyLeaveNextMonth" onclick="stepMyLeaveMonth(1)" class="compact-btn px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition" title="เดือนถัดไป">▶</button>
+                            <button type="button" id="btnMyLeaveCurrentMonth" onclick="resetMyLeaveFilter(true)" class="compact-btn hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition">เดือนปัจจุบัน</button>
+                        </div>
+                        <span id="myLeaveCountStatus" class="text-[11px] md:text-xs font-semibold text-slate-500"></span>
+                    </div>
+
                     <div class="overflow-x-auto rounded-xl border border-slate-200">
                         <table class="w-full text-left border-collapse text-sm min-w-[560px]">
                             <thead class="bg-slate-50 text-slate-700 border-b border-slate-200">
@@ -1632,6 +1645,12 @@
                             </thead>
                             <tbody id="myLeaveHistoryTableBody" class="divide-y divide-slate-100"></tbody>
                         </table>
+                    </div>
+
+                    <div id="myLeaveLoadMoreWrap" class="hidden mt-3 text-center">
+                        <button type="button" id="myLeaveLoadMoreBtn" onclick="loadMoreMyLeaves()" class="px-5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs md:text-sm font-bold transition shadow-sm">
+                            ดูเพิ่มเติม
+                        </button>
                     </div>
                 </div>
 
@@ -2213,7 +2232,7 @@
         const LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 วัน
         const THREE_YEARS_MS = 3 * 365 * 24 * 60 * 60 * 1000; // 3 ปี
 	const CHAT_RETENTION_MS = 15 * 24 * 60 * 60 * 1000; // 15 วัน
-        const APP_VERSION = '1.6.1';
+        const APP_VERSION = '1.6.2';
 	const ADMIN_OP_SESSION_KEY = 'lms_admin_op_v10';
 
         // --- [เพิ่มใหม่] DEVICE CHANNEL DETECTION, TRUST & DYNAMIC RANDOMIZED KEYPAD --- //
@@ -2800,9 +2819,10 @@
                 latestVersion: APP_VERSION,
                 adminOperators: [],
 		lastJsonBackupDate: '',
-                lastLogsBackupDate: ''
+                lastLogsBackupDate: '',
+                cacheEpoch: 1
             },
-            logs: [], 
+            logs: [],
             transfers: [], 
             holidays: [],
             securityAlerts: [],
@@ -2826,6 +2846,7 @@
         let hasCheckedAutoAnnouncement = false;
 	let activeAdminOperator = null;
         let activeListeners = [];
+        let listenerSessionId = 0;
         let isLeavesLoaded = false;
 
         const COLORS = {
@@ -2876,6 +2897,122 @@
             }
         }
 
+        // --- DELTA SYNC CACHE (IndexedDB + Auto-Fallback) --- //
+        const DELTA_COLS = new Set([COL.USERS, COL.LEAVES, COL.TRANSFERS]);
+        const DELTA_IDB_NAME = 'lms_delta_cache_v1';
+        const DELTA_IDB_STORE = 'collections';
+        let activeCacheEpoch = null;
+
+        const DeltaCache = {
+            _open() {
+                return new Promise((resolve, reject) => {
+                    try {
+                        if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+                        const req = indexedDB.open(DELTA_IDB_NAME, 1);
+                        req.onupgradeneeded = () => {
+                            if (!req.result.objectStoreNames.contains(DELTA_IDB_STORE)) {
+                                req.result.createObjectStore(DELTA_IDB_STORE);
+                            }
+                        };
+                        req.onsuccess = () => resolve(req.result);
+                        req.onerror = () => reject(req.error);
+                    } catch (e) { reject(e); }
+                });
+            },
+            async get(key) {
+                try {
+                    const idb = await this._open();
+                    return await new Promise((resolve) => {
+                        const tx = idb.transaction(DELTA_IDB_STORE, 'readonly');
+                        const req = tx.objectStore(DELTA_IDB_STORE).get(key);
+                        req.onsuccess = () => resolve(req.result || null);
+                        req.onerror = () => resolve(null);
+                    });
+                } catch (_) { return null; }
+            },
+            async set(key, value) {
+                try {
+                    const safeVal = JSON.parse(JSON.stringify(value));
+                    const idb = await this._open();
+                    await new Promise((resolve) => {
+                        const tx = idb.transaction(DELTA_IDB_STORE, 'readwrite');
+                        tx.objectStore(DELTA_IDB_STORE).put(safeVal, key);
+                        tx.oncomplete = () => resolve(true);
+                        tx.onerror = () => resolve(false);
+                    });
+                } catch (_) {}
+            },
+            async clearAll() {
+                try {
+                    const idb = await this._open();
+                    await new Promise((resolve) => {
+                        const tx = idb.transaction(DELTA_IDB_STORE, 'readwrite');
+                        tx.objectStore(DELTA_IDB_STORE).clear();
+                        tx.oncomplete = () => resolve(true);
+                        tx.onerror = () => resolve(false);
+                    });
+                } catch (_) {}
+            }
+        };
+
+        // --- DELTA SYNC CACHE (IndexedDB + Auto-Fallback) --- //
+        const DELTA_COLS = new Set([COL.USERS, COL.LEAVES, COL.TRANSFERS]);
+        const DELTA_IDB_NAME = 'lms_delta_cache_v1';
+        const DELTA_IDB_STORE = 'collections';
+        let activeCacheEpoch = null;
+
+        const DeltaCache = {
+            _open() {
+                return new Promise((resolve, reject) => {
+                    try {
+                        if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+                        const req = indexedDB.open(DELTA_IDB_NAME, 1);
+                        req.onupgradeneeded = () => {
+                            if (!req.result.objectStoreNames.contains(DELTA_IDB_STORE)) {
+                                req.result.createObjectStore(DELTA_IDB_STORE);
+                            }
+                        };
+                        req.onsuccess = () => resolve(req.result);
+                        req.onerror = () => reject(req.error);
+                    } catch (e) { reject(e); }
+                });
+            },
+            async get(key) {
+                try {
+                    const idb = await this._open();
+                    return await new Promise((resolve) => {
+                        const tx = idb.transaction(DELTA_IDB_STORE, 'readonly');
+                        const req = tx.objectStore(DELTA_IDB_STORE).get(key);
+                        req.onsuccess = () => resolve(req.result || null);
+                        req.onerror = () => resolve(null);
+                    });
+                } catch (_) { return null; }
+            },
+            async set(key, value) {
+                try {
+                    const safeVal = JSON.parse(JSON.stringify(value));
+                    const idb = await this._open();
+                    await new Promise((resolve) => {
+                        const tx = idb.transaction(DELTA_IDB_STORE, 'readwrite');
+                        tx.objectStore(DELTA_IDB_STORE).put(safeVal, key);
+                        tx.oncomplete = () => resolve(true);
+                        tx.onerror = () => resolve(false);
+                    });
+                } catch (_) {}
+            },
+            async clearAll() {
+                try {
+                    const idb = await this._open();
+                    await new Promise((resolve) => {
+                        const tx = idb.transaction(DELTA_IDB_STORE, 'readwrite');
+                        tx.objectStore(DELTA_IDB_STORE).clear();
+                        tx.oncomplete = () => resolve(true);
+                        tx.onerror = () => resolve(false);
+                    });
+                } catch (_) {}
+            }
+        };
+
         async function fsSet(colName, docId, data, silent = false) {
             try {
                 if (!navigator.onLine) {
@@ -2883,7 +3020,10 @@
                     offlineErr.code = 'client-offline';
                     throw offlineErr;
                 }
-                await withFsTimeout(fs.collection(colName).doc(String(docId)).set(cleanObj(data)));
+                const payload = DELTA_COLS.has(colName)
+                    ? { ...data, isDeleted: data.isDeleted === true, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }
+                    : data;
+                await withFsTimeout(fs.collection(colName).doc(String(docId)).set(cleanObj(payload)));
             } catch (err) {
                 console.error("Firestore Write Error:", err);
                 if (!silent) handleFsError(err, 'บันทึกข้อมูล');
@@ -2898,7 +3038,16 @@
                     offlineErr.code = 'client-offline';
                     throw offlineErr;
                 }
-                await withFsTimeout(fs.collection(colName).doc(String(docId)).delete());
+                if (DELTA_COLS.has(colName)) {
+                    // Soft Delete เพื่อให้เครื่องอื่นรับรู้การลบผ่าน Delta Sync แบบ Real-time
+                    await withFsTimeout(fs.collection(colName).doc(String(docId)).set({
+                        id: String(docId),
+                        isDeleted: true,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true }));
+                } else {
+                    await withFsTimeout(fs.collection(colName).doc(String(docId)).delete());
+                }
             } catch (err) {
                 console.error("Firestore Delete Error:", err);
                 if (!silent) handleFsError(err, 'ลบข้อมูล');
@@ -2943,6 +3092,7 @@
 
         // --- REAL-TIME FIRESTORE INITIALIZATION --- //
         function stopUserListeners() {
+            listenerSessionId++;
             activeListeners.forEach(unsub => {
                 if (typeof unsub === 'function') unsub();
             });
@@ -2957,15 +3107,131 @@
             db.dailyAssignments = {};
         }
 
+        async function startDeltaCollection(colName, coldFetchFn, onApplyList) {
+            if (!currentUser) return;
+            const mySession = listenerSessionId;
+            const cacheKey = `delta_${currentUser.id}_${currentUser.role}_${colName}`;
+            const currentEpoch = db.settings.cacheEpoch || 1;
+            let itemsMap = new Map();
+            let lastSyncMs = 0;
+            let coldLoadOk = false;
+
+            // 1. ตรวจสอบแคชใน IndexedDB (Validate โครงสร้างข้อมูลก่อนใช้งานเสมอ)
+            const cached = await DeltaCache.get(cacheKey);
+            if (mySession !== listenerSessionId || !currentUser) return;
+
+            const isCacheValid = Boolean(
+                cached &&
+                cached.epoch === currentEpoch &&
+                cached.items &&
+                typeof cached.items === 'object' &&
+                !Array.isArray(cached.items) &&
+                Number.isFinite(cached.lastSyncMs) &&
+                cached.lastSyncMs > 0
+            );
+
+            if (isCacheValid) {
+                Object.entries(cached.items).forEach(([id, doc]) => {
+                    if (doc && typeof doc === 'object' && !doc.isDeleted) {
+                        itemsMap.set(id, doc);
+                    }
+                });
+                lastSyncMs = cached.lastSyncMs;
+                coldLoadOk = true;
+                onApplyList(Array.from(itemsMap.values()));
+            } else {
+                // 2. Cold Load (ครั้งแรก หรือหลังเปลี่ยน cacheEpoch)
+                try {
+                    const docs = await withFsTimeout(coldFetchFn(), 15000);
+                    if (mySession !== listenerSessionId || !currentUser) return;
+
+                    let maxTs = 0;
+                    (docs || []).forEach(doc => {
+                        if (!doc || typeof doc !== 'object') return;
+                        const uMs = doc.updatedAt ? toMillis(doc.updatedAt) : 0;
+                        if (uMs > maxTs) maxTs = uMs;
+                        if (!doc.isDeleted && doc.id) itemsMap.set(String(doc.id), doc);
+                    });
+                    lastSyncMs = maxTs > 0 ? maxTs : (getSystemNow() - 5000);
+                    coldLoadOk = true;
+                    onApplyList(Array.from(itemsMap.values()));
+                    DeltaCache.set(cacheKey, { epoch: currentEpoch, lastSyncMs, items: Object.fromEntries(itemsMap) });
+                } catch (err) {
+                    console.warn(`Delta cold load failed [${colName}], switching to full fallback:`, err?.code || err?.message);
+                }
+            }
+
+            if (mySession !== listenerSessionId || !currentUser) return;
+
+            // 3A. Auto-Fallback: หาก Cold Load ล้มเหลว (เช่น เน็ตหลุดครั้งแรก) ให้ใช้ Listener ปกติแทนเพื่อไม่ให้ข้อมูลเก่าหาย
+            if (!coldLoadOk) {
+                const fallbackUnsub = fs.collection(colName).onSnapshot((snapshot) => {
+                    if (mySession !== listenerSessionId || !currentUser) {
+                        fallbackUnsub();
+                        return;
+                    }
+                    const list = snapshot.docs.map(d => d.data()).filter(d => d && !d.isDeleted);
+                    onApplyList(list);
+                }, (err) => {
+                    console.warn(`Fallback listener error [${colName}]:`, err?.code || err?.message);
+                });
+                activeListeners.push(fallbackUnsub);
+                return;
+            }
+
+            // 3B. เปิด Real-time Delta Listener ปกติ (ดักฟังเฉพาะรายการที่เปลี่ยนหลัง lastSyncMs - 2 วิ)
+            const querySinceMs = Math.max(0, lastSyncMs - 2000);
+            const unsub = fs.collection(colName)
+                .where('updatedAt', '>', firebase.firestore.Timestamp.fromMillis(querySinceMs))
+                .onSnapshot((snapshot) => {
+                    if (mySession !== listenerSessionId || !currentUser) {
+                        unsub();
+                        return;
+                    }
+                    if (snapshot.empty) return;
+
+                    let changed = false;
+                    let maxTs = lastSyncMs;
+                    snapshot.docs.forEach(doc => {
+                        const d = doc.data();
+                        if (!d) return;
+                        // ข้ามการอัปเดต lastSyncMs หากเป็น optimistic local write ที่ยังไม่มีเวลาเซิร์ฟเวอร์
+                        const uMs = (!doc.metadata.hasPendingWrites && d.updatedAt) ? toMillis(d.updatedAt) : 0;
+                        if (uMs > maxTs) maxTs = uMs;
+
+                        if (d.isDeleted) {
+                            if (itemsMap.delete(doc.id)) changed = true;
+                        } else {
+                            itemsMap.set(doc.id, d);
+                            changed = true;
+                        }
+                    });
+
+                    if (changed || maxTs > lastSyncMs) {
+                        lastSyncMs = maxTs;
+                        onApplyList(Array.from(itemsMap.values()));
+                        DeltaCache.set(cacheKey, { epoch: currentEpoch, lastSyncMs, items: Object.fromEntries(itemsMap) });
+                    }
+                }, (err) => {
+                    console.warn(`Delta listener error [${colName}]:`, err?.code || err?.message);
+                });
+
+            activeListeners.push(unsub);
+        }
+
         function startUserListeners() {
             stopUserListeners();
             if (!currentUser) return;
 
-	    // 0. Users (โหลดหลัง Login สำเร็จเท่านั้น เพื่อความปลอดภัยของข้อมูลพนักงาน)
-            activeListeners.push(
-                fs.collection(COL.USERS).onSnapshot((snapshot) => {
-                    db.users = snapshot.docs.map(doc => {
-                        const u = doc.data();
+            // 0. Users (Delta Sync ทั้ง Admin และ User)
+            startDeltaCollection(
+                COL.USERS,
+                async () => {
+                    const snap = await fs.collection(COL.USERS).get();
+                    return snap.docs.map(d => d.data());
+                },
+                (list) => {
+                    db.users = list.map(u => {
                         if (!u.quotas) u.quotas = {};
                         if (!u.jobTitle) u.jobTitle = u.role === 'admin' ? 'admin' : 'นักรังสีการแพทย์';
                         if (u.isActive === undefined) u.isActive = true;
@@ -2986,60 +3252,43 @@
                         }
                         syncActiveViews();
                     }
-                })
+                }
             );
-            // 1. Leaves (แยก Query สำหรับ User ทั่วไปเพื่อประหยัด Firestore Reads)
-            if (currentUser.role === 'admin') {
-                activeListeners.push(
-                    fs.collection(COL.LEAVES).onSnapshot((snapshot) => {
-                        db.leaves = snapshot.docs.map(doc => doc.data());
-                        isLeavesLoaded = true;
-                        if (currentUser) {
-                            syncActiveViews();
-                            if (!hasRunAdminCleanup) {
-                                runCloudHousekeeping();
-                            }
-                        }
-                    })
-                );
-            } else {
-                const nowD = getSystemDateObj();
-                const threeMonthsAgoStr = getLocalDateStr(new Date(nowD.getFullYear(), nowD.getMonth() - 3, 1));
-                let myLeavesMap = new Map();
-                let recentLeavesMap = new Map();
 
-                const mergeUserLeaves = () => {
-                    const merged = new Map([...recentLeavesMap, ...myLeavesMap]);
-                    db.leaves = Array.from(merged.values());
-                    if (currentUser) syncActiveViews();
-                };
+            // 1. Leaves (Delta Sync ทั้ง Admin และ User)
+            const leavesColdFetch = async () => {
+                if (currentUser.role === 'admin') {
+                    const snap = await fs.collection(COL.LEAVES).get();
+                    return snap.docs.map(d => d.data());
+                } else {
+                    const nowD = getSystemDateObj();
+                    const threeMonthsAgoStr = getLocalDateStr(new Date(nowD.getFullYear(), nowD.getMonth() - 3, 1));
+                    const [mySnap, recentSnap] = await Promise.all([
+                        fs.collection(COL.LEAVES).where('userId', '==', currentUser.id).get(),
+                        fs.collection(COL.LEAVES).where('date', '>=', threeMonthsAgoStr).get()
+                    ]);
+                    const merged = new Map();
+                    recentSnap.docs.forEach(d => merged.set(d.id, d.data()));
+                    mySnap.docs.forEach(d => merged.set(d.id, d.data()));
+                    return Array.from(merged.values());
+                }
+            };
 
-                // 1A. ใบลาของตัวเองทั้งหมด (เพื่อให้ยอดวันบวกสะสมแม่นยำ 100%)
-                activeListeners.push(
-                    fs.collection(COL.LEAVES)
-                        .where('userId', '==', currentUser.id)
-                        .onSnapshot((snapshot) => {
-                            myLeavesMap = new Map(snapshot.docs.map(doc => [doc.id, doc.data()]));
-                            mergeUserLeaves();
-                            if (!isLeavesLoaded) {
-                                isLeavesLoaded = true;
-                                if (window.XrayAssistant && XrayAssistant._pendingPetInit) {
-                                    XrayAssistant.initPet();
-                                }
-                            }
-                        })
-                );
-
-                // 1B. ใบลาช่วง 3 เดือนย้อนหลังถึงอนาคต (สำหรับแสดงคิวเพื่อนร่วมงานบนปฏิทิน และคุมโควตา Cloud Reads)
-                activeListeners.push(
-                    fs.collection(COL.LEAVES)
-                        .where('date', '>=', threeMonthsAgoStr)
-                        .onSnapshot((snapshot) => {
-                            recentLeavesMap = new Map(snapshot.docs.map(doc => [doc.id, doc.data()]));
-                            mergeUserLeaves();
-                        })
-                );
-            }
+            startDeltaCollection(COL.LEAVES, leavesColdFetch, (list) => {
+                db.leaves = list;
+                if (!isLeavesLoaded) {
+                    isLeavesLoaded = true;
+                    if (currentUser.role !== 'admin' && window.XrayAssistant && XrayAssistant._pendingPetInit) {
+                        XrayAssistant.initPet();
+                    }
+                }
+                if (currentUser) {
+                    syncActiveViews();
+                    if (currentUser.role === 'admin' && !hasRunAdminCleanup) {
+                        runCloudHousekeeping();
+                    }
+                }
+            });
 
             // 2. Holidays
             activeListeners.push(
@@ -3049,20 +3298,25 @@
                 })
             );
 
-            // 3. Transfers (Admin โหลดทั้งหมด / User โหลดเฉพาะรายการที่เกี่ยวกับตัวเอง)
+            // 3. Transfers (Admin ใช้ Delta Sync / User โหลดเฉพาะของตัวเอง + กรอง Soft Delete)
             if (currentUser.role === 'admin') {
-                activeListeners.push(
-                    fs.collection(COL.TRANSFERS).onSnapshot((snapshot) => {
-                        db.transfers = snapshot.docs.map(doc => doc.data());
+                startDeltaCollection(
+                    COL.TRANSFERS,
+                    async () => {
+                        const snap = await fs.collection(COL.TRANSFERS).get();
+                        return snap.docs.map(d => d.data());
+                    },
+                    (list) => {
+                        db.transfers = list;
                         if (currentUser) syncActiveViews();
-                    })
+                    }
                 );
             } else {
                 let toMeMap = new Map();
                 let fromMeMap = new Map();
                 const mergeUserTransfers = () => {
                     const merged = new Map([...toMeMap, ...fromMeMap]);
-                    db.transfers = Array.from(merged.values());
+                    db.transfers = Array.from(merged.values()).filter(t => !t.isDeleted);
                     if (currentUser) syncActiveViews();
                 };
                 activeListeners.push(
@@ -3099,9 +3353,20 @@
             activeListeners.push(
                 fs.collection(COL.META).doc('settings').onSnapshot((doc) => {
                     if (doc.exists) {
+                        const incomingEpoch = doc.data().cacheEpoch || 1;
                         db.settings = { ...db.settings, ...doc.data() };
                         if (!db.settings.yearlyMaxDays) db.settings.yearlyMaxDays = {};
                         if (!db.settings.monthlyMaxDays) db.settings.monthlyMaxDays = {};
+
+                        const usedEpoch = activeCacheEpoch !== null ? activeCacheEpoch : 1;
+                        if (usedEpoch !== incomingEpoch) {
+                            activeCacheEpoch = incomingEpoch;
+                            DeltaCache.clearAll().then(() => {
+                                if (currentUser) startUserListeners();
+                            });
+                            return;
+                        }
+                        activeCacheEpoch = incomingEpoch;
                     } else if (currentUser.role === 'admin') {
                         fsSaveSettings();
                     }
@@ -3363,6 +3628,32 @@
                 }
             } catch (err) {
                 console.error('Quota Ceiling Housekeeping Error:', err);
+            }
+
+            // 5. ลบเอกสาร Soft Delete (isDeleted: true) ที่เก่าเกิน 30 วันออกจาก Cloud จริง
+            try {
+                const softCutoff = firebase.firestore.Timestamp.fromMillis(getSystemNow() - LOG_RETENTION_MS);
+                let purgedTotal = 0;
+                for (const colName of [COL.LEAVES, COL.TRANSFERS, COL.USERS]) {
+                    const snap = await fs.collection(colName)
+                        .where('isDeleted', '==', true)
+                        .where('updatedAt', '<', softCutoff)
+                        .get();
+                    if (!snap.empty) {
+                        const chunkSize = 450;
+                        for (let i = 0; i < snap.docs.length; i += chunkSize) {
+                            const batch = fs.batch();
+                            snap.docs.slice(i, i + chunkSize).forEach(d => batch.delete(d.ref));
+                            await batch.commit();
+                        }
+                        purgedTotal += snap.docs.length;
+                    }
+                }
+                if (purgedTotal > 0) {
+                    addLog(`[AUTO-CLEANUP] ลบเอกสารที่ถูก Soft Delete เกิน 30 วันออกจาก Cloud จำนวน ${purgedTotal} รายการ`, 'memo');
+                }
+            } catch (err) {
+                console.warn('Soft Delete Purge skipped:', err?.code || err?.message);
             }
         }
 
@@ -4417,6 +4708,56 @@
 
         // --- MY LEAVE HISTORY MODAL (PAST 3 MONTHS + UPCOMING + QUOTA LEDGER) --- //
         let selectedMyLedgerCategory = 't_general';
+        const MY_LEAVE_PAGE_SIZE = 20;
+        let myLeaveSelectedMonth = ''; // รูปแบบ 'YYYY-MM' (ค่าว่าง = เดือนปัจจุบัน)
+        let myLeaveDisplayLimit = MY_LEAVE_PAGE_SIZE;
+
+        function getMyLeaveAllowedMonths() {
+            const nowD = getSystemDateObj();
+            const baseYear = nowD.getFullYear();
+            const baseMonth = nowD.getMonth();
+            const currentYm = `${baseYear}-${String(baseMonth + 1).padStart(2, '0')}`;
+            const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+            const options = [];
+            // จำกัดช่วงเลือกดูได้เฉพาะย้อนหลัง 3 เดือน (-3) ถึงล่วงหน้า 1 ปี (+12)
+            for (let offset = -3; offset <= 12; offset++) {
+                const d = new Date(baseYear, baseMonth + offset, 1);
+                const y = d.getFullYear();
+                const m = d.getMonth();
+                const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
+                const label = `${thaiMonths[m]} ${y + 543}${ym === currentYm ? ' (เดือนปัจจุบัน)' : ''}`;
+                options.push({ ym, label, shortLabel: `${thaiMonths[m]} ${y + 543}` });
+            }
+            return { options, currentYm };
+        }
+
+        function onChangeMyLeaveMonth(ym) {
+            myLeaveSelectedMonth = ym || '';
+            myLeaveDisplayLimit = MY_LEAVE_PAGE_SIZE;
+            renderMyLeaveHistory();
+        }
+
+        function stepMyLeaveMonth(delta) {
+            const { options, currentYm } = getMyLeaveAllowedMonths();
+            const activeYm = myLeaveSelectedMonth || currentYm;
+            const idx = options.findIndex(o => o.ym === activeYm);
+            const nextIdx = idx + delta;
+            if (nextIdx >= 0 && nextIdx < options.length) {
+                onChangeMyLeaveMonth(options[nextIdx].ym);
+            }
+        }
+
+        function resetMyLeaveFilter(shouldRender = true) {
+            myLeaveSelectedMonth = '';
+            myLeaveDisplayLimit = MY_LEAVE_PAGE_SIZE;
+            if (shouldRender) renderMyLeaveHistory();
+        }
+
+        function loadMoreMyLeaves() {
+            myLeaveDisplayLimit += MY_LEAVE_PAGE_SIZE;
+            renderMyLeaveHistory();
+        }
 
         function selectMyLedgerCategory(catId) {
             selectedMyLedgerCategory = catId;
@@ -4469,8 +4810,8 @@
             }
 
             selectedMyLedgerCategory = 't_general';
+            resetMyLeaveFilter(false);
             switchMyHistoryTab('leaves');
-            renderMyLeaveHistory();
             document.getElementById('myLeaveHistoryModal').classList.remove('hidden');
         }
 
@@ -4558,21 +4899,62 @@
                 `;
             }
 
-            // 2. แสดงตารางประวัติย้อนหลัง 3 เดือน + ล่วงหน้า
-            const cutoffStr = getMonthsAgoDateStr(3);
-
-            if (rangeText && !isLedgerVisible) {
-                rangeText.textContent = `แสดงรายการตั้งแต่วันที่ ${formatDateStr(cutoffStr)} เป็นต้นไป (ย้อนหลัง 3 เดือน และรายการล่วงหน้า)`;
+            // 2. แสดงตารางประวัติเฉพาะเดือนที่เลือก (-3 เดือน ถึง +1 ปี) ครั้งละไม่เกิน 20 รายการ
+            const { options: monthOpts, currentYm } = getMyLeaveAllowedMonths();
+            const allowedYmSet = new Set(monthOpts.map(o => o.ym));
+            if (!myLeaveSelectedMonth || !allowedYmSet.has(myLeaveSelectedMonth)) {
+                myLeaveSelectedMonth = currentYm;
             }
 
-            let myLeaves = db.leaves
-                .filter(l => l.userId === currentUser.id && l.date >= cutoffStr)
-                .sort((a, b) => new Date(b.date) - new Date(a.date));
+            const activeIdx = monthOpts.findIndex(o => o.ym === myLeaveSelectedMonth);
+            const activeOpt = monthOpts[activeIdx] || monthOpts[0];
 
-            if (myLeaves.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-500">ไม่พบประวัติการลาในช่วง 3 เดือนที่ผ่านมา</td></tr>`;
+            const monthSelectEl = document.getElementById('myLeaveMonthSelect');
+            if (monthSelectEl) {
+                monthSelectEl.innerHTML = monthOpts.map(o =>
+                    `<option value="${o.ym}" ${o.ym === myLeaveSelectedMonth ? 'selected' : ''}>${o.label}</option>`
+                ).join('');
+            }
+            const prevBtn = document.getElementById('btnMyLeavePrevMonth');
+            const nextBtn = document.getElementById('btnMyLeaveNextMonth');
+            const currBtn = document.getElementById('btnMyLeaveCurrentMonth');
+            if (prevBtn) prevBtn.disabled = activeIdx <= 0;
+            if (nextBtn) nextBtn.disabled = activeIdx >= monthOpts.length - 1;
+            if (currBtn) currBtn.classList.toggle('hidden', myLeaveSelectedMonth === currentYm);
+
+            if (rangeText && !isLedgerVisible) {
+                rangeText.textContent = `แสดงรายการประจำเดือน ${activeOpt.shortLabel} (เลือกดูได้ย้อนหลัง 3 เดือน ถึงล่วงหน้า 1 ปี)`;
+            }
+
+            const myLeaves = db.leaves
+                .filter(l => l.userId === currentUser.id && l.date && l.date.startsWith(myLeaveSelectedMonth))
+                .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+            const visibleLeaves = myLeaves.slice(0, myLeaveDisplayLimit);
+            const remainCount = myLeaves.length - visibleLeaves.length;
+
+            const countStatusEl = document.getElementById('myLeaveCountStatus');
+            if (countStatusEl) {
+                countStatusEl.textContent = myLeaves.length > 0
+                    ? `แสดง ${visibleLeaves.length} จาก ${myLeaves.length} รายการ`
+                    : 'ไม่มีรายการในเดือนนี้';
+            }
+
+            const loadMoreWrap = document.getElementById('myLeaveLoadMoreWrap');
+            const loadMoreBtn = document.getElementById('myLeaveLoadMoreBtn');
+            if (loadMoreWrap && loadMoreBtn) {
+                if (remainCount > 0) {
+                    loadMoreBtn.textContent = `ดูเพิ่มเติม (+${Math.min(MY_LEAVE_PAGE_SIZE, remainCount)} รายการ • เหลืออีก ${remainCount} รายการ)`;
+                    loadMoreWrap.classList.remove('hidden');
+                } else {
+                    loadMoreWrap.classList.add('hidden');
+                }
+            }
+
+            if (visibleLeaves.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-500">ไม่พบรายการจองลาในเดือน ${escapeHTML(activeOpt.shortLabel)}</td></tr>`;
             } else {
-                tbody.innerHTML = myLeaves.map(req => {
+                tbody.innerHTML = visibleLeaves.map(req => {
                     const type = db.leaveTypes.find(t => t.id === req.typeId) || { id: req.typeId, name: 'ไม่ทราบ' };
                     const typeLabel = type.id === 't_general' ? 'หักวันบวกสะสม' : (type.id === 't_annual' ? 'หักวันลาพักร้อน' : type.name);
                     const statusBadge = req.status === 'approved'
@@ -5198,6 +5580,7 @@
             stopIdleMonitor();
             await addLog(isIdleTimeout ? `ระบบตัดเซสชันอัตโนมัติ (ไม่มีการใช้งานเกิน 10 นาที)` : `ออกจากระบบ`);
             stopUserListeners();
+	    activeCacheEpoch = null;
             try { await auth.signOut(); } catch (_) {}
             currentUser = null;
             hasRunAdminCleanup = false;
@@ -5218,6 +5601,7 @@
             currentHistoryUserId = null;
             if (typeof resetLogFilter === 'function') resetLogFilter();
             if (typeof resetApprovalsToDefault === 'function') resetApprovalsToDefault(false);
+            if (typeof resetMyLeaveFilter === 'function') resetMyLeaveFilter(false);
             document.getElementById('mainView').classList.add('hidden');
             document.getElementById('adminView').classList.add('hidden');
             if (window.XrayAssistant) XrayAssistant.hide();
@@ -7422,6 +7806,8 @@
                             date: todayStr,
                             effectiveDate: todayStr,
                             timestamp: ts,
+                            updatedAt: ts,
+                            isDeleted: false,
                             memo: `${memo} [หักต้นทาง]`
                         };
                         if (recheck.mode === 'mql_to_mql') deductTr.targetMonth = recheck.srcMonth;
@@ -7437,6 +7823,8 @@
                             date: todayStr,
                             effectiveDate: todayStr,
                             timestamp: ts,
+                            updatedAt: ts,
+                            isDeleted: false,
                             memo: `${memo} [เพิ่มปลายทาง]`
                         };
 
@@ -8053,7 +8441,10 @@
                                 for (let i = 0; i < leavesToUpdate.length; i += chunkSize) {
                                     const batch = fs.batch();
                                     leavesToUpdate.slice(i, i + chunkSize).forEach(l => {
-                                        batch.update(fs.collection(COL.LEAVES).doc(String(l.id)), { userName: name });
+                                        batch.update(fs.collection(COL.LEAVES).doc(String(l.id)), {
+                                            userName: name,
+                                            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                                        });
                                     });
                                     await withFsTimeout(batch.commit());
                                 }
@@ -8437,6 +8828,13 @@
             });
         }
 
+        async function forceFullResyncFromCloud() {
+            await DeltaCache.clearAll();
+            showToast('กำลังล้างแคชและซิงก์ข้อมูลจาก Cloud ใหม่ทั้งหมด...', 'warning');
+            startUserListeners();
+            setTimeout(() => showToast('รีซิงก์ข้อมูลจาก Cloud เรียบร้อยแล้ว', 'success'), 1200);
+        }
+
         function importData(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -8537,6 +8935,7 @@
                                     });
                                 }
                                 delete publicSettings.adminOperators;
+                                publicSettings.cacheEpoch = Date.now();
                                 ops.push({ ref: fs.collection(COL.META).doc('settings'), data: cleanObj(publicSettings) });
                             }
 
@@ -9583,7 +9982,7 @@
 <script src="./xray-pet.js?v=4"></script>
 <script src="./xray-brain.js?v=5"></script>
 <script src="./xray-world.js?v=4"></script>
-<script src="./lms-qa.js?v=1"></script>
+<script src="./lms-qa.js?v=2"></script>
 <script src="./lms-ebook.js?v=2"></script>
 </body>
 </html>
