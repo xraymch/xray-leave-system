@@ -2999,6 +2999,39 @@
         async function fsSaveSettings() {
             await fsSet(COL.META, 'settings', db.settings);
         }
+	// --- ONE-WAY MIRROR TO GOOGLE SHEETS (READ-ONLY BACKUP) --- //
+        const SHEET_MIRROR_URL = 'https://script.google.com/macros/s/AKfycby5Y5AtJ4RnNEpsuUMhceLAO_tUOQNB80_V1ndxM-V_YOjoTg8lc9EmsnIhdgR7MvzT/exec';
+        const SHEET_MIRROR_SECRET = 'XRAY';
+
+        function mirrorLeaveToSheet(action, leaveObj) {
+            if (!SHEET_MIRROR_URL || SHEET_MIRROR_URL.includes('วาง_URL') || !leaveObj || !leaveObj.id) return;
+            try {
+                const u = db.users.find(x => x.id === leaveObj.userId);
+                const amtTag = getLeaveAmountTag(leaveObj.date, leaveObj.amount);
+                const typeCode = leaveObj.typeId === 't_annual' ? `V-${amtTag}` : `D-${amtTag}`;
+                const payload = {
+                    secret: SHEET_MIRROR_SECRET,
+                    action: action,
+                    data: {
+                        id: leaveObj.id,
+                        date: leaveObj.date,
+                        userName: leaveObj.userName || (u ? u.name : '-'),
+                        jobTitle: u ? (u.jobTitle || '-') : '-',
+                        typeCode: typeCode,
+                        amount: Number(leaveObj.amount) || 0,
+                        status: leaveObj.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ',
+                        updatedAt: formatDateTimeTH(getSystemNow(), false) + ' น.'
+                    }
+                };
+                fetch(SHEET_MIRROR_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                }).catch(() => {});
+            } catch (_) {}
+        }
+
 	function isWeeklySundayBackupDue(lastDateStr) {
             const now = getSystemDateObj();
             const dayOfWeek = now.getDay(); // 0 = อาทิตย์, 1 = จันทร์ ... 6 = เสาร์
@@ -6501,6 +6534,7 @@
                         userId: targetUserId, userName: targetUserName, typeId, date: bookDate, amount, timestamp: firebase.firestore.FieldValue.serverTimestamp(), status: initialStatus
                     };
                     await fsSet(COL.LEAVES, newLeave.id, newLeave);
+		    mirrorLeaveToSheet('upsert', newLeave);
                     addLog(`จอง ${type.name} ให้ ${targetUserName} (${amount} วัน) วันที่ ${formatDateStr(bookDate)} [${initialStatus}]`);
 
                     if (exceedAnnualRemain) {
@@ -6649,6 +6683,7 @@
                     await withActionLock('saveEditLeave', async () => {
                         const updatedReq = { ...req, typeId: newTypeId, amount: newAmount, status: newStatus, adminNote: newAdminNote };
                         await fsSet(COL.LEAVES, req.id, updatedReq);
+			mirrorLeaveToSheet('upsert', updatedReq);
                         const getTypeTH = (tid) => tid === 't_general' ? 'วันบวกสะสม' : (tid === 't_annual' ? 'วันลาพักร้อน' : (db.leaveTypes.find(t => t.id === tid)?.name || tid));
                         const getStatusTH = (st) => st === 'approved' ? 'อนุมัติแล้ว' : (st === 'pending' ? 'รออนุมัติ' : st);
 
@@ -6709,6 +6744,7 @@
                             return;
                         }
                         await fsDelete(COL.LEAVES, leaveId);
+			mirrorLeaveToSheet('delete', leave);
                         const delTypeTH = leave.typeId === 't_general' ? 'วันบวกสะสม' : (leave.typeId === 't_annual' ? 'วันลาพักร้อน' : (db.leaveTypes.find(t => t.id === leave.typeId)?.name || leave.typeId));
                         const delStatusTH = leave.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ';
                         addLog(`ลบการลาของ ${leave.userName} วันที่ ${formatDateStr(leave.date)} (${delTypeTH} ${getLeaveAmountTag(leave.date, leave.amount)} วัน, สถานะเดิม: ${delStatusTH})`, 'memo');
@@ -6955,19 +6991,25 @@
                     annualWarningMsg = `⚠️ คำเตือน: วันลาพักร้อนรอบ ${leaveAnnualCycle.labelTH} ไม่เพียงพอ! (คงเหลือ ${remainAnnual} วัน หากอนุมัติยอดจะติดลบเป็น ${afterRemain} วัน)`;
                 }
 
+                // จุดที่ 1: ตอนอนุมัติ
                 openConfirm('ยืนยันการอนุมัติวันลา', confirmMsg, async () => {
-                    await fsSet(COL.LEAVES, l.id, { ...l, status: 'approved' });
+                    const approvedLeave = { ...l, status: 'approved' };
+                    await fsSet(COL.LEAVES, l.id, approvedLeave);
+                    mirrorLeaveToSheet('upsert', approvedLeave);
                     addLog(`Admin เปลี่ยนสถานะการลาของ ${l.userName} วันที่ ${formatDateStr(l.date)} เป็น approved`);
                     showToast('เปลี่ยนสถานะเป็น อนุมัติแล้ว');
                 }, annualWarningMsg);
             } else {
                 const type = db.leaveTypes.find(t => t.id === l.typeId);
                 const typeLabel = type ? (type.id === 't_general' ? 'หักวันบวกสะสม' : (type.id === 't_annual' ? 'หักวันลาพักร้อน' : type.name)) : '-';
+                // จุดที่ 2: ตอนยกเลิกอนุมัติ
                 openConfirm(
                     'ยืนยันการยกเลิกอนุมัติ',
                     `ต้องการเปลี่ยนสถานะการลาของ ${l.userName}\nรายการ: ${typeLabel} (${l.amount} วัน) วันที่ ${formatDateStr(l.date)}\nจาก "อนุมัติแล้ว" กลับเป็น "รออนุมัติ" ใช่หรือไม่?`,
                     async () => {
-                        await fsSet(COL.LEAVES, l.id, { ...l, status: 'pending' });
+                        const pendingLeave = { ...l, status: 'pending' };
+                        await fsSet(COL.LEAVES, l.id, pendingLeave);
+                        mirrorLeaveToSheet('upsert', pendingLeave);
                         addLog(`Admin เปลี่ยนสถานะการลาของ ${l.userName} วันที่ ${formatDateStr(l.date)} เป็น pending`);
                         showToast('เปลี่ยนสถานะเป็น รออนุมัติ');
                     }
