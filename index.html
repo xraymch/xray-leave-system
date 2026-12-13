@@ -143,6 +143,25 @@
             </button>
         </div>
     </div>
+    <!-- Global Process Progress Overlay (Backup / Import / QA / Reverse Reset) -->
+    <div id="processProgressOverlay" class="hidden fixed inset-0 z-[125] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between gap-3 mb-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span id="processProgressIcon" class="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-lg shrink-0">⏳</span>
+                    <div class="min-w-0">
+                        <h3 id="processProgressTitle" class="text-base font-extrabold text-slate-900 truncate">กำลังประมวลผล...</h3>
+                        <p id="processProgressModeBadge" class="text-[11px] font-semibold text-slate-500">กรุณาอย่าปิดหน้าต่างนี้</p>
+                    </div>
+                </div>
+                <span id="processProgressPct" class="text-2xl font-extrabold font-mono text-indigo-600 shrink-0">0%</span>
+            </div>
+            <div class="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden shadow-inner">
+                <div id="processProgressBar" class="h-full bg-indigo-600 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
+            </div>
+            <p id="processProgressSub" class="text-xs text-slate-600 mt-3 leading-relaxed min-h-[1.25rem]">กำลังเตรียมข้อมูล...</p>
+        </div>
+    </div>
     <!-- MODAL: Admin 2nd-Layer Identity Verification -->
     <div id="adminVerifyModal" class="hidden fixed inset-0 z-[95] bg-slate-900/90 backdrop-blur-md flex items-center justify-center p-4 no-print">
         <div class="bg-white rounded-3xl max-w-sm w-full p-7 shadow-2xl border border-indigo-200">
@@ -1130,6 +1149,9 @@
                             <button type="button" onclick="forceFullResyncFromCloud()" class="w-full px-4 py-2 bg-white hover:bg-blue-100 text-blue-800 border border-blue-300 rounded-xl font-bold text-xs transition shadow-sm">
                                 🔄 ล้างแคชในเครื่องนี้และรีซิงก์จาก Cloud ใหม่ทั้งหมด
                             </button>
+			    <button type="button" onclick="runWeeklyAutoBackupAndPM(true)" class="w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs transition shadow-sm">
+    				📧 ส่ง Backup (JSON) + Logs + รายงาน PM เข้า Gmail ทันที
+			    </button>
                         </div>
                     </div>
 		    <!-- Maintenance Mode -->
@@ -2125,8 +2147,12 @@
                 </button>
             </div>
             <div class="p-6 space-y-4">
-                <p class="text-sm text-slate-700">เพื่อยืนยันการลบข้อมูลทั้งหมดบน Cloud กรุณาพิมพ์คำว่า <span class="font-bold text-rose-600">RESET</span> ลงในช่องด้านล่าง</p>
-                <input type="text" id="resetInput" placeholder="พิมพ์ RESET" class="w-full p-2.5 border border-slate-300 rounded-xl outline-none focus:border-rose-500 text-center font-bold">
+                <p class="text-sm text-slate-700">เพื่อยืนยันการลบข้อมูลทั้งหมดบน Cloud กรุณาพิมพ์คำว่า <span class="font-bold text-rose-600">RESET</span> และกรอกรหัสผ่านผู้ดูแลระบบ</p>
+                <input type="text" id="resetInput" autocomplete="off" placeholder="พิมพ์ RESET" class="w-full p-2.5 border border-slate-300 rounded-xl outline-none focus:border-rose-500 text-center font-bold">
+                <div>
+                    <label id="resetAdminPassLabel" class="block text-xs font-bold text-slate-700 mb-1">รหัสผ่านผู้ดูแลระบบ</label>
+                    <input type="password" id="resetAdminPassInput" autocomplete="new-password" placeholder="กรอกรหัสผ่านเพื่อยืนยันตัวตน" class="w-full p-2.5 border border-slate-300 rounded-xl outline-none focus:border-rose-500 text-center font-bold tracking-widest">
+                </div>
             </div>
             <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
                 <button onclick="closeResetModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-semibold transition">ยกเลิก</button>
@@ -2232,7 +2258,7 @@
         const LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 วัน
         const THREE_YEARS_MS = 3 * 365 * 24 * 60 * 60 * 1000; // 3 ปี
 	const CHAT_RETENTION_MS = 15 * 24 * 60 * 60 * 1000; // 15 วัน
-        const APP_VERSION = '1.6.2';
+        const APP_VERSION = '1.6.3';
 	const ADMIN_OP_SESSION_KEY = 'lms_admin_op_v10';
 
         // --- [เพิ่มใหม่] DEVICE CHANNEL DETECTION, TRUST & DYNAMIC RANDOMIZED KEYPAD --- //
@@ -3004,33 +3030,37 @@
         const SHEET_MIRROR_SECRET = 'XRAY';
 
         function mirrorLeaveToSheet(action, leaveObj) {
-            if (!SHEET_MIRROR_URL || SHEET_MIRROR_URL.includes('วาง_URL') || !leaveObj || !leaveObj.id) return;
-            try {
-                const u = db.users.find(x => x.id === leaveObj.userId);
-                const amtTag = getLeaveAmountTag(leaveObj.date, leaveObj.amount);
-                const typeCode = leaveObj.typeId === 't_annual' ? `V-${amtTag}` : `D-${amtTag}`;
-                const payload = {
-                    secret: SHEET_MIRROR_SECRET,
-                    action: action,
-                    data: {
-                        id: leaveObj.id,
-                        date: leaveObj.date,
-                        userName: leaveObj.userName || (u ? u.name : '-'),
-                        jobTitle: u ? (u.jobTitle || '-') : '-',
-                        typeCode: typeCode,
-                        amount: Number(leaveObj.amount) || 0,
-                        status: leaveObj.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ',
-                        updatedAt: formatDateTimeTH(getSystemNow(), false) + ' น.'
-                    }
-                };
-                fetch(SHEET_MIRROR_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify(payload)
-                }).catch(() => {});
-            } catch (_) {}
-        }
+    if (!SHEET_MIRROR_URL || SHEET_MIRROR_URL.includes('วาง_URL') || !leaveObj || !leaveObj.id) return;
+    try {
+        const u = db.users.find(x => x.id === leaveObj.userId);
+        const amtTag = getLeaveAmountTag(leaveObj.date, leaveObj.amount);
+        const typeCode = leaveObj.typeId === 't_annual' ? `V-${amtTag}` : `D-${amtTag}`;
+        const actorName = currentUser
+            ? (currentUser.role === 'admin' && activeAdminOperator ? `${currentUser.name} (${activeAdminOperator})` : currentUser.name)
+            : 'System';
+        const payload = {
+            secret: SHEET_MIRROR_SECRET,
+            action: action,
+            data: {
+                id: leaveObj.id,
+                date: leaveObj.date,
+                userName: leaveObj.userName || (u ? u.name : '-'),
+                jobTitle: u ? (u.jobTitle || '-') : '-',
+                typeCode: typeCode,
+                amount: Number(leaveObj.amount) || 0,
+                status: leaveObj.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ',
+                updatedAt: formatDateTimeTH(getSystemNow(), false) + ' น.',
+                updatedBy: actorName
+            }
+        };
+        fetch(SHEET_MIRROR_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+        }).catch(() => {});
+    } catch (_) {}
+}
 
 	function isWeeklySundayBackupDue(lastDateStr) {
             const now = getSystemDateObj();
@@ -3039,6 +3069,135 @@
             const lastSundayStr = getLocalDateStr(lastSunday);
             return !lastDateStr || lastDateStr < lastSundayStr;
         }
+
+async function runWeeklyAutoBackupAndPM(isManual = false) {
+    if (!currentUser || currentUser.role !== 'admin' || !navigator.onLine) return;
+    if (!SHEET_MIRROR_URL || SHEET_MIRROR_URL.includes('วาง_URL')) return;
+
+    // ถ้ารันอัตโนมัติ ให้เช็กว่าถึงรอบสัปดาห์ (วันอาทิตย์) หรือยัง
+    if (!isManual && !isWeeklySundayBackupDue(db.settings.lastJsonBackupDate)) return;
+
+    if (isManual) {
+        ProcessProgress.open({
+            title: 'กำลังส่ง Backup & รายงาน PM เข้า Gmail',
+            subtitle: 'กำลังดึงข้อมูลน้อง Xray จาก Cloud...',
+            icon: '📧',
+            theme: 'indigo'
+        });
+    }
+    try {
+        const now = getSystemDateObj();
+        const todayStr = getLocalDateStr(now);
+        const fileDateBE = `${now.getFullYear() + 543}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+        // 1. รวบรวมข้อมูล Backup (JSON) รวมน้อง Xray และ World Market
+        let petsList = [];
+        let worldMarketList = [];
+        if (isManual) ProcessProgress.update(20, 'กำลังดึงข้อมูลน้อง Xray จาก Cloud...');
+        try {
+            const petsSnap = await withFsTimeout(fs.collection(COL.PETS).get(), 10000);
+            petsList = petsSnap.docs.map(doc => ({ ...doc.data(), _docId: doc.id }));
+        } catch (_) {}
+        if (isManual) ProcessProgress.update(45, 'กำลังดึงข้อมูลตลาดกลางและรวบรวม System Logs...');
+        try {
+            const marketSnap = await withFsTimeout(fs.collection('world_market').get(), 10000);
+            worldMarketList = marketSnap.docs.map(doc => ({ ...doc.data(), _docId: doc.id }));
+        } catch (_) {}
+        try {
+            const marketSnap = await withFsTimeout(fs.collection('world_market').get(), 10000);
+            worldMarketList = marketSnap.docs.map(doc => ({ ...doc.data(), _docId: doc.id }));
+        } catch (_) {}
+
+        const jsonContent = JSON.stringify({ ...db, pets: petsList, worldMarket: worldMarketList });
+
+        // 2. รวบรวมไฟล์ System Logs (.txt)
+        const logsList = db.logs || [];
+        const logLines = logsList.map(l => `[${formatDateTimeTH(l.timestamp, true)} น.] ${l.user}: ${l.action}`);
+        const logsContent = `=== System Logs Auto-Export (${logsList.length} รายการ) ===\nส่งออกเมื่อ: ${formatDateTimeTH(getSystemNow(), true)} น.\n==================================================\n\n` + logLines.join('\n');
+
+        // 3. ตรวจสุขภาพระบบ (Auto Preventive Maintenance Report)
+        const activeUsers = (db.users || []).filter(u => u.role !== 'admin' && isUserActivated(u));
+        const inactiveUsers = (db.users || []).filter(u => u.role !== 'admin' && !isUserActivated(u));
+        const pastPendingLeaves = (db.leaves || []).filter(l => l.status === 'pending' && l.date < todayStr);
+        const negativeUsers = activeUsers.filter(u => {
+            const remGen = getUserQuotaLimit(u.id, 't_general', todayStr) - getUserUsedLeave(u.id, 't_general', ['approved'], todayStr);
+            const remAnn = getUserQuotaLimit(u.id, 't_annual', todayStr) - getUserUsedLeave(u.id, 't_annual', ['approved'], todayStr);
+            return remGen < 0 || remAnn < 0;
+        });
+
+        const reportBody = [
+            `รายงาน Preventive Maintenance & Auto Backup ประจำวันที่ ${formatDateStr(todayStr)}`,
+            `เวอร์ชันระบบ: v${APP_VERSION}`,
+            `--------------------------------------------------`,
+            `📊 1. ปริมาณข้อมูลบน Cloud (Storage Watch)`,
+            `- ผู้ใช้งานทั้งหมด: ${(db.users || []).length} คน (Active: ${activeUsers.length} | รอ Activate: ${inactiveUsers.length})`,
+            `- รายการลาทั้งหมด: ${(db.leaves || []).length} รายการ`,
+            `- ประวัติโควต้า/โอนสิทธิ์: ${(db.transfers || []).length} รายการ`,
+            `- วันหยุดนักขัตฤกษ์: ${(db.holidays || []).length} วัน`,
+            `- บันทึกระบบ (30 วันล่าสุด): ${logsList.length} รายการ`,
+            `- ข้อมูลน้อง Xray: ${petsList.length} ตัว`,
+            ``,
+            `🩺 2. ตรวจสอบความสมบูรณ์ข้อมูล (Data Integrity)`,
+            `- ใบลาที่เลยวันจริงแล้วแต่ยัง "รออนุมัติ": ${pastPendingLeaves.length} รายการ`,
+            `- พนักงานที่มียอดวันลาคงเหลือติดลบ: ${negativeUsers.length} คน` + (negativeUsers.length > 0 ? ` (${negativeUsers.map(u => u.name).join(', ')})` : ''),
+            `- แจ้งเตือนความปลอดภัยที่ยังไม่จัดการ: ${(db.securityAlerts || []).filter(a => !a.resolved).length} รายการ`,
+            `--------------------------------------------------`,
+            `แนบไฟล์สำรองข้อมูล (.json) และ System Logs (.txt) มาพร้อมอีเมลฉบับนี้เรียบร้อยแล้ว`
+        ].join('\n');
+
+        // 4. ส่งผ่าน Apps Script เข้า Gmail (ไม่ใช้ no-cors เพื่อตรวจสถานะการส่งจริง)
+        const payloadStr = JSON.stringify({
+            secret: SHEET_MIRROR_SECRET,
+            action: 'weekly_backup_email',
+            data: {
+                subject: `[LMS Auto-PM] สำรองข้อมูล & รายงานสุขภาพระบบ (${formatDateStr(todayStr)})`,
+                reportBody,
+                jsonFilename: `LMS_Cloud_Backup_${fileDateBE}.json`,
+                jsonContent,
+                logsFilename: `LMS_System_Logs_${fileDateBE}.txt`,
+                logsContent
+            }
+        });
+
+        if (isManual) ProcessProgress.update(75, 'กำลังส่งอีเมลและไฟล์แนบผ่าน Apps Script...');
+        const res = await withFsTimeout(fetch(SHEET_MIRROR_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: payloadStr
+        }), 25000);
+
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+
+        const resText = await res.text();
+        let resJson = null;
+        try { resJson = JSON.parse(resText); } catch (_) {}
+        if (resJson && (resJson.ok === false || resJson.error)) {
+            throw new Error(resJson.error || 'Apps Script returned failure');
+        }
+
+        // 5. อัปเดตวันที่สำรองข้อมูลล่าสุดเมื่อยืนยันว่าส่งสำเร็จจริงเท่านั้น
+        if (isManual) ProcessProgress.update(90, 'กำลังบันทึกวันที่สำรองข้อมูลล่าสุด...');
+        db.settings.lastJsonBackupDate = todayStr;
+        db.settings.lastLogsBackupDate = todayStr;
+        await fsSaveSettings();
+
+        addLog(`[AUTO-PM] ส่งไฟล์สำรองข้อมูล (JSON) + Logs (.txt) และรายงานสุขภาพระบบเข้า Gmail สำเร็จ`, 'memo');
+        if (isManual) {
+            ProcessProgress.update(100, 'ส่งเข้า Gmail เรียบร้อยแล้ว!');
+            ProcessProgress.close(450);
+            showToast('ส่งไฟล์ Backup & รายงาน PM เข้า Gmail เรียบร้อยแล้ว', 'success');
+        }
+    } catch (err) {
+        if (isManual) ProcessProgress.close(0);
+        console.warn('Auto Backup & PM Error:', err);
+        addLog(`[AUTO-PM] ส่งไฟล์ Backup เข้า Gmail ไม่สำเร็จ (${err?.message || 'Network/CORS Error'})`, 'memo');
+        if (isManual) {
+            showToast('ส่งอีเมลไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อหรือกดดาวน์โหลด JSON สำรองไว้แทน', 'error');
+        }
+    }
+}
 
         // --- DOUBLE-CLICK / CONCURRENCY LOCK --- //
         const activeActionLocks = new Set();
@@ -3504,7 +3663,9 @@
                                 date: b.latestDate,
                                 effectiveDate: b.latestDate,
                                 isArchive: true,
+                                isDeleted: false,
                                 timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                                updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
                                 memo: `[AUTO-ARCHIVE] สรุปยอดวันลาที่อนุมัติย้อนหลังเกิน 3 ปี (${b.count} รายการ)`
                             };
                             ops.push({ type: 'set', ref: fs.collection(COL.TRANSFERS).doc(deterministicId), data: cleanObj(archiveTr) });
@@ -3512,15 +3673,26 @@
                     });
 
                     expiredLeaves.forEach(leave => {
-                        ops.push({ type: 'delete', ref: fs.collection(COL.LEAVES).doc(String(leave.id)) });
+                        ops.push({
+                            type: 'softDelete',
+                            ref: fs.collection(COL.LEAVES).doc(String(leave.id)),
+                            id: String(leave.id)
+                        });
                     });
 
                     const chunkSize = 450;
                     for (let i = 0; i < ops.length; i += chunkSize) {
                         const batch = fs.batch();
                         ops.slice(i, i + chunkSize).forEach(op => {
-                            if (op.type === 'set') batch.set(op.ref, op.data);
-                            else batch.delete(op.ref);
+                            if (op.type === 'set') {
+                                batch.set(op.ref, op.data);
+                            } else {
+                                batch.set(op.ref, {
+                                    id: op.id,
+                                    isDeleted: true,
+                                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                                }, { merge: true });
+                            }
                         });
                         await batch.commit();
                     }
@@ -3595,7 +3767,13 @@
                     const chunkSize = 450;
                     for (let i = 0; i < expiredDocs.length; i += chunkSize) {
                         const batch = fs.batch();
-                        expiredDocs.slice(i, i + chunkSize).forEach(doc => batch.delete(doc.ref));
+                        expiredDocs.slice(i, i + chunkSize).forEach(doc => {
+                            batch.set(doc.ref, {
+                                id: doc.id,
+                                isDeleted: true,
+                                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                            }, { merge: true });
+                        });
                         await batch.commit();
                     }
                     addLog(`[AUTO-CLEANUP] เคลียร์ประวัติเพดานโควต้ารายเดือน (>3 เดือน) และรายปี (ตัดรอบ 16 ม.ค.) จำนวน ${expiredDocs.length} รายการ`, 'memo');
@@ -3629,6 +3807,8 @@
             } catch (err) {
                 console.warn('Soft Delete Purge skipped:', err?.code || err?.message);
             }
+	   // 6. Auto Weekly Backup & PM Report ส่งเข้า Gmail (ทุกสัปดาห์เมื่อ Admin ล็อกอิน)
+	   await runWeeklyAutoBackupAndPM(false);
         }
 
         function clearLoginInputs() {
@@ -5330,6 +5510,55 @@
         // --- UI UTILS --- //
         let toastHideTimer = null;
 
+        // Global Progress Controller (รองรับทั้ง 0->100% และย้อนกลับ 100->0%)
+        window.ProcessProgress = {
+            _closeTimer: null,
+            _reverse: false,
+            open({ title = 'กำลังประมวลผล...', subtitle = 'กรุณารอสักครู่...', icon = '⏳', theme = 'indigo', reverse = false } = {}) {
+                if (this._closeTimer) { clearTimeout(this._closeTimer); this._closeTimer = null; }
+                this._reverse = Boolean(reverse);
+
+                const themes = {
+                    indigo:  { iconBg: 'bg-indigo-100 text-indigo-600',   pct: 'text-indigo-600',  bar: 'bg-indigo-600' },
+                    emerald: { iconBg: 'bg-emerald-100 text-emerald-600', pct: 'text-emerald-600', bar: 'bg-emerald-600' },
+                    rose:    { iconBg: 'bg-rose-100 text-rose-600',       pct: 'text-rose-600',    bar: 'bg-rose-600' }
+                };
+                const t = themes[theme] || themes.indigo;
+
+                const iconEl = document.getElementById('processProgressIcon');
+                const pctEl = document.getElementById('processProgressPct');
+                const barEl = document.getElementById('processProgressBar');
+                const modeEl = document.getElementById('processProgressModeBadge');
+
+                document.getElementById('processProgressTitle').textContent = title;
+                document.getElementById('processProgressSub').textContent = subtitle;
+                iconEl.textContent = icon;
+                iconEl.className = `w-10 h-10 rounded-2xl ${t.iconBg} flex items-center justify-center text-lg shrink-0`;
+                pctEl.className = `text-2xl font-extrabold font-mono ${t.pct} shrink-0`;
+                barEl.className = `h-full ${t.bar} rounded-full transition-all duration-300 ease-out`;
+                modeEl.textContent = this._reverse
+                    ? 'กำลังล้างข้อมูลย้อนกลับ (100% → 0%) • ห้ามปิดหน้าต่าง'
+                    : 'กรุณาอย่าปิดหน้าต่างนี้จนกว่าจะเสร็จสิ้น';
+
+                this.update(this._reverse ? 100 : 0, subtitle);
+                document.getElementById('processProgressOverlay').classList.remove('hidden');
+            },
+            update(percent, subtitle = null) {
+                const safePct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+                document.getElementById('processProgressPct').textContent = `${safePct}%`;
+                document.getElementById('processProgressBar').style.width = `${safePct}%`;
+                if (subtitle !== null) {
+                    document.getElementById('processProgressSub').textContent = subtitle;
+                }
+            },
+            close(delayMs = 400) {
+                if (this._closeTimer) clearTimeout(this._closeTimer);
+                const hide = () => document.getElementById('processProgressOverlay').classList.add('hidden');
+                if (delayMs <= 0) hide();
+                else this._closeTimer = setTimeout(hide, delayMs);
+            }
+        };
+
         function closeToast() {
             const wrapper = document.getElementById('toastWrapper');
             const toast = document.getElementById('toast');
@@ -6778,7 +7007,27 @@
             if(tabName === 'settings') loadSettings();
             if(tabName === 'reports') loadReportsData();
             if(tabName === 'logs') loadLogs();
-            if(tabName === 'qa' && window.LMS_QA) LMS_QA.renderAll();
+            if(tabName === 'qa' && window.LMS_QA) runQaWithProgress();
+        }
+
+        async function runQaWithProgress() {
+            ProcessProgress.open({
+                title: 'กำลังตรวจสอบ QA & สุขภาพระบบ',
+                subtitle: 'กำลังวิเคราะห์ความสมบูรณ์ของฐานข้อมูลและโควต้า...',
+                icon: '🩺',
+                theme: 'indigo'
+            });
+            try {
+                ProcessProgress.update(35, 'กำลังประมวลผลรายการตรวจสอบทั้งหมด...');
+                await new Promise(r => setTimeout(r, 120));
+                await Promise.resolve(LMS_QA.renderAll());
+                ProcessProgress.update(100, 'ตรวจสอบสุขภาพระบบเสร็จสมบูรณ์!');
+                ProcessProgress.close(350);
+            } catch (err) {
+                ProcessProgress.close(0);
+                console.error('QA Render Error:', err);
+                showToast('เกิดข้อผิดพลาดระหว่างประมวลผล QA', 'error');
+            }
         }
 
         // Admin: Security Alerts & Access Reset
@@ -8760,54 +9009,70 @@
         }
        async function backupData() {
             await withActionLock('backupData', async () => {
-                let petsList = [];
-                let worldMarketList = [];
-                let petsBackupOk = false;
+                ProcessProgress.open({
+                    title: 'กำลังสำรองข้อมูลระบบ (Backup JSON)',
+                    subtitle: 'กำลังเตรียมข้อมูลหลักจากฐานข้อมูล...',
+                    icon: '💾',
+                    theme: 'indigo'
+                });
+                try {
+                    let petsList = [];
+                    let worldMarketList = [];
+                    let petsBackupOk = false;
 
-                if (navigator.onLine) {
-                    try {
-                        const petsSnap = await withFsTimeout(fs.collection(COL.PETS).get(), 10000);
-                        petsList = petsSnap.docs.map(doc => ({ ...doc.data(), _docId: doc.id }));
-                        petsBackupOk = true;
-                    } catch (err) {
-                        console.warn('Backup COL.PETS skipped:', err?.code || err?.message);
+                    ProcessProgress.update(15, 'กำลังตรวจสอบการเชื่อมต่อและดึงข้อมูลน้อง Xray...');
+                    if (navigator.onLine) {
+                        try {
+                            const petsSnap = await withFsTimeout(fs.collection(COL.PETS).get(), 10000);
+                            petsList = petsSnap.docs.map(doc => ({ ...doc.data(), _docId: doc.id }));
+                            petsBackupOk = true;
+                        } catch (err) {
+                            console.warn('Backup COL.PETS skipped:', err?.code || err?.message);
+                        }
+                        ProcessProgress.update(55, 'กำลังดึงข้อมูลตลาดกลาง (World Market)...');
+                        try {
+                            const marketSnap = await withFsTimeout(fs.collection('world_market').get(), 10000);
+                            worldMarketList = marketSnap.docs.map(doc => ({ ...doc.data(), _docId: doc.id }));
+                        } catch (err) {
+                            console.warn('Backup world_market skipped:', err?.code || err?.message);
+                        }
                     }
-                    try {
-                        const marketSnap = await withFsTimeout(fs.collection('world_market').get(), 10000);
-                        worldMarketList = marketSnap.docs.map(doc => ({ ...doc.data(), _docId: doc.id }));
-                    } catch (err) {
-                        console.warn('Backup world_market skipped:', err?.code || err?.message);
+
+                    ProcessProgress.update(80, 'กำลังรวมแพ็กเกจและสร้างไฟล์ .json...');
+                    const exportPayload = {
+                        ...db,
+                        pets: petsList,
+                        worldMarket: worldMarketList
+                    };
+
+                    const jsonStr = JSON.stringify(exportPayload);
+                    const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const downloadAnchorNode = document.createElement('a');
+                    downloadAnchorNode.setAttribute("href", url);
+                    const now = getSystemDateObj();
+                    const fileDateBE = `${now.getFullYear() + 543}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                    downloadAnchorNode.setAttribute("download", "LMS_Cloud_Backup_" + fileDateBE + ".json");
+                    document.body.appendChild(downloadAnchorNode);
+                    downloadAnchorNode.click();
+                    downloadAnchorNode.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                    ProcessProgress.update(100, 'ดาวน์โหลดไฟล์สำรองข้อมูลเรียบร้อยแล้ว!');
+                    db.settings.lastJsonBackupDate = getLocalDateStr();
+                    fsSaveSettings().catch(() => {});
+
+                    if (petsBackupOk) {
+                        showToast(`ดาวน์โหลดไฟล์ข้อมูลสำรองสำเร็จ (รวมน้อง Xray ${petsList.length} ตัว)`, 'success');
+                    } else {
+                        showToast('ดาวน์โหลดข้อมูลหลักสำเร็จ แต่ไม่สามารถดึงข้อมูลน้อง Xray จาก Cloud ได้ (กรุณาเช็กเน็ตแล้วสำรองใหม่อีกครั้ง)', 'warning');
                     }
+                    addLog(`ดาวน์โหลดไฟล์สำรองข้อมูลระบบ (Export JSON • ผู้ใช้ ${db.users.length}, ใบลา ${db.leaves.length}, น้อง Xray ${petsList.length}${petsBackupOk ? '' : ' [ไม่สมบูรณ์]'})`);
+                    ProcessProgress.close(450);
+                } catch (err) {
+                    ProcessProgress.close(0);
+                    throw err;
                 }
-
-                const exportPayload = {
-                    ...db,
-                    pets: petsList,
-                    worldMarket: worldMarketList
-                };
-
-                const jsonStr = JSON.stringify(exportPayload);
-                const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const downloadAnchorNode = document.createElement('a');
-                downloadAnchorNode.setAttribute("href", url);
-                const now = getSystemDateObj();
-                const fileDateBE = `${now.getFullYear() + 543}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-                downloadAnchorNode.setAttribute("download", "LMS_Cloud_Backup_" + fileDateBE + ".json");
-                document.body.appendChild(downloadAnchorNode);
-                downloadAnchorNode.click();
-                downloadAnchorNode.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-                db.settings.lastJsonBackupDate = getLocalDateStr();
-                fsSaveSettings().catch(() => {});
-
-                if (petsBackupOk) {
-                    showToast(`ดาวน์โหลดไฟล์ข้อมูลสำรองสำเร็จ (รวมน้อง Xray ${petsList.length} ตัว)`, 'success');
-                } else {
-                    showToast('ดาวน์โหลดข้อมูลหลักสำเร็จ แต่ไม่สามารถดึงข้อมูลน้อง Xray จาก Cloud ได้ (กรุณาเช็กเน็ตแล้วสำรองใหม่อีกครั้ง)', 'warning');
-                }
-                addLog(`ดาวน์โหลดไฟล์สำรองข้อมูลระบบ (Export JSON • ผู้ใช้ ${db.users.length}, ใบลา ${db.leaves.length}, น้อง Xray ${petsList.length}${petsBackupOk ? '' : ' [ไม่สมบูรณ์]'})`);
             });
         }
 
@@ -8858,7 +9123,13 @@
                                 offlineErr.code = 'client-offline';
                                 throw offlineErr;
                             }
-                            showToast('กำลังนำเข้าข้อมูลขึ้น Cloud กรุณารอสักครู่...', 'warning');
+                            ProcessProgress.open({
+                                title: 'กำลังนำเข้าข้อมูลขึ้น Cloud (Import JSON)',
+                                subtitle: `กำลังจัดเตรียมรายการจากไฟล์ ${fileName}...`,
+                                icon: '📥',
+                                theme: 'emerald'
+                            });
+                            ProcessProgress.update(10, 'กำลังจัดเรียงข้อมูลผู้ใช้ ใบลา และประวัติโควต้า...');
                             const ops = [];
                             (importedDB.users || []).forEach(u => {
                                 if (u.isActive === undefined) u.isActive = true;
@@ -8922,20 +9193,29 @@
                                 ops.push({ ref: fs.collection(COL.META).doc('settings'), data: cleanObj(publicSettings) });
                             }
 
+                            const totalOps = Math.max(1, ops.length);
+                            ProcessProgress.update(20, `เตรียมข้อมูลเสร็จแล้วทั้งหมด ${ops.length} รายการ กำลังอัปโหลดขึ้น Cloud...`);
+
                             const chunkSize = 450;
                             for (let i = 0; i < ops.length; i += chunkSize) {
                                 const batch = fs.batch();
                                 ops.slice(i, i + chunkSize).forEach(op => batch.set(op.ref, op.data));
                                 await withFsTimeout(batch.commit());
+                                const doneCount = Math.min(i + chunkSize, ops.length);
+                                const pct = 20 + Math.round((doneCount / totalOps) * 75);
+                                ProcessProgress.update(pct, `กำลังอัปโหลดขึ้น Cloud (${doneCount} / ${ops.length} รายการ)...`);
                             }
                             if (window.XrayAssistant) {
                                 XrayAssistant._friendsListCache = { ts: 0, list: [] };
                                 XrayAssistant._friendsById = {};
                                 XrayAssistant._friendsLastManualRefresh = 0;
                             }
+                            ProcessProgress.update(100, 'นำเข้าข้อมูลขึ้น Cloud สำเร็จครบทุกรายการ!');
                             addLog(`นำเข้าข้อมูลระบบ (Import JSON) ขึ้น Cloud สำเร็จ (ไฟล์: ${fileName}, ผู้ใช้ ${uCount}, ใบลา ${lCount}, น้อง Xray ${petCount})`, 'memo');
                             showToast('นำเข้าข้อมูลขึ้น Cloud สำเร็จแล้ว!', 'success');
+                            ProcessProgress.close(500);
                         } catch (writeErr) {
+                            ProcessProgress.close(0);
                             console.error('Import Write Error:', writeErr);
                             handleFsError(writeErr, 'นำเข้าข้อมูลขึ้น Cloud');
                         }
@@ -8950,11 +9230,52 @@
 
         function openResetModal() {
             document.getElementById('resetInput').value = '';
+            const passInput = document.getElementById('resetAdminPassInput');
+            const passLabel = document.getElementById('resetAdminPassLabel');
+            if (passInput) passInput.value = '';
+
+            const ops = Array.isArray(db.settings.adminOperators) ? db.settings.adminOperators : [];
+            if (passLabel) {
+                passLabel.textContent = (ops.length > 0 && activeAdminOperator)
+                    ? `รหัสผ่านชั้นที่ 2 ของ ${activeAdminOperator} (6 หลัก)`
+                    : 'รหัสผ่านเข้าสู่ระบบของ Admin';
+            }
             document.getElementById('resetModal').classList.remove('hidden');
         }
         function closeResetModal() { document.getElementById('resetModal').classList.add('hidden'); }
         async function confirmReset() {
-            const val = document.getElementById('resetInput').value;
+            const val = document.getElementById('resetInput').value.trim();
+            const passVal = document.getElementById('resetAdminPassInput')?.value || '';
+            if (val !== 'RESET') {
+                showToast('พิมพ์คำยืนยันไม่ถูกต้อง (ต้องพิมพ์ RESET)', 'error');
+                return;
+            }
+            if (!passVal) {
+                showToast('กรุณากรอกรหัสผ่านผู้ดูแลระบบเพื่อยืนยันตัวตน', 'warning');
+                return;
+            }
+
+            // ตรวจสอบรหัสผ่าน (ใช้ชั้นที่ 2 หากเปิดใช้งานอยู่ มิฉะนั้นเช็กกับ Firebase Auth)
+            const ops = Array.isArray(db.settings.adminOperators) ? db.settings.adminOperators : [];
+            if (ops.length > 0) {
+                const targetOp = ops.find(o => o.name === activeAdminOperator);
+                const hashed = await hashPassword(passVal);
+                if (!targetOp || hashed !== targetOp.passwordHash) {
+                    showToast('รหัสผ่านผู้ดูแลชั้นที่ 2 ไม่ถูกต้อง', 'error');
+                    document.getElementById('resetAdminPassInput').value = '';
+                    return;
+                }
+            } else if (auth.currentUser) {
+                try {
+                    const cred = firebase.auth.EmailAuthProvider.credential(auth.currentUser.email, toAuthPassword(passVal));
+                    await auth.currentUser.reauthenticateWithCredential(cred);
+                } catch (_) {
+                    showToast('รหัสผ่าน Admin ไม่ถูกต้อง', 'error');
+                    document.getElementById('resetAdminPassInput').value = '';
+                    return;
+                }
+            }
+
             if (val === 'RESET') {
                 try {
                     if (!navigator.onLine) {
@@ -8962,17 +9283,32 @@
                         offlineErr.code = 'client-offline';
                         throw offlineErr;
                     }
-                    showToast('กำลังล้างข้อมูลบน Cloud...', 'warning');
+                    closeResetModal();
+                    ProcessProgress.open({
+                        title: 'กำลังรีเซ็ตระบบ (Factory Reset)',
+                        subtitle: 'กำลังเตรียมล้างฐานข้อมูลบน Cloud ทั้งหมด...',
+                        icon: '🗑️',
+                        theme: 'rose',
+                        reverse: true
+                    });
+
                     const cols = [COL.USERS, COL.LEAVES, COL.HOLIDAYS, COL.TRANSFERS, COL.LOGS, COL.META, COL.ALERTS, COL.MESSAGES, COL.AUTH_MAP, COL.LOGIN_LOOKUP, COL.PETS, COL.PET_GIFTS, COL.DAILY_ASSIGNMENTS, 'world_market'];
+                    const totalSteps = cols.length + 2;
                     const chunkSize = 450;
-                    for (const c of cols) {
+
+                    for (let cIdx = 0; cIdx < cols.length; cIdx++) {
+                        const c = cols[cIdx];
                         const snap = await withFsTimeout(fs.collection(c).get());
                         for (let i = 0; i < snap.docs.length; i += chunkSize) {
                             const batch = fs.batch();
                             snap.docs.slice(i, i + chunkSize).forEach(doc => batch.delete(doc.ref));
                             await withFsTimeout(batch.commit());
                         }
+                        const remainPct = Math.max(8, Math.round(100 - (((cIdx + 1) / totalSteps) * 100)));
+                        ProcessProgress.update(remainPct, `ล้างคอลเลกชัน ${c} เสร็จสิ้น (${cIdx + 1}/${cols.length})`);
                     }
+
+                    ProcessProgress.update(4, 'กำลังล้างแคชและข้อมูลเซสชันในเครื่อง...');
                     localStorage.removeItem(LOCKOUT_KEY);
                     localStorage.removeItem(SESSION_KEY);
                     Object.keys(localStorage).forEach(k => {
@@ -8984,9 +9320,13 @@
                         await fs.terminate();
                         await fs.clearPersistence();
                     } catch (_) {}
+
+                    ProcessProgress.update(0, 'ล้างข้อมูลทั้งหมดเรียบร้อย (0%) กำลังรีโหลดหน้าเว็บ...');
+                    await new Promise(r => setTimeout(r, 450));
                     alert('รีเซ็ตระบบเรียบร้อย ระบบจะทำการโหลดหน้าเว็บใหม่');
                     location.reload();
                 } catch (err) {
+                    ProcessProgress.close(0);
                     console.error('Factory Reset Error:', err);
                     handleFsError(err, 'รีเซ็ตระบบ');
                 }
@@ -9965,7 +10305,7 @@
 <script src="./xray-pet.js?v=4"></script>
 <script src="./xray-brain.js?v=5"></script>
 <script src="./xray-world.js?v=4"></script>
-<script src="./lms-qa.js?v=2"></script>
+<script src="./lms-qa.js?v=3"></script>
 <script src="./lms-ebook.js?v=2"></script>
 </body>
 </html>
