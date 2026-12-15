@@ -873,10 +873,13 @@
                         <label class="block text-sm font-semibold text-slate-700 mb-1">เลือกเดือนและปี</label>
                         <input type="month" id="reportMonthSelect" class="w-full p-2.5 border border-slate-300 rounded-xl outline-none focus:border-indigo-500 bg-white">
                     </div>
-                    <div class="sm:col-span-2 lg:col-span-2 flex items-end">
-                        <button onclick="previewReport()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition shadow flex items-center justify-center gap-2">
+                    <div class="sm:col-span-2 lg:col-span-2 flex items-end gap-2">
+                        <button onclick="previewReport()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition shadow flex items-center justify-center gap-2">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                             แสดงตารางข้อมูลประจำเดือน
+                        </button>
+                        <button type="button" onclick="printMonthlyLeaveMatrix()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl transition shadow flex items-center justify-center gap-1.5 whitespace-nowrap">
+                            🖨️ พิมพ์
                         </button>
                     </div>
                 </div>
@@ -2258,7 +2261,7 @@
         const LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 วัน
         const THREE_YEARS_MS = 3 * 365 * 24 * 60 * 60 * 1000; // 3 ปี
 	const CHAT_RETENTION_MS = 15 * 24 * 60 * 60 * 1000; // 15 วัน
-        const APP_VERSION = '1.6.3';
+        const APP_VERSION = '1.6.4';
 	const ADMIN_OP_SESSION_KEY = 'lms_admin_op_v10';
 
         // --- [เพิ่มใหม่] DEVICE CHANNEL DETECTION, TRUST & DYNAMIC RANDOMIZED KEYPAD --- //
@@ -2980,45 +2983,300 @@
                 } catch (_) {}
             }
         };
-        async function fsSet(colName, docId, data, silent = false) {
-            try {
-                if (!navigator.onLine) {
-                    const offlineErr = new Error('Client is offline');
-                    offlineErr.code = 'client-offline';
-                    throw offlineErr;
+
+        const SYNC_COLS = new Set([
+            COL.USERS, COL.LEAVES, COL.HOLIDAYS, COL.TRANSFERS,
+            COL.DAILY_ASSIGNMENTS, COL.META, COL.ALERTS, COL.MESSAGES
+        ]);
+        let isPrimaryCloudDown = false;
+        let failoverPollTimer = null;
+        let isReconciling = false;
+
+        function isPrimaryOutage(err) {
+            if (!err) return false;
+            const code = String(err.code || '').toLowerCase();
+            const msg = String(err.message || '').toLowerCase();
+            return ['unavailable', 'resource-exhausted', 'deadline-exceeded', 'timeout', 'internal'].includes(code) ||
+                   msg.includes('quota') || msg.includes('timed out');
+        }
+
+        async function sendCloudSyncBlock(block) {
+            if (!SHEET_MIRROR_URL || SHEET_MIRROR_URL.includes('วาง_URL')) {
+                throw new Error('Backup Cloud URL not configured');
+            }
+            const res = await withFsTimeout(fetch(SHEET_MIRROR_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ secret: SHEET_MIRROR_SECRET, action: 'cloud_sync', ...block })
+            }), 15000);
+            if (!res.ok) throw new Error(`Backup HTTP ${res.status}`);
+            const json = await res.json();
+            if (!json.ok) throw new Error(json.error || 'Backup sync failed');
+            return json;
+        }
+
+        function applyLocalFailoverUpdate(colName, docId, data, isDelete = false) {
+            const listMap = {
+                [COL.LEAVES]: 'leaves',
+                [COL.USERS]: 'users',
+                [COL.TRANSFERS]: 'transfers',
+                [COL.HOLIDAYS]: 'holidays',
+                [COL.ALERTS]: 'securityAlerts',
+                [COL.MESSAGES]: 'messages'
+            };
+            const key = listMap[colName];
+            if (key && Array.isArray(db[key])) {
+                const idField = (colName === COL.HOLIDAYS) ? 'date' : 'id';
+                if (isDelete) {
+                    db[key] = db[key].filter(x => String(x[idField]) !== String(docId));
+                } else {
+                    const idx = db[key].findIndex(x => String(x[idField]) === String(docId));
+                    if (idx >= 0) db[key][idx] = data;
+                    else db[key].push(data);
                 }
-                const payload = DELTA_COLS.has(colName)
-                    ? { ...data, isDeleted: data.isDeleted === true, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }
-                    : data;
-                await withFsTimeout(fs.collection(colName).doc(String(docId)).set(cleanObj(payload)));
+            } else if (colName === COL.DAILY_ASSIGNMENTS) {
+                if (isDelete) delete db.dailyAssignments[docId];
+                else db.dailyAssignments[docId] = data;
+            }
+            syncActiveViews();
+        }
+        function enterFailoverMode() {
+            if (isPrimaryCloudDown) return;
+            isPrimaryCloudDown = true;
+            showToast('ระบบหลัก (Firebase) ขัดข้องชั่วคราว — สลับไปใช้ Cloud สำรองอัตโนมัติ ใช้งานต่อได้ทันที', 'warning');
+            startFailoverSyncLoop();
+        }
+        function mergeFailoverList(currentList, backupList, idField = 'id') {
+            const map = new Map((currentList || []).map(item => [String(item[idField]), item]));
+            (backupList || []).forEach(item => {
+                if (item && item[idField] !== undefined) {
+                    map.set(String(item[idField]), item);
+                }
+            });
+            return Array.from(map.values());
+        }
+
+        function startFailoverSyncLoop() {
+            if (failoverPollTimer) clearInterval(failoverPollTimer);
+            const runCycle = async () => {
+                if (!navigator.onLine || !currentUser) return;
+
+                // 1. ทดสอบ Ping เช็กว่า Firebase กลับมาปกติหรือยัง
+                try {
+                    await withFsTimeout(fs.collection(COL.META).doc('time_sync').set({
+                        ts: firebase.firestore.FieldValue.serverTimestamp()
+                    }), 5000);
+
+                    // Firebase ฟื้นตัวแล้ว -> ออกจากโหมดฉุกเฉิน, ซิงก์คืน และต่อ Listener ใหม่ให้ข้อมูลครบทุกตาราง
+                    isPrimaryCloudDown = false;
+                    clearInterval(failoverPollTimer);
+                    failoverPollTimer = null;
+                    await reconcileBackupToPrimary(false);
+                    startUserListeners();
+                    return;
+                } catch (_) {
+                    // Firebase ยังล่มอยู่ -> นำข้อมูลจาก Cloud สำรองมา "ผสานรวม" กับข้อมูลเดิมในเครื่อง (ไม่ทับของเก่าหาย)
+                    try {
+                        const res = await withFsTimeout(fetch(`${SHEET_MIRROR_URL}?secret=${SHEET_MIRROR_SECRET}&mode=state`), 12000);
+                        const json = await res.json();
+                        if (json.ok && json.collections) {
+                            if (json.collections[COL.LEAVES]) db.leaves = mergeFailoverList(db.leaves, json.collections[COL.LEAVES], 'id');
+                            if (json.collections[COL.USERS]) db.users = mergeFailoverList(db.users, json.collections[COL.USERS], 'id');
+                            if (json.collections[COL.TRANSFERS]) db.transfers = mergeFailoverList(db.transfers, json.collections[COL.TRANSFERS], 'id');
+                            if (json.collections[COL.HOLIDAYS]) db.holidays = mergeFailoverList(db.holidays, json.collections[COL.HOLIDAYS], 'date');
+                            if (json.collections[COL.DAILY_ASSIGNMENTS]) {
+                                json.collections[COL.DAILY_ASSIGNMENTS].forEach(a => { if (a && a.date) db.dailyAssignments[a.date] = a; });
+                            }
+                            syncActiveViews();
+                        }
+                    } catch (pollErr) {
+                        console.warn('Failover poll error:', pollErr);
+                    }
+                }
+            };
+            runCycle();
+            failoverPollTimer = setInterval(runCycle, 20000);
+        }
+        async function reconcileBackupToPrimary(silentIfEmpty = true) {
+            if (isReconciling || !navigator.onLine || !currentUser) return;
+            if (!SHEET_MIRROR_URL || SHEET_MIRROR_URL.includes('วาง_URL')) return;
+            isReconciling = true;
+            try {
+                const res = await withFsTimeout(fetch(`${SHEET_MIRROR_URL}?secret=${SHEET_MIRROR_SECRET}&mode=state`), 15000);
+                const json = await res.json();
+                if (!json.ok || !Array.isArray(json.pendingTxs) || json.pendingTxs.length === 0) {
+                    if (!silentIfEmpty) showToast('เชื่อมต่อ Cloud หลักกลับมาปกติแล้ว', 'success');
+                    return;
+                }
+
+                // เรียงตามเลขลำดับ seq ในสายโซ่ Hash Chain
+                const sortedTxs = json.pendingTxs.sort((a, b) => a.seq - b.seq);
+                const syncedTxIds = [];
+
+                for (const tx of sortedTxs) {
+                    const docRef = fs.collection(tx.colName).doc(String(tx.docId));
+                    await fs.runTransaction(async (t) => {
+                        const snap = await t.get(docRef);
+                        const existing = snap.exists ? snap.data() : null;
+                        const existingClientTs = existing?.clientTimestamp || 0;
+
+                        if (tx.timestamp >= existingClientTs) {
+                            if (tx.op === 'DELETE') {
+                                if (DELTA_COLS.has(tx.colName)) {
+                                    t.set(docRef, {
+                                        id: String(tx.docId),
+                                        isDeleted: true,
+                                        clientTimestamp: tx.timestamp,
+                                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                                    }, { merge: true });
+                                } else {
+                                    t.delete(docRef);
+                                }
+                            } else {
+                                const restoreObj = DELTA_COLS.has(tx.colName)
+                                    ? { ...tx.payload, isDeleted: false, clientTimestamp: tx.timestamp, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }
+                                    : { ...tx.payload, clientTimestamp: tx.timestamp };
+                                t.set(docRef, cleanObj(restoreObj));
+                            }
+                        }
+                    });
+                    syncedTxIds.push(tx.txId);
+                }
+
+                // แจ้ง Apps Script เปลี่ยนสถานะใน Sync_Ledger เป็น SYNCED
+                if (syncedTxIds.length > 0) {
+                    await fetch(SHEET_MIRROR_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ secret: SHEET_MIRROR_SECRET, action: 'mark_synced', txIds: syncedTxIds })
+                    });
+                    addLog(`[AUTO-RESYNC] ซิงก์ข้อมูลช่วงฉุกเฉินจาก Cloud สำรองกลับเข้า Firebase สำเร็จ ${syncedTxIds.length} รายการ`, 'memo');
+                    showToast(`Cloud หลักกลับมาปกติ และซิงก์ข้อมูลช่วงฉุกเฉินคืนครบ ${syncedTxIds.length} รายการแล้ว`, 'success');
+                }
             } catch (err) {
-                console.error("Firestore Write Error:", err);
-                if (!silent) handleFsError(err, 'บันทึกข้อมูล');
-                throw err;
+                console.warn('Auto-Resync skipped:', err?.code || err?.message);
+            } finally {
+                isReconciling = false;
+            }
+        }
+
+        // --- [โค้ดเดิมก่อนหน้า] ---
+        async function fsSet(colName, docId, data, silent = false) {
+            if (!navigator.onLine) {
+                const offlineErr = new Error('Client is offline');
+                offlineErr.code = 'client-offline';
+                if (!silent) handleFsError(offlineErr, 'บันทึกข้อมูล');
+                throw offlineErr;
+            }
+            const nowMs = getSystemNow();
+            const txId = `tx_${colName}_${docId}_${nowMs}_${Math.random().toString(36).slice(2, 6)}`;
+            const plainData = { ...data, clientTimestamp: nowMs };
+            const serializeForBackup = (obj) => {
+                if (obj === null || typeof obj !== 'object') return obj;
+                if (obj instanceof firebase.firestore.FieldValue) return nowMs;
+                if (obj instanceof firebase.firestore.Timestamp) return obj.toMillis();
+                if (obj instanceof Date) return obj.getTime();
+                if (Array.isArray(obj)) return obj.map(serializeForBackup);
+                const out = {};
+                Object.keys(obj).forEach(k => { if (obj[k] !== undefined) out[k] = serializeForBackup(obj[k]); });
+                return out;
+            };
+            const backupData = serializeForBackup(plainData);
+            const mirrorRow = (colName === COL.LEAVES) ? buildLeaveMirrorRow(data) : null;
+            const payload = DELTA_COLS.has(colName)
+                ? { ...plainData, isDeleted: data.isDeleted === true, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }
+                : plainData;
+
+            // 1. พยายามเขียนเข้า Cloud หลัก (Firebase) ก่อน
+            if (!isPrimaryCloudDown) {
+                try {
+                    await withFsTimeout(fs.collection(colName).doc(String(docId)).set(cleanObj(payload)));
+                    // ส่งคู่ขนานไปเก็บที่ Cloud สำรอง (Apps Script) แบบเงียบๆ
+                    if (SYNC_COLS.has(colName)) {
+                        sendCloudSyncBlock({
+                            txId, origin: 'PRIMARY', syncState: 'SYNCED', timestamp: nowMs,
+                            colName, docId: String(docId), op: 'UPSERT', data: backupData,
+                            mirrorRow
+                        }).catch(() => {});
+                    }
+                    return;
+                } catch (err) {
+                    if (!isPrimaryOutage(err) || !SYNC_COLS.has(colName)) {
+                        console.error("Firestore Write Error:", err);
+                        if (!silent) handleFsError(err, 'บันทึกข้อมูล');
+                        throw err;
+                    }
+                    enterFailoverMode();
+                }
+            }
+
+            // 2. โหมดฉุกเฉิน: เขียนลง Cloud สำรอง (Apps Script) แทนทันที
+            try {
+                await sendCloudSyncBlock({
+                    txId, origin: 'BACKUP_GAS', syncState: 'PENDING_PRIMARY_SYNC', timestamp: nowMs,
+                    colName, docId: String(docId), op: 'UPSERT', data: backupData,
+                    mirrorRow 
+                });
+                applyLocalFailoverUpdate(colName, docId, backupData, false);
+            } catch (backupErr) {
+                console.error("Backup Cloud Write Error:", backupErr);
+                if (!silent) handleFsError(backupErr, 'บันทึกข้อมูลลงระบบสำรอง');
+                throw backupErr;
             }
         }
 
         async function fsDelete(colName, docId, silent = false) {
+            if (!navigator.onLine) {
+                const offlineErr = new Error('Client is offline');
+                offlineErr.code = 'client-offline';
+                if (!silent) handleFsError(offlineErr, 'ลบข้อมูล');
+                throw offlineErr;
+            }
+
+            const nowMs = getSystemNow();
+            const txId = `tx_del_${colName}_${docId}_${nowMs}_${Math.random().toString(36).slice(2, 6)}`;
+
+            // 1. พยายามลบบน Cloud หลัก (Firebase) ก่อน
+            if (!isPrimaryCloudDown) {
+                try {
+                    if (DELTA_COLS.has(colName)) {
+                        await withFsTimeout(fs.collection(colName).doc(String(docId)).set({
+                            id: String(docId),
+                            isDeleted: true,
+                            clientTimestamp: nowMs,
+                            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                        }, { merge: true }));
+                    } else {
+                        await withFsTimeout(fs.collection(colName).doc(String(docId)).delete());
+                    }
+                    if (SYNC_COLS.has(colName)) {
+                        sendCloudSyncBlock({
+                            txId, origin: 'PRIMARY', syncState: 'SYNCED', timestamp: nowMs,
+                            colName, docId: String(docId), op: 'DELETE', data: { id: String(docId) }
+                        }).catch(() => {});
+                    }
+                    return;
+                } catch (err) {
+                    if (!isPrimaryOutage(err) || !SYNC_COLS.has(colName)) {
+                        console.error("Firestore Delete Error:", err);
+                        if (!silent) handleFsError(err, 'ลบข้อมูล');
+                        throw err;
+                    }
+                    enterFailoverMode();
+                }
+            }
+
+            // 2. โหมดฉุกเฉิน: ส่งคำสั่งลบลง Cloud สำรอง (Apps Script)
             try {
-                if (!navigator.onLine) {
-                    const offlineErr = new Error('Client is offline');
-                    offlineErr.code = 'client-offline';
-                    throw offlineErr;
-                }
-                if (DELTA_COLS.has(colName)) {
-                    // Soft Delete เพื่อให้เครื่องอื่นรับรู้การลบผ่าน Delta Sync แบบ Real-time
-                    await withFsTimeout(fs.collection(colName).doc(String(docId)).set({
-                        id: String(docId),
-                        isDeleted: true,
-                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                    }, { merge: true }));
-                } else {
-                    await withFsTimeout(fs.collection(colName).doc(String(docId)).delete());
-                }
-            } catch (err) {
-                console.error("Firestore Delete Error:", err);
-                if (!silent) handleFsError(err, 'ลบข้อมูล');
-                throw err;
+                await sendCloudSyncBlock({
+                    txId, origin: 'BACKUP_GAS', syncState: 'PENDING_PRIMARY_SYNC', timestamp: nowMs,
+                    colName, docId: String(docId), op: 'DELETE', data: { id: String(docId) }
+                });
+                applyLocalFailoverUpdate(colName, docId, null, true);
+            } catch (backupErr) {
+                console.error("Backup Cloud Delete Error:", backupErr);
+                if (!silent) handleFsError(backupErr, 'ลบข้อมูลบนระบบสำรอง');
+                throw backupErr;
             }
         }
 
@@ -3028,20 +3286,15 @@
 	// --- ONE-WAY MIRROR TO GOOGLE SHEETS (READ-ONLY BACKUP) --- //
         const SHEET_MIRROR_URL = 'https://script.google.com/macros/s/AKfycby5Y5AtJ4RnNEpsuUMhceLAO_tUOQNB80_V1ndxM-V_YOjoTg8lc9EmsnIhdgR7MvzT/exec';
         const SHEET_MIRROR_SECRET = 'XRAY';
-
-        function mirrorLeaveToSheet(action, leaveObj) {
-    if (!SHEET_MIRROR_URL || SHEET_MIRROR_URL.includes('วาง_URL') || !leaveObj || !leaveObj.id) return;
-    try {
-        const u = db.users.find(x => x.id === leaveObj.userId);
-        const amtTag = getLeaveAmountTag(leaveObj.date, leaveObj.amount);
-        const typeCode = leaveObj.typeId === 't_annual' ? `V-${amtTag}` : `D-${amtTag}`;
-        const actorName = currentUser
-            ? (currentUser.role === 'admin' && activeAdminOperator ? `${currentUser.name} (${activeAdminOperator})` : currentUser.name)
-            : 'System';
-        const payload = {
-            secret: SHEET_MIRROR_SECRET,
-            action: action,
-            data: {
+        function buildLeaveMirrorRow(leaveObj) {
+            if (!leaveObj || !leaveObj.id) return null;
+            const u = db.users.find(x => x.id === leaveObj.userId);
+            const amtTag = getLeaveAmountTag(leaveObj.date, leaveObj.amount);
+            const typeCode = leaveObj.typeId === 't_annual' ? `V-${amtTag}` : `D-${amtTag}`;
+            const actorName = currentUser
+                ? (currentUser.role === 'admin' && activeAdminOperator ? `${currentUser.name} (${activeAdminOperator})` : currentUser.name)
+                : 'System';
+            return {
                 id: leaveObj.id,
                 date: leaveObj.date,
                 userName: leaveObj.userName || (u ? u.name : '-'),
@@ -3051,17 +3304,9 @@
                 status: leaveObj.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ',
                 updatedAt: formatDateTimeTH(getSystemNow(), false) + ' น.',
                 updatedBy: actorName
-            }
-        };
-        fetch(SHEET_MIRROR_URL, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload)
-        }).catch(() => {});
-    } catch (_) {}
-}
-
+            };
+        }
+        function mirrorLeaveToSheet() {}
 	function isWeeklySundayBackupDue(lastDateStr) {
             const now = getSystemDateObj();
             const dayOfWeek = now.getDay(); // 0 = อาทิตย์, 1 = จันทร์ ... 6 = เสาร์
@@ -3103,11 +3348,6 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             const marketSnap = await withFsTimeout(fs.collection('world_market').get(), 10000);
             worldMarketList = marketSnap.docs.map(doc => ({ ...doc.data(), _docId: doc.id }));
         } catch (_) {}
-        try {
-            const marketSnap = await withFsTimeout(fs.collection('world_market').get(), 10000);
-            worldMarketList = marketSnap.docs.map(doc => ({ ...doc.data(), _docId: doc.id }));
-        } catch (_) {}
-
         const jsonContent = JSON.stringify({ ...db, pets: petsList, worldMarket: worldMarketList });
 
         // 2. รวบรวมไฟล์ System Logs (.txt)
@@ -4446,6 +4686,17 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     }
                     await syncUserAuthRecord(updatedUser, fbUser, fbUser.email);
 
+                    const latestVerifier = await hashPassword(passwordChanged ? newPass : currentPass);
+                    if (usernameChanged) {
+                        await DeltaCache.set(`offline_auth_${oldUsername.toLowerCase()}`, null);
+                    }
+                    await DeltaCache.set(`offline_auth_${newUsername.toLowerCase()}`, {
+                        userId: updatedUser.id,
+                        username: updatedUser.username,
+                        verifierHash: latestVerifier,
+                        userProfile: updatedUser,
+                        cachedAt: Date.now()
+                    });
                     let changeDetails = [];
                     if (usernameChanged) changeDetails.push(`เปลี่ยน Username จาก @${oldUsername} เป็น @${newUsername}`);
                     if (passwordChanged) changeDetails.push(`เปลี่ยนรหัสผ่านใหม่`);
@@ -5655,7 +5906,28 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             }, btn);
         });
 
-        // --- AUTH (LOGIN) --- //
+        // --- AUTH (LOGIN WITH OFFLINE & CLOUD-FAILOVER SUPPORT) --- //
+        async function completeLoginSession(matchedUser, isOfflineFallback = false) {
+            if (!matchedUser.quotas) matchedUser.quotas = {};
+            if (!matchedUser.jobTitle) matchedUser.jobTitle = matchedUser.role === 'admin' ? 'admin' : 'นักรังสีการแพทย์';
+            if (matchedUser.isActive === undefined) matchedUser.isActive = true;
+
+            saveLockoutState({ attempts: 0, lockedUntil: 0 });
+            currentUser = matchedUser;
+            localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: matchedUser.id, lastActive: Date.now() }));
+            const sysNowDate = getSystemDateObj();
+            currentViewDate = new Date(sysNowDate.getFullYear(), sysNowDate.getMonth(), 1);
+            clearLoginInputs();
+            startUserListeners();
+            if (!isOfflineFallback) {
+                try { await addLog(`เข้าสู่ระบบสำเร็จ`); } catch (_) {}
+            }
+            showApp();
+            if (isOfflineFallback) {
+                showToast('เข้าสู่ระบบด้วยโหมดออฟไลน์/สำรอง (แสดงข้อมูลล่าสุดที่บันทึกไว้ในเครื่อง)', 'warning');
+            }
+        }
+
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!isDbReady) return;
@@ -5665,124 +5937,153 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             const u = document.getElementById('loginUser').value.trim();
             const p = document.getElementById('loginPass').value;
 
-        if (!validateUsername(u)) {
-        showToast('Username ต้องเป็นตัวอักษรภาษาอังกฤษหรือตัวเลขเท่านั้น', 'error');
-        clearLoginInputs();
-        return;
-    }
-    if (!validatePassword(p, true)) {
-        showToast('รหัสผ่านต้องมีความยาว 4-8 ตัวอักษร', 'error');
-        clearLoginInputs();
-        return;
-    }
+            if (!validateUsername(u)) {
+                showToast('Username ต้องเป็นตัวอักษรภาษาอังกฤษหรือตัวเลขเท่านั้น', 'error');
+                clearLoginInputs();
+                return;
+            }
+            if (!validatePassword(p, true)) {
+                showToast('รหัสผ่านต้องมีความยาว 4-8 ตัวอักษร', 'error');
+                clearLoginInputs();
+                return;
+            }
 
-    if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'กำลังตรวจสอบ...';
-    }
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'กำลังตรวจสอบ...';
+            }
 
-    try {
-        let targetAuthEmail = toAuthEmail(u);
-        let lookupUserId = null;
-        try {
-            const lookupDoc = await withFsTimeout(
-                fs.collection(COL.LOGIN_LOOKUP).doc(u.toLowerCase()).get(),
-                6000
-            );
-            if (lookupDoc.exists) {
-                if (lookupDoc.data().deleted) {
-                    showToast('บัญชีผู้ใช้งานนี้ถูกยกเลิกออกจากระบบแล้ว', 'error');
-                    clearLoginInputs();
+            try {
+                let authCred = null;
+                let matchedUser = null;
+                let isNetworkOrCloudDown = !navigator.onLine;
+
+                // 1. พยายามยืนยันตัวตนผ่าน Cloud ก่อน (หากมีอินเทอร์เน็ต)
+                if (navigator.onLine) {
+                    let targetAuthEmail = toAuthEmail(u);
+                    let lookupUserId = null;
+                    try {
+                        const lookupDoc = await withFsTimeout(
+                            fs.collection(COL.LOGIN_LOOKUP).doc(u.toLowerCase()).get(),
+                            6000
+                        );
+                        if (lookupDoc.exists) {
+                            if (lookupDoc.data().deleted) {
+                                showToast('บัญชีผู้ใช้งานนี้ถูกยกเลิกออกจากระบบแล้ว', 'error');
+                                clearLoginInputs();
+                                return;
+                            }
+                            if (lookupDoc.data().authEmail) targetAuthEmail = lookupDoc.data().authEmail;
+                            if (lookupDoc.data().userId) lookupUserId = lookupDoc.data().userId;
+                        }
+                    } catch (lookupErr) {
+                        if (lookupErr && (lookupErr.code === 'timeout' || lookupErr.code === 'unavailable')) {
+                            isNetworkOrCloudDown = true;
+                        }
+                    }
+
+                    try {
+                        authCred = await withFsTimeout(
+                            auth.signInWithEmailAndPassword(targetAuthEmail, toAuthPassword(p)),
+                            8000
+                        );
+                        let targetUserId = lookupUserId;
+                        if (!targetUserId) {
+                            const mapDoc = await withFsTimeout(fs.collection(COL.AUTH_MAP).doc(authCred.user.uid).get(), 6000);
+                            if (mapDoc.exists) targetUserId = mapDoc.data().userId;
+                        }
+                        if (targetUserId) {
+                            const uDoc = await withFsTimeout(fs.collection(COL.USERS).doc(targetUserId).get(), 6000);
+                            if (uDoc.exists) matchedUser = uDoc.data();
+                        }
+                    } catch (authErr) {
+                        console.warn('Auth sign-in failed:', authErr?.code);
+                        if (authErr && (authErr.code === 'auth/network-request-failed' || authErr.code === 'timeout' || authErr.code === 'auth/internal-error')) {
+                            isNetworkOrCloudDown = true;
+                        }
+                    }
+                }
+
+                // 2. กรณีออนไลน์สำเร็จ -> อัปเดตแคชสำหรับใช้งานยามฉุกเฉินในเครื่องนี้
+                if (authCred && matchedUser) {
+                    await syncUserAuthRecord(matchedUser, authCred.user);
+                    const verifierHash = await hashPassword(p);
+                    await DeltaCache.set(`offline_auth_${matchedUser.username.toLowerCase()}`, {
+                        userId: matchedUser.id,
+                        username: matchedUser.username,
+                        verifierHash,
+                        userProfile: matchedUser,
+                        cachedAt: Date.now()
+                    });
+
+                    await completeLoginSession(matchedUser, false);
+
+                    if (p.length < 6 && matchedUser.role !== 'admin') {
+                        setTimeout(() => {
+                            showToast('แนะนำ: รหัสผ่านของคุณสั้นกว่า 6 ตัวอักษร กรุณาเปลี่ยนเป็น 6-8 ตัวอักษรที่เมนู "ตั้งค่าการเข้าสู่ระบบ"', 'warning');
+                        }, 1200);
+                    }
                     return;
                 }
-                if (lookupDoc.data().authEmail) targetAuthEmail = lookupDoc.data().authEmail;
-                if (lookupDoc.data().userId) lookupUserId = lookupDoc.data().userId;
-            }
-        } catch (_) {}
 
-        let authCred = null;
-        let matchedUser = null;
+                // 3. กรณีไม่มีเน็ต หรือ Cloud ล่ม -> สลับไปตรวจกับข้อมูลที่แคชไว้ในเครื่องอัตโนมัติ
+                if (isNetworkOrCloudDown) {
+                    const cachedAuth = await DeltaCache.get(`offline_auth_${u.toLowerCase()}`);
+                    if (!cachedAuth || !cachedAuth.verifierHash || !cachedAuth.userProfile) {
+                        showToast('ไม่สามารถเข้าสู่ระบบแบบออฟไลน์ได้ (เครื่องนี้ยังไม่เคยล็อกอินบัญชีนี้ขณะมีอินเทอร์เน็ต)', 'error');
+                        clearLoginInputs();
+                        return;
+                    }
 
-        try {
-            authCred = await withFsTimeout(
-                auth.signInWithEmailAndPassword(targetAuthEmail, toAuthPassword(p)),
-                8000
-            );
-            let targetUserId = lookupUserId;
-            if (!targetUserId) {
-                const mapDoc = await withFsTimeout(fs.collection(COL.AUTH_MAP).doc(authCred.user.uid).get(), 6000);
-                if (mapDoc.exists) targetUserId = mapDoc.data().userId;
-            }
-            if (targetUserId) {
-                const uDoc = await withFsTimeout(fs.collection(COL.USERS).doc(targetUserId).get(), 6000);
-                if (uDoc.exists) matchedUser = uDoc.data();
-            }
-        } catch (authErr) {
-            console.warn('Auth sign-in failed:', authErr?.code);
-        }
-
-        if (authCred && matchedUser) {
-            if (!matchedUser.quotas) matchedUser.quotas = {};
-            if (!matchedUser.jobTitle) matchedUser.jobTitle = matchedUser.role === 'admin' ? 'admin' : 'นักรังสีการแพทย์';
-            if (matchedUser.isActive === undefined) matchedUser.isActive = true;
-
-            await syncUserAuthRecord(matchedUser, authCred.user);
-            saveLockoutState({ attempts: 0, lockedUntil: 0 });
-            currentUser = matchedUser;
-            localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: matchedUser.id, lastActive: Date.now() }));
-            const sysNowDate = getSystemDateObj();
-            currentViewDate = new Date(sysNowDate.getFullYear(), sysNowDate.getMonth(), 1);
-            clearLoginInputs();
-            startUserListeners();
-            try { await addLog(`เข้าสู่ระบบสำเร็จ`); } catch (_) {}
-            showApp();
-
-            if (p.length < 6 && matchedUser.role !== 'admin') {
-                setTimeout(() => {
-                    showToast('แนะนำ: รหัสผ่านของคุณสั้นกว่า 6 ตัวอักษร กรุณาเปลี่ยนเป็น 6-8 ตัวอักษรที่เมนู "ตั้งค่าการเข้าสู่ระบบ"', 'warning');
-                }, 1200);
-            }
-        } else {
-            const state = getLockoutState();
-            state.attempts = (state.attempts || 0) + 1;
-            clearLoginInputs();
-
-            if (state.attempts >= MAX_LOGIN_ATTEMPTS) {
-                state.lockedUntil = getSystemNow() + LOCKOUT_DURATION_MS;
-                saveLockoutState(state);
-                try {
-                    await addSecurityAlert(
-                        'lockout',
-                        u,
-                        `ตรวจพบการพยายามเข้าสู่ระบบด้วยชื่อผู้ใช้ "${u}" ผิดครบ ${MAX_LOGIN_ATTEMPTS} ครั้ง ระบบทำการระงับการเข้าสู่ระบบ 3 นาที`
-                    );
-                } catch (err) {
-                    console.warn('Security alert skipped:', err?.code || err?.message);
+                    const inputHash = await hashPassword(p);
+                    if (inputHash === cachedAuth.verifierHash) {
+                        await completeLoginSession(cachedAuth.userProfile, true);
+                        return;
+                    }
                 }
-                addLog(`[SECURITY] ล็อคการเข้าสู่ระบบ 3 นาที เนื่องจากกรอกรหัสผิดครบ 5 ครั้ง (Username: ${u})`, 'memo');
-                showToast('กรอกรหัสผ่านผิดครบ 5 ครั้ง ระบบพักการเข้าสู่ระบบ 3 นาที และแจ้ง Admin แล้ว', 'error');
-                checkLoginLockout();
-            } else {
-                saveLockoutState(state);
-                const remaining = MAX_LOGIN_ATTEMPTS - state.attempts;
-                showToast(`ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง (เหลือโอกาสอีก ${remaining} ครั้ง)`, 'error');
+
+                // 4. กรณีกรอกชื่อผู้ใช้หรือรหัสผ่านผิดจริง
+                const state = getLockoutState();
+                state.attempts = (state.attempts || 0) + 1;
+                clearLoginInputs();
+
+                if (state.attempts >= MAX_LOGIN_ATTEMPTS) {
+                    state.lockedUntil = getSystemNow() + LOCKOUT_DURATION_MS;
+                    saveLockoutState(state);
+                    if (navigator.onLine) {
+                        try {
+                            await addSecurityAlert(
+                                'lockout',
+                                u,
+                                `ตรวจพบการพยายามเข้าสู่ระบบด้วยชื่อผู้ใช้ "${u}" ผิดครบ ${MAX_LOGIN_ATTEMPTS} ครั้ง ระบบทำการระงับการเข้าสู่ระบบ 3 นาที`
+                            );
+                        } catch (_) {}
+                        addLog(`[SECURITY] ล็อคการเข้าสู่ระบบ 3 นาที เนื่องจากกรอกรหัสผิดครบ 5 ครั้ง (Username: ${u})`, 'memo');
+                    }
+                    showToast('กรอกรหัสผ่านผิดครบ 5 ครั้ง ระบบพักการเข้าสู่ระบบ 3 นาที', 'error');
+                    checkLoginLockout();
+                } else {
+                    saveLockoutState(state);
+                    const remaining = MAX_LOGIN_ATTEMPTS - state.attempts;
+                    showToast(`ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง (เหลือโอกาสอีก ${remaining} ครั้ง)`, 'error');
+                }
+            } catch (err) {
+                console.error('Login Submit Error:', err);
+                handleFsError(err, 'เข้าสู่ระบบ');
+            } finally {
+                if (submitBtn && !checkLoginLockout() && isDbReady) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'เข้าสู่ระบบ';
+                }
             }
-        }
-    } catch (err) {
-        console.error('Login Submit Error:', err);
-        handleFsError(err, 'เข้าสู่ระบบ');
-    } finally {
-        if (submitBtn && !checkLoginLockout() && isDbReady) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'เข้าสู่ระบบ';
-        }
-    }
-});
+        });
 
         async function logout(isIdleTimeout = false) {
             stopIdleMonitor();
             await addLog(isIdleTimeout ? `ระบบตัดเซสชันอัตโนมัติ (ไม่มีการใช้งานเกิน 10 นาที)` : `ออกจากระบบ`);
             stopUserListeners();
+	    if (failoverPollTimer) { clearInterval(failoverPollTimer); failoverPollTimer = null; }
+            isPrimaryCloudDown = false;
 	    activeCacheEpoch = null;
             try { await auth.signOut(); } catch (_) {}
             currentUser = null;
@@ -5885,6 +6186,9 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             checkDeviceSecurityOnLogin();
             initServerClockSync();
             startIdleMonitor();
+	    if (navigator.onLine) {
+                reconcileBackupToPrimary(true);
+            }
             if (window.XrayAssistant) XrayAssistant.show();
         }
 
@@ -9019,7 +9323,29 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     let petsList = [];
                     let worldMarketList = [];
                     let petsBackupOk = false;
-
+                    if (isPrimaryCloudDown && navigator.onLine && SHEET_MIRROR_URL) {
+                        ProcessProgress.update(35, 'กำลังดึงไฟล์สำรองจาก Cloud สำรอง (Google Server)...');
+                        const res = await withFsTimeout(fetch(`${SHEET_MIRROR_URL}?secret=${SHEET_MIRROR_SECRET}&mode=backup`), 20000);
+                        const json = await res.json();
+                        if (json.ok && json.backup) {
+                            const jsonStr = JSON.stringify(json.backup);
+                            const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            const now = getSystemDateObj();
+                            const fileDateBE = `${now.getFullYear() + 543}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                            a.href = url;
+                            a.download = `LMS_BackupCloud_${fileDateBE}.json`;
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            setTimeout(() => URL.revokeObjectURL(url), 1000);
+                            ProcessProgress.update(100, 'ดาวน์โหลดไฟล์สำรองจาก Cloud สำรองเรียบร้อยแล้ว!');
+                            showToast('ดาวน์โหลดไฟล์ Backup จาก Cloud สำรอง (Google Server) สำเร็จ', 'warning');
+                            ProcessProgress.close(450);
+                            return;
+                        }
+                    }
                     ProcessProgress.update(15, 'กำลังตรวจสอบการเชื่อมต่อและดึงข้อมูลน้อง Xray...');
                     if (navigator.onLine) {
                         try {
@@ -9632,6 +9958,187 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             document.getElementById('printArea').classList.remove('hidden');
         }
 
+        function printMonthlyLeaveMatrix() {
+            const reportMonth = document.getElementById('reportMonthSelect')?.value;
+            const userId = document.getElementById('reportUserSelect')?.value || 'ALL';
+
+            if (!reportMonth || !reportMonth.includes('-')) {
+                showToast('กรุณาเลือกเดือนและปีก่อนสั่งพิมพ์', 'warning');
+                return;
+            }
+
+            const [yearNum, monthNum] = reportMonth.split('-').map(Number);
+            const yearBE = yearNum + 543;
+            const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
+            const thaiMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+            const thaiDays = ['วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'];
+            const monthNameTH = thaiMonths[monthNum - 1] || '';
+
+            const usersList = (userId === 'ALL'
+                ? db.users.filter(u => u.role !== 'admin' && isUserActivated(u))
+                : db.users.filter(u => u.id === userId)
+            ).sort((a, b) => (a.jobTitle || '').localeCompare(b.jobTitle || '', 'th') || (a.name || '').localeCompare(b.name || '', 'th'));
+
+            if (usersList.length === 0) {
+                showToast('ไม่พบรายชื่อพนักงานสำหรับพิมพ์', 'warning');
+                return;
+            }
+
+            // คำนวณลำดับคิวของแต่ละวัน (แยกตามกลุ่มตำแหน่งงาน เรียงตามเวลาจองเหมือนหน้าปฏิทิน)
+            const userMap = new Map(db.users.map(u => [u.id, u]));
+            const holidayMap = new Map((db.holidays || []).map(h => [h.date, h.name]));
+            const queueLookup = {}; // key: `${dateStr}__${userId}` -> queueNumber
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${yearNum}-${String(monthNum).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const dayLeaves = (db.leaves || []).filter(l => l.date === dateStr);
+                const byJob = {};
+                dayLeaves.forEach(l => {
+                    const u = userMap.get(l.userId);
+                    const jt = u ? (u.jobTitle || 'other') : 'other';
+                    if (!byJob[jt]) byJob[jt] = [];
+                    byJob[jt].push(l);
+                });
+                Object.values(byJob).forEach(groupLeaves => {
+                    groupLeaves.sort((a, b) => toMillis(a.timestamp) - toMillis(b.timestamp));
+                    groupLeaves.forEach((l, idx) => {
+                        queueLookup[`${dateStr}__${l.userId}`] = idx + 1;
+                    });
+                });
+            }
+
+            const BLANK_ROWS = 3;
+            const totalBodyRows = usersList.length + BLANK_ROWS;
+            const DAYS_PER_PAGE = 12;
+            const pagesHtml = [];
+
+            for (let startDay = 1; startDay <= daysInMonth; startDay += DAYS_PER_PAGE) {
+                const cols = [];
+                for (let offset = 0; offset < DAYS_PER_PAGE; offset++) {
+                    const d = startDay + offset;
+                    if (d <= daysInMonth) {
+                        const dateStr = `${yearNum}-${String(monthNum).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                        const dow = new Date(yearNum, monthNum - 1, d).getDay();
+                        const holidayName = holidayMap.get(dateStr) || '';
+                        cols.push({ day: d, dateStr, dow, isSunday: dow === 0, isSaturday: dow === 6, holidayName });
+                    } else {
+                        cols.push(null); // ช่องว่างท้ายเดือนเพื่อให้ขนาดคอลัมน์เท่ากันทุกหน้า
+                    }
+                }
+
+                // แถวหัวตารางวันที่
+                const dayHeadersHtml = cols.map(c => {
+                    if (!c) return `<th class="col-day"></th>`;
+                    let subLabel = '';
+                    if (c.isSunday) subLabel = `<div class="sub-day">วันอาทิตย์</div>`;
+                    else if (c.isSaturday) subLabel = `<div class="sub-day">วันเสาร์</div>`;
+                    else if (c.holidayName) subLabel = `<div class="sub-day">${thaiDays[c.dow]}</div>`;
+                    return `<th class="col-day"><div class="day-num">${c.day}</div>${subLabel}</th>`;
+                }).join('');
+
+                // แถวรายชื่อพนักงาน + แถวว่างด้านล่าง
+                let bodyRowsHtml = '';
+                for (let r = 0; r < totalBodyRows; r++) {
+                    const u = usersList[r] || null;
+                    const firstName = u ? (u.name || '').trim().split(/\s+/)[0] : '';
+                    let cellsHtml = `<td class="col-name">${escapeHTML(firstName)}</td>`;
+
+                    cols.forEach(c => {
+                        if (!c) {
+                            cellsHtml += `<td class="col-cell"></td>`;
+                            return;
+                        }
+                        // ผสานเซลล์แนวตั้งสำหรับวันหยุดนักขัตฤกษ์ (สีเขียว) และวันอาทิตย์ (สีชมพู)
+                        if (c.holidayName) {
+                            if (r === 0) {
+                                cellsHtml += `<td rowspan="${totalBodyRows}" class="col-holiday"><div class="holiday-text">${escapeHTML(c.holidayName)}</div></td>`;
+                            }
+                            return;
+                        }
+                        if (c.isSunday) {
+                            if (r === 0) {
+                                cellsHtml += `<td rowspan="${totalBodyRows}" class="col-sunday"></td>`;
+                            }
+                            return;
+                        }
+
+                        let cellText = '';
+                        if (u) {
+                            const qNum = queueLookup[`${c.dateStr}__${u.id}`];
+                            if (qNum) cellText = `${firstName}(${qNum})`;
+                        }
+                        cellsHtml += `<td class="col-cell">${escapeHTML(cellText)}</td>`;
+                    });
+
+                    bodyRowsHtml += `<tr>${cellsHtml}</tr>`;
+                }
+
+                pagesHtml.push(`
+                    <div class="sheet-page">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th colspan="${DAYS_PER_PAGE + 1}" class="sheet-title">แบบบันทึกการลาประจำเดือน ${monthNameTH} ${yearBE}</th>
+                                </tr>
+                                <tr>
+                                    <th class="col-name-head">วันที่</th>
+                                    ${dayHeadersHtml}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${bodyRowsHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                `);
+            }
+
+            const printWin = window.open('', '_blank');
+            if (!printWin) {
+                showToast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต Pop-up แล้วกดใหม่อีกครั้ง', 'warning');
+                return;
+            }
+            const availableBodyMm = 178; // พื้นที่ความสูงสำหรับแถวรายชื่อ (หักขอบ 5mm และหัวตารางแล้ว)
+            const rowHeightMm = Math.min(7.5, Math.max(4.4, availableBodyMm / totalBodyRows)).toFixed(2);
+            const nameFontPx = totalBodyRows > 26 ? 11 : (totalBodyRows > 20 ? 12 : 13.5);
+            const cellFontPx = totalBodyRows > 26 ? 9.5 : (totalBodyRows > 20 ? 10.5 : 11.5);
+            printWin.document.open();
+            printWin.document.write(`<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>แบบบันทึกการลาประจำเดือน ${monthNameTH} ${yearBE}</title>
+<style>
+    @page { size: A4 landscape; margin: 5mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { margin: 0; padding: 0; font-family: 'TH Sarabun New', 'Noto Sans Thai', Tahoma, sans-serif; color: #000; background: #fff; }
+    .sheet-page { page-break-after: always; break-after: page; width: 100%; height: 199mm; overflow: hidden; }
+    .sheet-page:last-child { page-break-after: auto; break-after: auto; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { border: 1px solid #000; text-align: center; vertical-align: middle; padding: 1px 2px; overflow: hidden; }
+    .sheet-title { font-size: 16px; font-weight: 700; height: 8mm; background: #d9d9d9; }
+    .col-name-head { width: 11.5%; font-size: 13px; font-weight: 700; background: #e8e8e8; height: 9mm; }
+    .col-day { width: 7.375%; font-size: 12px; font-weight: 700; background: #e8e8e8; line-height: 1.05; height: 9mm; }
+    .day-num { font-size: 13px; font-weight: 700; }
+    .sub-day { font-size: 9px; font-weight: 700; }
+    .col-name { font-size: ${nameFontPx}px; font-weight: 700; background: #efefef; height: ${rowHeightMm}mm; line-height: 1; white-space: nowrap; text-overflow: ellipsis; }
+    .col-cell { font-size: ${cellFontPx}px; font-weight: 500; height: ${rowHeightMm}mm; line-height: 1; white-space: nowrap; text-overflow: ellipsis; }
+    .col-sunday { background: #e6b8af !important; }
+    .col-holiday { background: #d9ead3 !important; padding: 2px 1px; }
+    .holiday-text { writing-mode: vertical-rl; transform: rotate(180deg); margin: 0 auto; font-size: 14px; font-weight: 700; letter-spacing: 0.5px; white-space: nowrap; }
+</style>
+</head>
+<body>
+${pagesHtml.join('')}
+<script>
+    window.onload = function() {
+        setTimeout(function() { window.print(); }, 250);
+    };
+<\/script>
+</body>
+</html>`);
+            printWin.document.close();
+        }
 	// Admin: Leave Analytics & Quota Recommendation
         function analyzeLeaveStats() {
             const jobFilter = document.getElementById('analyticsJobFilter').value;
@@ -10307,5 +10814,16 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 <script src="./xray-world.js?v=4"></script>
 <script src="./lms-qa.js?v=3"></script>
 <script src="./lms-ebook.js?v=2"></script>
+
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then((reg) => console.log('Service Worker registered:', reg.scope))
+        .catch((err) => console.warn('Service Worker registration failed:', err));
+    });
+  }
+</script>
+
 </body>
 </html>

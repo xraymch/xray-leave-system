@@ -660,6 +660,18 @@ window.LMS_QA = {
     // =========================================================================
     changelog: [
         {
+            version: 'v1.6.4',
+            title: 'Dual-Cloud Failover, Offline Print Matrix & Autonomous Maintenance',
+            items: [
+                '[UPGRADE] ระบบ Dual-Cloud Auto-Failover & Auto-Resync สลับไปใช้ Cloud สำรอง (Google Apps Script) อัตโนมัติเมื่อ Firebase ขัดข้อง และซิงก์ข้อมูลคืนเมื่อระบบหลักฟื้นตัว',
+                '[UPGRADE] เพิ่มปุ่ม "🖨️ พิมพ์" แบบฟอร์มบันทึกการลาประจำเดือน (Matrix 12 วัน/หน้า A4 แนวนอน ขอบแคบ) ทำงานได้ 100% แม้ไม่มีอินเทอร์เน็ต สำหรับแผนสำรอง Back to Basic',
+                '[UPGRADE] รวมคิวอัปเดตชีต Leaves, State_Store และ Sync_Ledger (Hash Chain) ในคำสั่งเดียว พร้อมระบบ Auto-Seed ชีต State_Store รายสัปดาห์คู่กับ Weekly Auto-PM',
+                '[UPGRADE] เพิ่มระบบตัดรอบ Sync_Ledger อัตโนมัติ (Auto-Archive) เมื่อเกิน 3,000 แถว ส่งไฟล์ .csv เก็บเข้า Gmail ก่อนเคลียร์แถวเก่า โดยคง 500 แถวล่าสุดและรายการค้างซิงก์ไว้ครบถ้วน',
+                '[SECURITY] อัปเกรด Firestore Security Rules รองรับ Auto-Resync & Soft Delete พร้อมล็อคสิทธิ์ห้ามผู้ใช้แก้ไขชื่อ ตำแหน่ง วันที่ และเวลาจอง (ป้องกันแซงคิว) รวมถึงล็อคสิทธิ์ตาราง Assignment เฉพาะบัญชีที่ Active',
+                '[BUGFIX] เพิ่มตัวแปลง FieldValue.serverTimestamp() เป็นเวลาจริง (serializeForBackup) ก่อนส่งขึ้น Cloud สำรอง และเคลียร์สถานะ Failover Timer อัตโนมัติเมื่อออกจากระบบ'
+            ]
+        },
+        {
             version: 'v1.6.3 (Patch - Progress & Audit)',
             title: 'Process Progress Bar, Soft Delete Housekeeping & Backup Verification',
             items: [
@@ -691,6 +703,71 @@ window.LMS_QA = {
                 '[UPGRADE] รองรับการแนบลิงก์โฟลเดอร์ Google Drive ในประกาศ และเพิ่มโมดูล QA & System Health (Calibration)',
                 '[UPGRADE] ปรับหน้าอนุมัติ (Approvals) แสดงเริ่มต้นเฉพาะรออนุมัติ + วันนี้/เมื่อวาน (20 รายการ) พร้อมปุ่มดูเพิ่มเติม',
                 '[BUGFIX] ป้องกันการอนุมัติวันลาล่วงหน้าก่อนถึงวันจริง และแก้ปัญหาล็อคเวลา 12:00 น. ให้ยึดนาฬิกาเซิร์ฟเวอร์ไทย (UTC+7)'
+            ]
+        },
+        {
+            version: 'v1.5.1 - v1.5.3',
+            title: 'Mobile UX Compact, Assignment OFF & Registration Lock',
+            items: [
+                '[UPGRADE] เพิ่มช่อง "OFF" ในตาราง Assignment ประจำวัน (กลุ่มที่ 5)',
+                '[UPGRADE] ปรับ CSS แถบหัวเว็บและระยะห่างสำหรับหน้าจอมือถือให้กะทัดรัดและใช้งานง่ายขึ้น',
+                '[SECURITY] เพิ่ม Action Lock ตอนลงทะเบียนใหม่ และตรวจสอบสถานะบัญชีที่ถูกลบใน LOGIN_LOOKUP'
+            ]
+        },
+        {
+            version: 'v1.5',
+            title: 'Mobile Bottom Nav, PDF Announcement & AI Assistant Upgrade',
+            items: [
+                '[UPGRADE] เพิ่มแถบนำทางด้านล่างสำหรับมือถือ (Mobile Bottom Navigation Bar) พร้อมซิงก์จุดแดงแจ้งเตือนอัตโนมัติ',
+                '[UPGRADE] รองรับการแนบลิงก์เอกสาร PDF (Google Drive) ในประกาศระบบ',
+                '[UPGRADE] อัปเกรดสมองน้อง Xray AI Assistant ด้วยระบบ Ensemble NLP แก้คำพิมพ์ผิดอัตโนมัติ และจดจำคำศัพท์ข้ามเครื่องผ่าน Cloud'
+            ]
+        },
+        {
+            version: 'v1.4',
+            title: 'Security & AI Assistant Module Upgrade',
+            items: [
+                '[UPGRADE] พัฒนาและปรับจูนโมดูลภายนอกของน้อง Xray AI Assistant และระบบยืนยันตัวตนความปลอดภัยอุปกรณ์'
+            ]
+        },
+        {
+            version: 'v1.3',
+            title: 'Device Security, Daily Assignment & Xray AI Assistant',
+            items: [
+                '[UPGRADE] รองรับ PWA ติดตั้งเป็นแอปบนหน้าจอโฮม พร้อมระบบจดจำอุปกรณ์ (Trusted Device) และแป้นพิมพ์สุ่ม 4 หลักสำหรับผู้เข้าผ่านลิงก์',
+                '[UPGRADE] เพิ่มกระดานตาราง Assignment ประจำวัน แยก 5 กลุ่มพื้นที่ตรวจ (±7 วัน ล็อคเวลา 12:00 น.)',
+                '[UPGRADE] เปิดตัวผู้ช่วยอัจฉริยะน้อง Xray AI Assistant (มาสคอตลากย้ายได้, ป้ายแจ้งเตือนเชิงรุก, โหมดดูแลน้อง & พักใจ)',
+                '[UPGRADE] ล็อควันเสาร์เฉพาะ 0.5 วัน, แสดงป้าย 0.5 (PM) สำหรับวันธรรมดา และเพิ่มหมายเหตุส่วนตัวจาก Admin บนใบลา',
+                '[SECURITY] เพิ่ม Idle Timeout ตัดเซสชันอัตโนมัติ, ขยายเกณฑ์รหัสผ่านเป็น 6-8 ตัวอักษร และปิดการโหลดรายชื่อพนักงานก่อนล็อกอิน'
+            ]
+        },
+        {
+            version: 'v1.2',
+            title: 'Security Approved, Firebase Auth & Governance',
+            items: [
+                '[SECURITY] ย้ายระบบล็อกอินไปใช้ Firebase Authentication (lms_auth_map / lms_login_lookup) และเพิ่มรหัสผ่าน Admin ชั้นที่ 2 (6 หลัก)',
+                '[UPGRADE] ซิงก์เวลาเซิร์ฟเวอร์ประเทศไทย (UTC+7) ล็อคการจอง/แก้ไข/ลบหลัง 12:00 น., Concurrency Lock กันกดเบิ้ล และแถบแจ้งเตือน Offline',
+                '[UPGRADE] กำหนดรอบวันลาพักร้อน 1 พ.ค. – 30 เม.ย., เพิ่มโควต้ารายเดือน, บล็อกวันอาทิตย์/วันหยุด และเพิ่มหน้าประวัติการลาของฉัน',
+                '[UPGRADE] อัปเกรดเป็นห้องแชทกลุ่มสไตล์ LINE (นักรังสีฯ & Admin), โหมด Maintenance, Force Refresh และวิเคราะห์สถิติแนะนำโควต้า (Median / P80)',
+                '[UPGRADE] รองรับการดึง Logs ย้อนหลัง, Export .txt, ลบ Logs และขยายการเก็บใบลาเป็น 3 ปี (Auto-Archive)'
+            ]
+        },
+        {
+            version: 'v1.1',
+            title: 'SHA-256 Security, Self-Registration & Message Box',
+            items: [
+                '[SECURITY] เข้ารหัสรหัสผ่านด้วย SHA-256, ระบบ Login Lockout (ผิด 5 ครั้ง ล็อค 3 นาที) และป้องกัน XSS',
+                '[UPGRADE] เพิ่มหน้าลงทะเบียนใช้งานครั้งแรก (รอ Admin Activate), ปุ่มลืมการเข้าใช้งาน และเมนูตั้งค่าบัญชีด้วยตนเอง',
+                '[UPGRADE] เพิ่มกล่องข้อความถึง Admin, ตัวแก้ไขประกาศแบบ Rich Text, ปรับวันที่เป็น พ.ศ. และระบบ Cloud Housekeeping อัตโนมัติ'
+            ]
+        },
+        {
+            version: 'v1.0',
+            title: 'Initial Firebase Real-time LMS Release',
+            items: [
+                '[INIT] พัฒนาระบบจัดการวันลา Real-time บน Firebase Firestore ครบ 6 คอลเลกชันหลัก',
+                '[INIT] การ์ดวันบวกสะสม (D-) / วันลาพักร้อน (V-), ปฏิทินเรียงคิวแยกตามกลุ่มตำแหน่งงาน และโควต้ารายปีแบบกำหนดแยกปีได้',
+                '[INIT] แผงควบคุม Admin: อนุมัติวันลา, จัดการผู้ใช้/โอนโควต้า (Ledger), วันหยุด, รายงานพร้อมพิมพ์, ประกาศ, Backup/Import JSON และ System Logs'
             ]
         }
     ],
