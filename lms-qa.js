@@ -1,5 +1,5 @@
 // =========================================================================
-// LMS QA & SYSTEM HEALTH MODULE (v1.0)
+// LMS QA & SYSTEM HEALTH MODULE (v1.6.4 Ready)
 // Daily/Weekly Checklist + Auto-Test & Calibration + 7-Day Cloud Estimator
 // Zero Extra Firestore Reads (Computes from active Admin state)
 // =========================================================================
@@ -125,6 +125,9 @@ window.LMS_QA = {
         const hasDeltaSync = typeof DeltaCache !== 'undefined' && Boolean(window.indexedDB);
         const curEpoch = db.settings.cacheEpoch || 1;
 
+        const hasBackupUrl = typeof SHEET_MIRROR_URL !== 'undefined' && Boolean(SHEET_MIRROR_URL) && !SHEET_MIRROR_URL.includes('วาง_URL');
+        const isFailoverActive = typeof isPrimaryCloudDown !== 'undefined' && isPrimaryCloudDown === true;
+
         const dailyItems = [
             {
                 status: isOnline && isClockSynced ? 'pass' : (!isOnline ? 'fail' : 'warn'),
@@ -133,6 +136,18 @@ window.LMS_QA = {
                     ? `ออฟไลน์ (ใช้แคชส่วนต่างเวลา ${offsetSec} วินาที)`
                     : (isClockSynced ? `ออนไลน์ • เวลาตรงกับเซิร์ฟเวอร์ไทย (Offset ${offsetSec}s)` : `ออนไลน์ • รอซิงก์เวลา (ใช้แคช ${offsetSec}s)`),
                 actionHtml: (isOnline && !isClockSynced) ? `<button type="button" onclick="LMS_QA.autoFixClock()" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold">🔄 Auto-Fix ซิงก์เวลา</button>` : ''
+            },
+            {
+                status: !hasBackupUrl ? 'fail' : (isFailoverActive ? 'warn' : 'pass'),
+                title: 'ระบบคลาวด์คู่สำรองฉุกเฉิน (Dual-Cloud Failover)',
+                detail: !hasBackupUrl
+                    ? 'ยังไม่ได้เชื่อมต่อ URL ของ Cloud สำรอง (Apps Script)'
+                    : (isFailoverActive
+                        ? '⚠️ โหมดฉุกเฉิน: กำลังทำงานบน Cloud สำรอง (ระบบกำลังตรวจเช็กและรอซิงก์คืนทุก 20 วินาที)'
+                        : 'พร้อมใช้งานปกติ (Cloud หลัก Firebase ออนไลน์ + เชื่อมต่อ Cloud สำรองแล้ว)'),
+                actionHtml: (hasBackupUrl && typeof reconcileBackupToPrimary === 'function')
+                    ? `<button type="button" onclick="LMS_QA.manualResyncDualCloud()" class="px-2.5 py-1 ${isFailoverActive ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300'} rounded-lg text-[11px] font-bold">☁️ ตรวจซิงก์คืน</button>`
+                    : ''
             },
             {
                 status: hasDeltaSync ? 'pass' : 'warn',
@@ -232,6 +247,12 @@ window.LMS_QA = {
         showToast('ซิงก์เวลาเซิร์ฟเวอร์เรียบร้อยแล้ว', 'success');
     },
 
+    async manualResyncDualCloud() {
+        if (typeof reconcileBackupToPrimary !== 'function') return;
+        await reconcileBackupToPrimary(false);
+        this.renderChecklists();
+    },
+
     async quickBackupJson() {
         await backupData();
         setTimeout(() => this.renderChecklists(), 500);
@@ -253,7 +274,7 @@ window.LMS_QA = {
     },
 
     // =========================================================================
-    // 2. AUTO-TEST & DATA CALIBRATION
+    // 2. AUTO-TEST & DATA CALIBRATION (9 CHECKS)
     // =========================================================================
     async runCalibration(showNotify = false) {
         const useProgress = Boolean(showNotify && window.ProcessProgress);
@@ -279,7 +300,7 @@ window.LMS_QA = {
             const userMap = new Map((db.users || []).map(u => [u.id, u]));
 
             // 2.1 Unit Self-Test (Formula Verification)
-            await stepProgress(15, '1/7 ทดสอบสูตรคำนวณหลัก (รอบพักร้อน & ล็อค 12:00 น.)...');
+            await stepProgress(12, '1/9 ทดสอบสูตรคำนวณหลัก (รอบพักร้อน & ล็อค 12:00 น.)...');
             const testCyc1 = getAnnualCycle('2026-04-30');
             const testCyc2 = getAnnualCycle('2026-05-01');
             const unitTestsPassed =
@@ -289,7 +310,7 @@ window.LMS_QA = {
                 isLeaveLockedForUser('2099-12-31') === false;
 
             // 2.2 Duplicate / Over-1-day Leaves
-            await stepProgress(30, '2/7 ตรวจสอบใบลาซ้ำซ้อนและยอดรวมเกิน 1 วัน...');
+            await stepProgress(24, '2/9 ตรวจสอบใบลาซ้ำซ้อนและยอดรวมเกิน 1 วัน...');
             const dayUserGroups = {};
             (db.leaves || []).forEach(l => {
                 const key = `${l.userId}__${l.date}`;
@@ -305,22 +326,34 @@ window.LMS_QA = {
             });
 
             // 2.3 Holiday / Sunday Conflicts
-            await stepProgress(45, '3/7 ตรวจสอบใบลาตรงวันอาทิตย์และวันหยุดนักขัตฤกษ์...');
+            await stepProgress(36, '3/9 ตรวจสอบใบลาตรงวันอาทิตย์และวันหยุดนักขัตฤกษ์...');
             const holidayIssues = (db.leaves || []).filter(l => isSundayOrHoliday(l.date).isBlocked);
 
-            // 2.4 User Name Mismatch (Auto-Fixable)
-            await stepProgress(58, '4/7 ตรวจสอบความตรงกันของชื่อพนักงานในใบลาเก่า...');
+            // 2.4 Saturday Over 0.5 Day Rule
+            await stepProgress(48, '4/9 ตรวจสอบใบลาวันเสาร์ที่เกิน 0.5 วัน...');
+            const saturdayOverIssues = (db.leaves || []).filter(l =>
+                typeof isSaturdayDate === 'function' && isSaturdayDate(l.date) && Number(l.amount) > 0.5
+            );
+
+            // 2.5 Future-Approved Leaves Rule
+            await stepProgress(58, '5/9 ตรวจสอบใบลาที่ถูกอนุมัติล่วงหน้าก่อนถึงวันจริง...');
+            const futureApprovedIssues = (db.leaves || []).filter(l =>
+                l.status === 'approved' && (l.date || '') > todayStr
+            );
+
+            // 2.6 User Name Mismatch (Auto-Fixable)
+            await stepProgress(68, '6/9 ตรวจสอบความตรงกันของชื่อพนักงานในใบลาเก่า...');
             const nameMismatchLeaves = (db.leaves || []).filter(l => {
                 const u = userMap.get(l.userId);
                 return u && u.name !== l.userName;
             });
 
-            // 2.5 Orphan Leaves (userId deleted)
-            await stepProgress(70, '5/7 ตรวจสอบข้อมูลใบลาที่ไม่มีเจ้าของ (Orphan Records)...');
+            // 2.7 Orphan Leaves (userId deleted)
+            await stepProgress(78, '7/9 ตรวจสอบข้อมูลใบลาที่ไม่มีเจ้าของ (Orphan Records)...');
             const orphanLeaves = (db.leaves || []).filter(l => !userMap.has(l.userId));
 
-            // 2.6 Negative Quota / Over MQL-AQL Audit
-            await stepProgress(84, '6/7 ตรวจสอบยอดวันลาติดลบและเพดาน MQL / AQL...');
+            // 2.8 Negative Quota / Over MQL-AQL Audit
+            await stepProgress(88, '8/9 ตรวจสอบยอดวันลาติดลบและเพดาน MQL / AQL...');
             const quotaIssues = [];
             (db.users || []).filter(u => u.role !== 'admin' && isUserActivated(u)).forEach(u => {
                 const remGen = getUserQuotaLimit(u.id, 't_general', todayStr) - getUserUsedLeave(u.id, 't_general', ['approved'], todayStr);
@@ -341,8 +374,8 @@ window.LMS_QA = {
                 }
             });
 
-            // 2.7 Invalid Amount / Missing Date Audit (Leaves & Transfers)
-            await stepProgress(95, '7/7 ตรวจสอบความสมบูรณ์ของวันที่และจำนวนวัน...');
+            // 2.9 Invalid Amount / Missing Date Audit (Leaves & Transfers)
+            await stepProgress(95, '9/9 ตรวจสอบความสมบูรณ์ของวันที่และจำนวนวัน...');
             const invalidDataIssues = [
                 ...(db.leaves || []).filter(l => !l.date || !Number.isFinite(Number(l.amount)) || Number(l.amount) <= 0).map(l => ({ kind: 'ใบลา', id: l.id, label: `${l.userName || '-'} (${l.date || 'ไม่มีวันที่'} / ${l.amount})` })),
                 ...(db.transfers || []).filter(t => !Number.isFinite(Number(t.amount)) || Number(t.amount) <= 0).map(t => ({ kind: 'โควต้า', id: t.id, label: `${t.memo || t.typeId} (${t.amount})` }))
@@ -352,6 +385,8 @@ window.LMS_QA = {
                 (unitTestsPassed ? 0 : 1) +
                 duplicateIssues.length +
                 holidayIssues.length +
+                saturdayOverIssues.length +
+                futureApprovedIssues.length +
                 nameMismatchLeaves.length +
                 orphanLeaves.length +
                 quotaIssues.length +
@@ -362,6 +397,8 @@ window.LMS_QA = {
                 unitTestsPassed,
                 duplicateIssues,
                 holidayIssues,
+                saturdayOverIssues,
+                futureApprovedIssues,
                 nameMismatchLeaves,
                 orphanLeaves,
                 quotaIssues,
@@ -451,7 +488,37 @@ window.LMS_QA = {
                 holListHtml
             );
 
-            // 5. Quota / Negative Balance Audit
+            // 5. Saturday > 0.5 Day
+            const satListHtml = saturdayOverIssues.map(l => `
+                <div class="flex items-center justify-between gap-2 text-xs bg-white p-2 rounded-lg border border-slate-200">
+                    <span><strong>${escapeHTML(l.userName)}</strong> วันเสาร์ที่ ${formatDateStr(l.date)} (บันทึกไว้ ${l.amount} วัน)</span>
+                    <button type="button" onclick="openEditLeaveModal('${l.id}')" class="px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded font-bold shrink-0">✏️ แก้ไข</button>
+                </div>
+            `).join('');
+            html += buildSection(
+                saturdayOverIssues.length === 0,
+                'ตรวจใบลาวันเสาร์เกิน 0.5 วัน (Saturday Rule)',
+                saturdayOverIssues.length === 0 ? 'ใบลาวันเสาร์ทั้งหมดเป็น 0.5 วันตามกติกา' : `พบใบลาวันเสาร์ที่เกิน 0.5 วัน จำนวน ${saturdayOverIssues.length} รายการ`,
+                '',
+                satListHtml
+            );
+
+            // 6. Future-Approved Leaves
+            const futAppListHtml = futureApprovedIssues.map(l => `
+                <div class="flex items-center justify-between gap-2 text-xs bg-white p-2 rounded-lg border border-slate-200">
+                    <span><strong>${escapeHTML(l.userName)}</strong> วันที่ ${formatDateStr(l.date)} (${getLeaveAmountTag(l.date, l.amount)} วัน • อนุมัติล่วงหน้า)</span>
+                    <button type="button" onclick="openEditLeaveModal('${l.id}')" class="px-2 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded font-bold shrink-0">⏳ ตรวจสอบ</button>
+                </div>
+            `).join('');
+            html += buildSection(
+                futureApprovedIssues.length === 0,
+                'ตรวจใบลาอนุมัติล่วงหน้าก่อนถึงวันจริง (Future Approval)',
+                futureApprovedIssues.length === 0 ? 'ไม่มีใบลาที่ถูกอนุมัติล่วงหน้าก่อนถึงวันจริง' : `พบใบลาที่ถูกอนุมัติล่วงหน้า จำนวน ${futureApprovedIssues.length} รายการ`,
+                '',
+                futAppListHtml
+            );
+
+            // 7. Quota / Negative Balance Audit
             const qListHtml = quotaIssues.map(q => `
                 <div class="flex items-center justify-between gap-2 text-xs bg-white p-2 rounded-lg border border-slate-200">
                     <span><strong>${escapeHTML(q.user.name)}</strong>: <span class="text-rose-700 font-semibold">${escapeHTML(q.reasons.join(', '))}</span></span>
@@ -466,7 +533,7 @@ window.LMS_QA = {
                 qListHtml
             );
 
-            // 6. Orphan Leaves
+            // 8. Orphan Leaves
             const orphanListHtml = orphanLeaves.map(l => {
                 const typeLabel = l.typeId === 't_annual' ? 'พักร้อน' : 'วันบวกสะสม';
                 const statusText = l.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ';
@@ -483,7 +550,7 @@ window.LMS_QA = {
                 orphanListHtml
             );
 
-            // 7. Invalid Data (Missing Date / Invalid Amount)
+            // 9. Invalid Data (Missing Date / Invalid Amount)
             const invalidListHtml = invalidDataIssues.map(item => `
                 <div class="text-xs bg-white p-2 rounded-lg border border-slate-200">
                     <span class="font-bold text-rose-700">[${item.kind}]</span> ${escapeHTML(item.label)} <span class="text-slate-400">(${escapeHTML(item.id)})</span>
@@ -779,6 +846,11 @@ window.LMS_QA = {
         const todayStr = getLocalDateStr();
         const actor = activeAdminOperator ? `${currentUser.name} (${activeAdminOperator})` : (currentUser?.name || 'Admin');
         const hasDeltaSync = typeof DeltaCache !== 'undefined' && Boolean(window.indexedDB);
+        const hasBackupUrl = typeof SHEET_MIRROR_URL !== 'undefined' && Boolean(SHEET_MIRROR_URL) && !SHEET_MIRROR_URL.includes('วาง_URL');
+        const isFailoverActive = typeof isPrimaryCloudDown !== 'undefined' && isPrimaryCloudDown === true;
+        const dualCloudStatusText = !hasBackupUrl
+            ? 'FAIL (ไม่ได้ตั้งค่า URL สำรอง)'
+            : (isFailoverActive ? 'FAILOVER MODE (ทำงานบน Cloud สำรอง)' : 'PASS (Primary + Backup Ready)');
 
         const changelogLines = [];
         (this.changelog || []).forEach(ver => {
@@ -797,6 +869,7 @@ window.LMS_QA = {
             '----------------------------------------------------',
             '[1] DAILY & WEEKLY CHECKLIST',
             `- Server Clock Sync      : ${serverClockAnchor?.isSynced ? 'PASS' : 'WARN'}`,
+            `- Dual-Cloud Failover    : ${dualCloudStatusText}`,
             `- Delta Sync (IndexedDB) : ${hasDeltaSync ? `PASS (Epoch: ${db.settings.cacheEpoch || 1})` : 'FALLBACK'}`,
             `- ค้างอนุมัติย้อนหลัง      : ${(db.leaves || []).filter(l => l.status === 'pending' && l.date < todayStr).length} รายการ`,
             `- Security Alerts ค้าง   : ${(db.securityAlerts || []).filter(a => !a.resolved).length} รายการ`,
@@ -804,32 +877,35 @@ window.LMS_QA = {
             `- Backup JSON ล่าสุด     : ${db.settings.lastJsonBackupDate ? formatDateStr(db.settings.lastJsonBackupDate) : 'ยังไม่มีประวัติ'}`,
             `- Export Logs ล่าสุด     : ${db.settings.lastLogsBackupDate ? formatDateStr(db.settings.lastLogsBackupDate) : 'ยังไม่มีประวัติ'}`,
             '----------------------------------------------------',
-            '[2] DATA CALIBRATION & AUTO-TEST',
+            '[2] DATA CALIBRATION & AUTO-TEST (9 CHECKS)',
             `- Formula Self-Test      : ${r.unitTestsPassed ? 'PASS' : 'FAIL'}`,
             `- ใบลาซ้ำซ้อน/เกิน 1 วัน  : ${r.duplicateIssues.length} รายการ`,
             `- ใบลาตรงวันหยุด         : ${r.holidayIssues.length} รายการ`,
+            `- ใบลาวันเสาร์เกิน 0.5 วัน : ${(r.saturdayOverIssues || []).length} รายการ`,
+            `- ใบลาอนุมัติล่วงหน้า      : ${(r.futureApprovedIssues || []).length} รายการ`,
             `- ชื่อในใบลาไม่ตรงปัจจุบัน : ${r.nameMismatchLeaves.length} รายการ`,
             `- ยอดติดลบ/เกินเพดาน     : ${r.quotaIssues.length} คน`,
             `- Orphan Records         : ${r.orphanLeaves.length} รายการ`,
             `- ข้อมูลวันที่/จำนวนไม่สมบูรณ์ : ${(r.invalidDataIssues || []).length} รายการ`,
             '----------------------------------------------------',
             '[3] คำอธิบายเกณฑ์การตรวจสอบ QA / PM (METHODOLOGY)',
-            '- Daily QA  : ตรวจสอบการซิงก์เวลาเซิร์ฟเวอร์ (UTC+7), ความสมบูรณ์ของสคริปต์เสริม,',
-            '              สถานะแคช Delta Sync, ใบลาค้างอนุมัติย้อนหลัง, แจ้งเตือนความปลอดภัย และบัญชีรอ Activate',
-            '- Weekly PM : ตรวจสอบรอบการสำรองฐานข้อมูล (Backup JSON), ส่งออก System Logs (.txt)',
-            '              ทุกวันอาทิตย์ และตรวจความตรงกันของเวอร์ชันไฟล์กับ Cloud (Version Sync)',
-            '- Calibration: สอบเทียบสูตรรอบพักร้อน (1 พ.ค.-30 เม.ย.) และเกณฑ์ล็อค 12:00 น.,',
-            '              ตรวจใบลาซ้ำ/ชนวันหยุด/ชื่อไม่ตรง/ยอดติดลบ/เกินเพดาน MQL-AQL และ Orphan Records',
+            '- Daily QA  : ตรวจสอบเวลาเซิร์ฟเวอร์ (UTC+7), สถานะ Dual-Cloud Failover, แคช Delta Sync,',
+            '              ความสมบูรณ์ของสคริปต์เสริม, ใบลาค้างอนุมัติ, แจ้งเตือนความปลอดภัย และบัญชีรอ Activate',
+            '- Weekly PM : ตรวจสอบรอบสำรองฐานข้อมูล (Backup JSON), ส่งออก System Logs (.txt) ทุกวันอาทิตย์',
+            '              พร้อม Auto-Seed คลังสำรองและตรวจความตรงกันของเวอร์ชันไฟล์กับ Cloud (Version Sync)',
+            '- Calibration: สอบเทียบสูตรรอบพักร้อน (1 พ.ค.-30 เม.ย.) และเกณฑ์ล็อค 12:00 น., ตรวจใบลาซ้ำ,',
+            '              ชนวันหยุด, วันเสาร์เกิน 0.5 วัน, อนุมัติล่วงหน้า, ชื่อไม่ตรง, ยอดติดลบ/เกิน MQL-AQL และ Orphan',
             '----------------------------------------------------',
             '[4] ประวัติการอัปเกรดและแก้ไขบั๊ก (UPGRADES & BUG FIXES)',
             ...changelogLines,
             '----------------------------------------------------',
-            '[5] ตารางเปรียบเทียบผลลัพธ์การอัปเกรด (v1.6.1 -> v1.6.2)',
+            '[5] ตารางเปรียบเทียบผลลัพธ์การอัปเกรด (v1.6.1 -> v1.6.4)',
             '- ปริมาณ Cloud Reads : เดิม ~23K-34K/วัน (เสี่ยงเต็ม 50K) -> ใหม่ ~2K-5K/วัน (ลดลง ~90-95%)',
             '- ความเร็วโหลดปฏิทิน  : เดิม 1-3 วินาที (รอโหลด Cloud)  -> ใหม่ < 0.1 วินาที (อ่านจาก IndexedDB ทันที)',
             '- รูปแบบการลบข้อมูล  : เดิม Hard Delete                 -> ใหม่ Soft Delete + ลบถาวรอัตโนมัติใน 30 วัน',
             '- รายการจองลาของฉัน  : เดิมแสดงทั้งหมดในหน้าเดียว       -> ใหม่ Pagination ครั้งละ 20 รายการ (-3 ถึง +12 เดือน)',
-            '- เสถียรภาพการเชื่อมต่อ : เดิมพึ่งพา Listener แบบเต็ม      -> ใหม่ Delta Sync + Auto-Fallback (รองรับ file://)',
+            '- ความพร้อมใช้งาน HA : เดิมพึ่งพา Cloud รายเดียว        -> ใหม่ Dual-Cloud Failover + Auto-Resync (Hash Chain)',
+            '- แผนสำรองออฟไลน์    : เดิมต้องใช้เน็ตในการพิมพ์        -> ใหม่ Back to Basic พิมพ์ตาราง Matrix A4 ออฟไลน์ 100%',
             '----------------------------------------------------',
             '[6] สรุปกลไกความปลอดภัยและนโยบายเก็บข้อมูล (SECURITY & RETENTION)',
             '- กติกาเวลาตัดรอบ    : ล็อคจอง/แก้ไข/ลบ เวลา 12:00 น. อิงเวลาเซิร์ฟเวอร์ไทย (UTC+7) และห้ามอนุมัติล่วงหน้า',
@@ -840,6 +916,7 @@ window.LMS_QA = {
             '  * Logs & Soft Delete   : เก็บย้อนหลัง 30 วัน (เกินกำหนดลบทิ้งถาวรเพื่อคืนพื้นที่)',
             '  * แชทกลุ่ม / Assign     : แชทกลุ่มเก็บ 15 วัน | ตาราง Assignment ประจำวันเก็บ 7 วัน',
             '  * ประวัติเพดานโควต้า    : รายเดือนเก็บย้อนหลัง 3 เดือน | รายปีตัดรอบทุกวันที่ 16 ม.ค.',
+            '  * สมุดบัญชี Sync_Ledger : เกิน 3,000 แถว ส่งออก .csv เข้า Gmail แล้วเคลียร์อัตโนมัติ (คง 500 แถวล่าสุด)',
             '----------------------------------------------------',
             `สรุปผลการสอบเทียบ : ${r.totalIssues === 0 ? 'ผ่านเกณฑ์ 100% (PASS)' : `พบจุดควรตรวจสอบ ${r.totalIssues} รายการ`}`,
             '===================================================='
