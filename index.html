@@ -72,9 +72,14 @@
         button, a, select, input {
             touch-action: manipulation;
         }
+        html, body {
+            overscroll-behavior-y: none;
+        }
         body {
             padding-bottom: env(safe-area-inset-bottom);
-            overscroll-behavior-y: none;
+        }
+        #xrayChatWindow, #xrayPetModal, #xrayBrainModal, #xrayWorldModal {
+            overscroll-behavior: contain;
         }
         @media (max-width: 768px) {
             input[type="text"],
@@ -8075,7 +8080,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 addLog(logMsg, 'memo');
                 showToast('บันทึกการทำรายการสำเร็จ');
                 closeTransferModal();
-            });
+            }, saveBtn);
         }
 
         // --- SELF QUOTA CONVERT (เงื่อนไขที่ 5 & 6 พร้อม Batch Rollback) --- //
@@ -10809,11 +10814,11 @@ ${pagesHtml.join('')}
         </div>
     </div>
 <script src="./xray-nlp.js?v=3"></script>
-<script src="./xray-pet.js?v=4"></script>
+<script src="./xray-pet.js?v=6"></script>
 <script src="./xray-brain.js?v=5"></script>
 <script src="./xray-world.js?v=4"></script>
-<script src="./lms-qa.js?v=4"></script>
-<script src="./lms-ebook.js?v=3"></script>
+<script src="./lms-qa.js?v=5"></script>
+<script src="./lms-ebook.js?v=4"></script>
 
 <script>
   if ('serviceWorker' in navigator) {

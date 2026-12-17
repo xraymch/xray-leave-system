@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lms-xray-cache-v1.6.3';
+const CACHE_NAME = 'lms-xray-cache-v1.6.4';
 
 // ไฟล์หลักของระบบในโปรเจกต์
 const CORE_ASSETS = [

@@ -343,11 +343,15 @@ window.XrayAssistant = {
         if (!skipCloudSync) this.scheduleCloudPetSync(state);
     },
     getPetStage(exp = this.getPetState().exp) {
-        if (exp >= 2500) return { level: 6, name: 'ผู้พิทักษ์แสงรังสีในตำนาน', icon: '🌟', trait: 'เปี่ยมเมตตา • พลังบำบัดขั้นสุด', nextExp: null, emote: '✨' };
-        if (exp >= 1400) return { level: 5, name: 'ปรมาจารย์เซน', icon: '👑', trait: 'อบอุ่น • ลึกซึ้ง • สมดุลชีวิต', nextExp: 2500, emote: '💛' };
-        if (exp >= 700)  return { level: 4, name: 'ผู้เชี่ยวชาญเฉพาะทาง', icon: '🎖️', trait: 'สุขุม • มั่นคง • คลายกังวล', nextExp: 1400, emote: '🛡️' };
-        if (exp >= 300)  return { level: 3, name: 'ผู้ช่วยรังสีรุ่นพี่', icon: '🥽', trait: 'เข้าใจหน้างาน • เพื่อนร่วมเวร', nextExp: 700, emote: '💙' };
-        if (exp >= 100)   return { level: 2, name: 'ผู้ช่วยนักศึกษาฝึกงาน', icon: '🎒', trait: 'กระตือรือร้น • ช่างสังเกต', nextExp: 300, emote: '📝' };
+        if (exp >= 10000) return { level: 10, name: 'จักรพรรดิแสงรังสีในตำนาน', icon: '🌌', trait: 'ตำนานแห่งแผนกรังสี', nextExp: null, emote: '🌌' };
+        if (exp >= 7800)  return { level: 9,  name: 'มหาปราชญ์รังสีวิทยา', icon: '💎', trait: 'สงบนิ่ง • เปี่ยมปัญญา', nextExp: 10000, emote: '💎' };
+        if (exp >= 5800)  return { level: 8,  name: 'อัศวินผ้ากันเปื้อนตะกั่ว', icon: '🛡️', trait: 'แข็งแกร่ง • ปกป้องทีม', nextExp: 7800, emote: '⚡' };
+        if (exp >= 4000)  return { level: 7,  name: 'จอมเวท PACS ระดับสูง', icon: '🔮', trait: 'รอบรู้ • แม่นยำ • เยียวยาใจ', nextExp: 5800, emote: '🔮' };
+        if (exp >= 2500)  return { level: 6,  name: 'ผู้พิทักษ์แสงรังสี', icon: '🌟', trait: 'เปี่ยมเมตตา • พลังบำบัดขั้นสุด', nextExp: 4000, emote: '✨' };
+        if (exp >= 1400)  return { level: 5,  name: 'ปรมาจารย์เซน', icon: '👑', trait: 'อบอุ่น • ลึกซึ้ง • สมดุลชีวิต', nextExp: 2500, emote: '💛' };
+        if (exp >= 700)   return { level: 4,  name: 'ผู้เชี่ยวชาญเฉพาะทาง', icon: '🎖️', trait: 'สุขุม • มั่นคง • คลายกังวล', nextExp: 1400, emote: '🛡️' };
+        if (exp >= 300)   return { level: 3,  name: 'ผู้ช่วยรังสีรุ่นพี่', icon: '🥽', trait: 'เข้าใจหน้างาน • เพื่อนร่วมเวร', nextExp: 700, emote: '💙' };
+        if (exp >= 100)   return { level: 2,  name: 'นักศึกษาฝึกงาน', icon: '🎒', trait: 'กระตือรือร้น • ช่างสังเกต', nextExp: 300, emote: '📝' };
         return { level: 1, name: 'ผู้ช่วยฝึกหัด', icon: '🍼', trait: 'ไร้เดียงสา • ขี้อ้อน • เชียร์เก่ง', nextExp: 100, emote: '🐾' };
     },
     getEvolutionOverlaySvg(level, equipped = {}) {
@@ -394,8 +398,11 @@ window.XrayAssistant = {
             return;
         }
         if (!this._cloudSyncVerified) {
-            await this.syncPetFromCloud();
-            if (!currentUser || currentUser.role === 'admin') return;
+            const synced = await this.syncPetFromCloud();
+            if (!synced || !currentUser || currentUser.role === 'admin') {
+                this.applyPetStageVisual();
+                return;
+            }
         }
         if (typeof isLeavesLoaded !== 'undefined' && !isLeavesLoaded) {
             this._pendingPetInit = true;
@@ -689,7 +696,7 @@ window.XrayAssistant = {
         clone.querySelector('#xrayNatural1')?.classList.toggle('hidden', stage.level !== 1 || state.hp <= 0);
         clone.querySelector('#xrayNatural5')?.classList.toggle('hidden', stage.level < 5 || state.hp <= 0);
         if (gearLayer) {
-            let svgHtml = '';
+            let svgHtml = this.getEvolutionOverlaySvg(stage.level, merged);
             ['aura', 'body', 'hand', 'eye', 'head'].forEach(slot => {
                 const itemId = merged[slot];
                 const item = this.getAllShopItems().find(i => i.id === itemId);
@@ -757,7 +764,7 @@ window.XrayAssistant = {
 
         const gearLayer = clone.querySelector('#xrayEquippedGear');
         if (gearLayer) {
-            let svgHtml = '';
+            let svgHtml = this.getEvolutionOverlaySvg(stage.level, eq);
             ['aura', 'body', 'hand', 'eye', 'head'].forEach(slot => {
                 const itemId = eq[slot];
                 const item = this.getAllShopItems().find(i => i.id === itemId);
@@ -858,10 +865,10 @@ window.XrayAssistant = {
         const alertBox = document.getElementById('petHealthAlertBox');
         if (state.hp <= 0) {
             alertBox.className = 'p-3 rounded-2xl border bg-slate-900 border-slate-700 text-white text-xs font-bold flex items-center justify-between gap-2';
-            alertBox.innerHTML = `<span>💀 น้อง Xray ตุยแล้วเพราะขาดการดูแล!</span><button onclick="XrayAssistant.buyOrUseItem('med_revive')" class="px-3 py-1.5 bg-amber-400 text-slate-900 rounded-xl font-extrabold shrink-0">✨ ชุบชีวิต (10🪙)</button>`;
+            alertBox.innerHTML = `<span>💀 น้อง Xray ตุยแล้วเพราะขาดการดูแล!</span><button type="button" onclick="XrayAssistant.buyOrUseItem('med_revive')" class="px-3 py-1.5 bg-amber-400 text-slate-900 rounded-xl font-extrabold shrink-0">✨ ชุบชีวิต (10🪙)</button>`;
         } else if (state.hp <= 40) {
             alertBox.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-300 text-rose-800 text-xs font-bold flex items-center justify-between gap-2';
-            alertBox.innerHTML = `<span>🤒 น้องกำลังป่วย! รีบให้อาหาร/พักผ่อน หรือซื้อยา</span><button onclick="XrayAssistant.buyOrUseItem('med_heal')" class="px-3 py-1.5 bg-rose-600 text-white rounded-xl font-bold shrink-0">💊 ซื้อยา (5🪙)</button>`;
+            alertBox.innerHTML = `<span>🤒 น้องกำลังป่วย! รีบให้อาหาร/พักผ่อน หรือซื้อยา</span><button type="button" onclick="XrayAssistant.buyOrUseItem('med_heal')" class="px-3 py-1.5 bg-rose-600 text-white rounded-xl font-bold shrink-0">💊 ซื้อยา (5🪙)</button>`;
         } else {
             alertBox.className = 'hidden';
         }
@@ -1055,9 +1062,11 @@ window.XrayAssistant = {
     // --- FRIEND-HELP-FRIEND CLOUD SYNC & DONATION ---
     scheduleCloudPetSync(state) {
         if (!currentUser || currentUser.role === 'admin' || !navigator.onLine) return;
+        if (typeof isPrimaryCloudDown !== 'undefined' && isPrimaryCloudDown) return;
         if (this._cloudSyncTimer) clearTimeout(this._cloudSyncTimer);
         this._cloudSyncTimer = setTimeout(async () => {
             if (!currentUser || currentUser.role === 'admin' || !navigator.onLine) return;
+            if (typeof isPrimaryCloudDown !== 'undefined' && isPrimaryCloudDown) return;
             if (!this._cloudSyncVerified && !state.isManualReset) {
                 const ok = await this.syncPetFromCloud();
                 if (!ok) return; // ยังติดต่อ Cloud ไม่ได้ ห้ามเขียนทับเด็ดขาด
@@ -1065,6 +1074,11 @@ window.XrayAssistant = {
             }
             try {
                 const stage = this.getPetStage(state.exp);
+                // แปลง dnnV2 (Nested Array) เป็น JSON String ก่อนส่ง เพื่อไม่ให้ Firestore ปฏิเสธการบันทึก
+                const safePetData = { ...state };
+                if (safePetData.dnnV2 && typeof safePetData.dnnV2 === 'object') {
+                    safePetData.dnnV2 = JSON.stringify(safePetData.dnnV2);
+                }
                 await fsSet(COL.PETS, currentUser.id, {
                     userId: currentUser.id,
                     ownerName: currentUser.name,
@@ -1077,12 +1091,14 @@ window.XrayAssistant = {
                     stageName: stage.name,
                     stageIcon: stage.icon,
                     homeCount: Array.isArray(state.homeItems) ? state.homeItems.length : 0,
-                    petData: state,
+                    petData: safePetData,
                     updatedAtMs: state.updatedAtMs || Date.now(),
                     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                 }, true);
-            } catch (_) {}
-        }, 2000);
+            } catch (err) {
+                console.warn('Cloud pet sync failed:', err?.code || err?.message);
+            }
+        }, 5000);
     },
     async syncPetFromCloud() {
         if (!currentUser || !navigator.onLine) return false;
@@ -1102,6 +1118,9 @@ window.XrayAssistant = {
             }
             const cloud = doc.data();
             if (!cloud || !cloud.petData) return true;
+            if (typeof cloud.petData.dnnV2 === 'string') {
+                try { cloud.petData.dnnV2 = JSON.parse(cloud.petData.dnnV2); } catch (_) { delete cloud.petData.dnnV2; }
+            }
 
             const cloudTime = Number(cloud.updatedAtMs || cloud.petData.updatedAtMs || 0);
             const localTime = Number(local.updatedAtMs || 0);
@@ -2861,7 +2880,7 @@ window.XrayAssistant = {
         const lvMatch = rawText.trim().match(/^\/lv\s*(\d+)$/i);
         if (currentUser?.role === 'admin' && lvMatch) {
             const targetLv = Number(lvMatch[1]);
-            const expMap = { 1: 0, 2: 100, 3: 300, 4: 700, 5: 1400, 6: 2500, 7: 4000, 8: 6000, 9: 8500, 10: 12000 };
+            const expMap = { 1: 0, 2: 100, 3: 300, 4: 700, 5: 1400, 6: 2500, 7: 4000, 8: 5800, 9: 7800, 10: 10000 };
             if (targetLv === 0) {
                 this.applyPetStageVisual();
                 return wrap('🔄 กลับสู่ร่างจริงเรียบร้อยครับ', 'system_check');
@@ -2871,7 +2890,7 @@ window.XrayAssistant = {
                 const stage = this.getPetStage(expMap[targetLv]);
                 const btn = document.getElementById('xrayMascotBtn');
                 if (btn) {
-                    btn.classList.remove('xray-stage-1','xray-stage-2','xray-stage-3','xray-stage-4','xray-stage-5','xray-stage-6','xray-stage-7','xray-stage-8','xray-stage-9','xray-stage-10');
+                    btn.classList.remove('xray-stage-1', 'xray-stage-2', 'xray-stage-3', 'xray-stage-4', 'xray-stage-5', 'xray-stage-6', 'xray-stage-7', 'xray-stage-8', 'xray-stage-9', 'xray-stage-10', 'xray-state-sick', 'xray-state-dead');
                     btn.classList.add(`xray-stage-${stage.level}`);
                 }
                 document.getElementById('xrayStageGear2')?.classList.toggle('hidden', stage.level < 2 || !!st.equipped?.body);
@@ -2884,7 +2903,7 @@ window.XrayAssistant = {
 
                 const gearLayer = document.getElementById('xrayEquippedGear');
                 if (gearLayer) {
-                    let svgHtml = this.getEvolutionOverlaySvg(stage.level, st.equipped);
+                    let svgHtml = this.getEvolutionOverlaySvg(stage.level, state.equipped);
                     ['aura', 'body', 'hand', 'eye', 'head'].forEach(slot => {
                         const item = this.getAllShopItems().find(i => i.id === st.equipped?.[slot]);
                         if (item && item.svg) svgHtml += item.svg;
