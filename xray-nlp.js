@@ -652,7 +652,7 @@ window.XrayNLG = {
             bear: ['ขอกอดอุ่นๆ แน่นๆ ทีนึงนะครับ 🐻', 'พิงไหล่พักสักแป๊บได้เลยนะครับ 🍯'],
             penguin: ['เดินเตาะแตะมาอยู่เป็นเพื่อนตรงนี้นะครับ 🐧', 'ส่งลมเย็นๆ ให้ใจสบายขึ้นนะครับ ❄️']
         };
-        return this.pickFresh(map[species] || ['อยู่เป็นเพื่อนตรงนี้เสมอนะครับ ✨']);
+        return this.pickFresh(map[key] || ['อยู่เป็นเพื่อนตรงนี้เสมอนะครับ ✨']);
     },
     detectStyle(rawText) {
         const raw = String(rawText || '').trim();

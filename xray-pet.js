@@ -13,12 +13,17 @@ window.XrayAssistant = {
     _chatterHideTimer: null,
     _cloudSyncVerified: false,
     _pendingPetInit: false,
+    _petDocUnsub: null,
+    _pendingCloudSync: false,
+    _cloudPushInFlight: false,
+    _flushBound: false,
 
     show() {
         const el = document.getElementById('xrayFloatingContainer');
         if (el) el.classList.remove('hidden');
         const petChip = document.getElementById('xrayPetChipBtn');
         if (petChip) petChip.classList.toggle('hidden', currentUser?.role === 'admin');
+        this.bindCloudFlushEvents();
         this.initDrag();
         this.updateSpeechBubble();
         this.startRoaming();
@@ -27,7 +32,9 @@ window.XrayAssistant = {
     },
     hide() {
         this.closePetModal();
+        this.stopPetDocListener();
         if (this._cloudSyncTimer) { clearTimeout(this._cloudSyncTimer); this._cloudSyncTimer = null; }
+        this._pendingCloudSync = false;
         this.stopRoaming();
         this.stopChatter();
         const el = document.getElementById('xrayFloatingContainer');
@@ -333,14 +340,14 @@ window.XrayAssistant = {
         };
         next();
     },
-    savePetState(state, skipCloudSync = false) {
+    savePetState(state, skipCloudSync = false, immediate = true) {
         if ((state.exp || 0) > 0 || (state.ownedItems || []).length > 0 || (state.homeItems || []).length > 0) {
             delete state.isManualReset;
         }
         state.updatedAtMs = typeof getSystemNow === 'function' ? getSystemNow() : Date.now();
         localStorage.setItem(this._petKey(), JSON.stringify(state));
         this.applyPetStageVisual();
-        if (!skipCloudSync) this.scheduleCloudPetSync(state);
+        if (!skipCloudSync) this.scheduleCloudPetSync(state, immediate);
     },
     getPetStage(exp = this.getPetState().exp) {
         if (exp >= 10000) return { level: 10, name: 'จักรพรรดิแสงรังสีในตำนาน', icon: '🌌', trait: 'ตำนานแห่งแผนกรังสี', nextExp: null, emote: '🌌' };
@@ -397,6 +404,9 @@ window.XrayAssistant = {
             this.applyPetStageVisual();
             return;
         }
+        if (navigator.onLine && typeof serverClockAnchor !== 'undefined' && !serverClockAnchor.isSynced && typeof initServerClockSync === 'function') {
+            await initServerClockSync();
+        }
         if (!this._cloudSyncVerified) {
             const synced = await this.syncPetFromCloud();
             if (!synced || !currentUser || currentUser.role === 'admin') {
@@ -404,6 +414,7 @@ window.XrayAssistant = {
                 return;
             }
         }
+        this.startPetDocListener();
         if (typeof isLeavesLoaded !== 'undefined' && !isLeavesLoaded) {
             this._pendingPetInit = true;
             this.applyPetStageVisual();
@@ -424,7 +435,7 @@ window.XrayAssistant = {
                     let nonLeaveMissedDays = 0;
                     for (let i = 1; i < diffDays; i++) {
                         const checkStr = getLocalDateStr(new Date(d1.getFullYear(), d1.getMonth(), d1.getDate() + i));
-                        if (!this.isUserOnLeaveDate(checkStr)) nonLeaveMissedDays++;
+                        if (!this.isUserOnLeaveDate(checkStr) && !isSundayOrHoliday(checkStr).isBlocked) nonLeaveMissedDays++;
                     }
                     if (nonLeaveMissedDays > 0) {
                         state.streak = 1;
@@ -467,7 +478,7 @@ window.XrayAssistant = {
         const oldStage = this.getPetStage(state.exp).level;
         state.exp += points;
         this.addCoinsCapped(state, 1, true);
-        this.savePetState(state);
+        this.savePetState(state, false, false);
         const newStageObj = this.getPetStage(state.exp);
         if (newStageObj.level > oldStage) {
             this.triggerEmote('happy', '🎉');
@@ -482,7 +493,7 @@ window.XrayAssistant = {
         const isDead = state.hp <= 0;
         const isSick = state.hp > 0 && state.hp <= 40;
 
-        btn.classList.remove('xray-stage-1', 'xray-stage-2', 'xray-stage-3', 'xray-stage-4', 'xray-stage-5', 'xray-stage-6', 'xray-state-sick', 'xray-state-dead');
+        btn.classList.remove('xray-stage-1', 'xray-stage-2', 'xray-stage-3', 'xray-stage-4', 'xray-stage-5', 'xray-stage-6', 'xray-stage-7', 'xray-stage-8', 'xray-stage-9', 'xray-stage-10', 'xray-state-sick', 'xray-state-dead');
         btn.classList.add(`xray-stage-${stage.level}`);
         if (isDead) btn.classList.add('xray-state-dead');
         else if (isSick) btn.classList.add('xray-state-sick');
@@ -508,7 +519,7 @@ window.XrayAssistant = {
 
         const gearLayer = document.getElementById('xrayEquippedGear');
         if (gearLayer) {
-            let svgHtml = '';
+            let svgHtml = this.getEvolutionOverlaySvg(stage.level, state.equipped);
             ['aura', 'body', 'hand', 'eye', 'head'].forEach(slot => {
                 const itemId = state.equipped?.[slot];
                 const item = this.getAllShopItems().find(i => i.id === itemId);
@@ -777,17 +788,54 @@ window.XrayAssistant = {
         const stateCls = isDead ? 'xray-state-dead' : (isSick ? 'xray-state-sick' : 'xray-float');
         return `<div class="xray-stage-${stage.level} ${stateCls} w-20 h-24 flex items-center justify-center pointer-events-none">${clone.outerHTML}</div>`;
     },
-    buildRoomSceneHtml(roomId, homeItems = [], petDataObj = {}, badgeLabel = '') {
+    buildRoomSceneHtml(roomId, homeItems = [], petDataObj = {}, badgeLabel = '', guestPetDataObj = null, justCelebrated = false) {
         const room = this.HOME_ROOMS.find(r => r.id === roomId) || this.HOME_ROOMS[0];
         const ownedSet = new Set(Array.isArray(homeItems) ? homeItems : []);
         const roomItems = this.HOME_ITEMS.filter(i => i.room === room.id && ownedSet.has(i.id));
         const backSvg = roomItems.filter(i => i.layer !== 'front').map(i => i.svg).join('');
         const frontSvg = roomItems.filter(i => i.layer === 'front').map(i => i.svg).join('');
-        const petHtml = this.buildPetSvgHtml(petDataObj);
+        let petHtml = this.buildPetSvgHtml(petDataObj);
+
+        let petsLayerHtml = `<div class="absolute left-1/2 bottom-[8%] -translate-x-1/2 z-10">${petHtml}</div>`;
+        if (guestPetDataObj) {
+            let guestHtml = this.buildPetSvgHtml(guestPetDataObj).replace('class="', 'class="xray-face-left ');
+            if (justCelebrated) {
+                petHtml = petHtml.replace('xray-float', 'xray-happy');
+                guestHtml = guestHtml.replace('xray-float', 'xray-happy');
+            }
+            const hostName = escapeHTML(petDataObj.nickname || 'น้องเพื่อน');
+            const guestName = escapeHTML(guestPetDataObj.nickname || 'น้องของฉัน');
+            const hostHp = petDataObj.hp ?? 100;
+            const roomGreetMap = {
+                bath: 'แวะมาดูห้องน้ำเหรอ สดชื่นมากเลย! 🫧',
+                bed: 'ห้องนอนนุ่มน่านอนสุดๆ 🌙',
+                kitchen: 'หิวไหม เดี๋ยวชงกาแฟให้ดื่มนะ ☕',
+                living: 'ยินดีต้อนรับสู่บ้านเรานะ! 🛋️',
+                work: 'แวะมาส่องมุมทำงาน PACS กัน 💻'
+            };
+            const greetText = justCelebrated
+                ? 'เย้! ขอบคุณที่มาลูบหัวให้นะ 💖'
+                : (hostHp <= 0 ? 'ช่วยด้วย... ตุยอยู่ครับ 💀' : (hostHp <= 40 ? 'ไม่ค่อยสบายเลย ขอกำลังใจหน่อย 🤒' : (roomGreetMap[room.id] || 'ยินดีต้อนรับนะ! ✨')));
+
+            petsLayerHtml = `
+                <div class="xray-bubble-anim absolute left-1/2 top-9 -translate-x-1/2 z-30 px-2.5 py-1 rounded-full bg-white/95 border border-indigo-200 text-[10px] font-bold text-indigo-900 shadow-sm whitespace-nowrap max-w-[90%] truncate">
+                    💬 ${greetText}
+                </div>
+                ${justCelebrated ? '<span class="xray-heart-pop pointer-events-none absolute left-1/2 bottom-[42%] z-30 text-2xl">💖</span>' : ''}
+                <div class="absolute left-[36%] bottom-[8%] -translate-x-1/2 z-10 flex flex-col items-center scale-[0.82] sm:scale-100 origin-bottom">
+                    <span class="mb-0.5 px-1.5 py-0.5 rounded-full bg-white/85 border border-slate-200 text-[9px] font-bold text-slate-700 whitespace-nowrap shadow-sm">${hostName}</span>
+                    ${petHtml}
+                </div>
+                <div class="absolute left-[64%] bottom-[8%] -translate-x-1/2 z-10 flex flex-col items-center scale-[0.82] sm:scale-100 origin-bottom">
+                    <span class="mb-0.5 px-1.5 py-0.5 rounded-full bg-indigo-600/90 text-[9px] font-bold text-white whitespace-nowrap shadow-sm">${guestName}</span>
+                    ${guestHtml}
+                </div>
+            `;
+        }
 
         return `<div class="relative w-full aspect-[16/9] select-none overflow-hidden">
             <svg viewBox="0 0 320 180" class="w-full h-full block">${room.bgSvg}${backSvg}</svg>
-            <div class="absolute left-1/2 bottom-[8%] -translate-x-1/2 z-10">${petHtml}</div>
+            ${petsLayerHtml}
             ${frontSvg ? `<svg viewBox="0 0 320 180" class="w-full h-full absolute inset-0 z-20 pointer-events-none">${frontSvg}</svg>` : ''}
             <div class="absolute top-2 left-2 z-30 px-2 py-0.5 rounded-full bg-slate-900/65 text-white text-[10px] font-bold backdrop-blur-sm">${room.icon} ${room.name} (${roomItems.length}/5)</div>
             ${badgeLabel ? `<div class="absolute top-2 right-2 z-30 px-2 py-0.5 rounded-full bg-white/85 text-indigo-900 border border-indigo-200 text-[10px] font-bold backdrop-blur-sm">${badgeLabel}</div>` : ''}
@@ -1059,52 +1107,127 @@ window.XrayAssistant = {
         this.renderPetModal();
     },
 
-    // --- FRIEND-HELP-FRIEND CLOUD SYNC & DONATION ---
-    scheduleCloudPetSync(state) {
+    // --- FRIEND-HELP-FRIEND & CLOUD-FIRST SYNC ---
+    bindCloudFlushEvents() {
+        if (this._flushBound) return;
+        this._flushBound = true;
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') this.flushCloudPetSync();
+        });
+        window.addEventListener('pagehide', () => this.flushCloudPetSync());
+    },
+    startPetDocListener() {
+        this.stopPetDocListener();
+        if (!currentUser || currentUser.role === 'admin' || !navigator.onLine) return;
+        const uid = currentUser.id;
+        this._petDocUnsub = fs.collection(COL.PETS).doc(uid).onSnapshot((doc) => {
+            if (!currentUser || currentUser.id !== uid || !doc.exists) return;
+            if (doc.metadata && doc.metadata.fromCache) return;
+            if (this._pendingCloudSync || this._cloudPushInFlight) return;
+
+            const cloud = doc.data();
+            if (!cloud || !cloud.petData) return;
+            const incoming = { ...cloud.petData };
+            if (typeof incoming.dnnV2 === 'string') {
+                try { incoming.dnnV2 = JSON.parse(incoming.dnnV2); } catch (_) { delete incoming.dnnV2; }
+            }
+            const cloudTime = Number(cloud.updatedAtMs || incoming.updatedAtMs || 0);
+            const localTime = Number(this.getPetState().updatedAtMs || 0);
+            if (cloudTime > localTime) {
+                incoming._syncedFromCloud = true;
+                localStorage.setItem(this._petKey(), JSON.stringify(incoming));
+                this.applyPetStageVisual();
+                if (!document.getElementById('xrayPetModal')?.classList.contains('hidden')) {
+                    this.renderPetModal();
+                }
+            }
+        }, (err) => {
+            console.warn('Pet live listener skipped:', err?.code || err?.message);
+        });
+    },
+    stopPetDocListener() {
+        if (typeof this._petDocUnsub === 'function') {
+            this._petDocUnsub();
+            this._petDocUnsub = null;
+        }
+    },
+    async _pushPetToCloud(state = null) {
+        if (!currentUser || currentUser.role === 'admin' || !navigator.onLine) return false;
+        if (typeof isPrimaryCloudDown !== 'undefined' && isPrimaryCloudDown) return false;
+        if (this._cloudPushInFlight) return false;
+
+        this._cloudPushInFlight = true;
+        try {
+            let targetState = state || this.getPetState();
+            if (!this._cloudSyncVerified && !targetState.isManualReset) {
+                const ok = await this.syncPetFromCloud();
+                if (!ok) return false;
+                targetState = this.getPetState();
+            }
+            const stage = this.getPetStage(targetState.exp);
+            const safePetData = { ...targetState };
+            if (safePetData.dnnV2 && typeof safePetData.dnnV2 === 'object') {
+                safePetData.dnnV2 = JSON.stringify(safePetData.dnnV2);
+            }
+            await fsSet(COL.PETS, currentUser.id, {
+                userId: currentUser.id,
+                ownerName: currentUser.name,
+                jobTitle: currentUser.jobTitle || '',
+                nickname: targetState.nickname || 'น้อง Xray',
+                species: targetState.species || 'cat',
+                hp: targetState.hp,
+                mood: targetState.mood,
+                stageLevel: stage.level,
+                stageName: stage.name,
+                stageIcon: stage.icon,
+                homeCount: Array.isArray(targetState.homeItems) ? targetState.homeItems.length : 0,
+                petData: safePetData,
+                updatedAtMs: targetState.updatedAtMs || Date.now(),
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, true);
+            this._pendingCloudSync = false;
+            return true;
+        } catch (err) {
+            this._pendingCloudSync = true;
+            console.warn('Cloud pet sync failed:', err?.code || err?.message);
+            return false;
+        } finally {
+            this._cloudPushInFlight = false;
+            if (this._pendingCloudSync && navigator.onLine && currentUser && currentUser.role !== 'admin') {
+                this._pushPetToCloud();
+            }
+        }
+    },
+    scheduleCloudPetSync(state, immediate = true) {
         if (!currentUser || currentUser.role === 'admin' || !navigator.onLine) return;
         if (typeof isPrimaryCloudDown !== 'undefined' && isPrimaryCloudDown) return;
-        if (this._cloudSyncTimer) clearTimeout(this._cloudSyncTimer);
-        this._cloudSyncTimer = setTimeout(async () => {
-            if (!currentUser || currentUser.role === 'admin' || !navigator.onLine) return;
-            if (typeof isPrimaryCloudDown !== 'undefined' && isPrimaryCloudDown) return;
-            if (!this._cloudSyncVerified && !state.isManualReset) {
-                const ok = await this.syncPetFromCloud();
-                if (!ok) return; // ยังติดต่อ Cloud ไม่ได้ ห้ามเขียนทับเด็ดขาด
-                state = this.getPetState(); // ใช้ข้อมูลล่าสุดหลัง merge แล้ว
-            }
-            try {
-                const stage = this.getPetStage(state.exp);
-                // แปลง dnnV2 (Nested Array) เป็น JSON String ก่อนส่ง เพื่อไม่ให้ Firestore ปฏิเสธการบันทึก
-                const safePetData = { ...state };
-                if (safePetData.dnnV2 && typeof safePetData.dnnV2 === 'object') {
-                    safePetData.dnnV2 = JSON.stringify(safePetData.dnnV2);
-                }
-                await fsSet(COL.PETS, currentUser.id, {
-                    userId: currentUser.id,
-                    ownerName: currentUser.name,
-                    jobTitle: currentUser.jobTitle || '',
-                    nickname: state.nickname || 'น้อง Xray',
-                    species: state.species || 'cat',
-                    hp: state.hp,
-                    mood: state.mood,
-                    stageLevel: stage.level,
-                    stageName: stage.name,
-                    stageIcon: stage.icon,
-                    homeCount: Array.isArray(state.homeItems) ? state.homeItems.length : 0,
-                    petData: safePetData,
-                    updatedAtMs: state.updatedAtMs || Date.now(),
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                }, true);
-            } catch (err) {
-                console.warn('Cloud pet sync failed:', err?.code || err?.message);
-            }
-        }, 5000);
+        this._pendingCloudSync = true;
+        if (this._cloudSyncTimer) {
+            clearTimeout(this._cloudSyncTimer);
+            this._cloudSyncTimer = null;
+        }
+        if (immediate) {
+            this._pushPetToCloud(state);
+        } else {
+            this._cloudSyncTimer = setTimeout(() => {
+                this._cloudSyncTimer = null;
+                this._pushPetToCloud();
+            }, 45000);
+        }
+    },
+    flushCloudPetSync() {
+        if (!this._pendingCloudSync && !this._cloudSyncTimer) return Promise.resolve(false);
+        if (this._cloudSyncTimer) {
+            clearTimeout(this._cloudSyncTimer);
+            this._cloudSyncTimer = null;
+        }
+        return this._pushPetToCloud();
     },
     async syncPetFromCloud() {
         if (!currentUser || !navigator.onLine) return false;
         const uid = currentUser.id;
         try {
-            const doc = await withFsTimeout(fs.collection(COL.PETS).doc(uid).get(), 6000);
+            const doc = await withFsTimeout(fs.collection(COL.PETS).doc(uid).get({ source: 'server' }), 6000);
             if (!currentUser || currentUser.id !== uid) return false;
             this._cloudSyncVerified = true;
 
@@ -1144,7 +1267,8 @@ window.XrayAssistant = {
                 return true;
             }
 
-            if (localIsFresh || cloudTime > localTime || (neverSyncedOnDevice && cloudHasMoreProgress)) {
+            const cloudDateNewer = (cloud.petData.lastVisitDate || '') > (local.lastVisitDate || '');
+            if (localIsFresh || cloudTime > localTime || cloudDateNewer || (neverSyncedOnDevice && cloudHasMoreProgress)) {
                 const merged = { ...local, ...cloud.petData, _syncedFromCloud: true };
                 localStorage.setItem(this._petKey(), JSON.stringify(merged));
                 this.applyPetStageVisual();
@@ -1174,6 +1298,9 @@ window.XrayAssistant = {
             dailyDonatedCoins: 0, dailyVisitedFriends: {},
             dailyActions: {}, lastVisitDate: getLocalDateStr(),
             ownedItems: [], homeItems: [], equipped: { head: null, eye: null, body: null, hand: null, aura: null },
+            world: null, customMemory: [], learnedSamples: [], personality: 'warm',
+            stressStats: { body: 0, social: 0, work: 0, night: 0 },
+            lastMoodEvent: null, lastTeachCoinDate: '', dnnV2: null,
             isManualReset: true,
             _syncedFromCloud: true,
             updatedAtMs: typeof getSystemNow === 'function' ? getSystemNow() : Date.now()
@@ -1227,8 +1354,13 @@ window.XrayAssistant = {
                 if (g.hpBoost > 0 && state.hp > 0) totalHp += Number(g.hpBoost);
                 if (g.itemId) {
                     if (!state.world) state.world = { inventory: {}, materials: {} };
-                    if (!state.world.inventory) state.world.inventory = {};
-                    state.world.inventory[g.itemId] = (state.world.inventory[g.itemId] || 0) + 1;
+                    if (g.itemKind === 'material' || String(g.itemId).startsWith('mat_')) {
+                        if (!state.world.materials) state.world.materials = {};
+                        state.world.materials[g.itemId] = (state.world.materials[g.itemId] || 0) + 1;
+                    } else {
+                        if (!state.world.inventory) state.world.inventory = {};
+                        state.world.inventory[g.itemId] = (state.world.inventory[g.itemId] || 0) + 1;
+                    }
                     totalItems += 1;
                 }
                 if (g.fromName) senders.add(g.fromName);
@@ -1411,7 +1543,17 @@ window.XrayAssistant = {
             return `<button type="button" onclick="XrayAssistant.selectFriendHomeRoom('${r.id}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap border transition ${active ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-200'}">${r.icon} ${r.name} (${cnt}/5)</button>`;
         }).join('');
 
-        const sceneHtml = this.buildRoomSceneHtml(this._visitingFriendRoom, homeItems, { ...petData, hp }, `${stage.icon} Lv.${stage.level} ${stage.name}`);
+        const justCelebrated = this._justVisitedFriendId === f.userId;
+        if (justCelebrated) this._justVisitedFriendId = null;
+
+        const sceneHtml = this.buildRoomSceneHtml(
+            this._visitingFriendRoom,
+            homeItems,
+            { ...petData, hp, nickname: safePetName },
+            `${stage.icon} Lv.${stage.level} ${stage.name}`,
+            myState,
+            justCelebrated
+        );
         const roomItems = this.HOME_ITEMS.filter(i => i.room === this._visitingFriendRoom);
         const itemsChipsHtml = roomItems.map(i => {
             const has = homeItems.includes(i.id);
@@ -1498,6 +1640,7 @@ window.XrayAssistant = {
             if (kind === 'visit') {
                 if (!state.dailyVisitedFriends) state.dailyVisitedFriends = {};
                 state.dailyVisitedFriends[targetUserId] = true;
+                this._justVisitedFriendId = targetUserId;
                 showToast(`💖 ${myPetName} แวะเยี่ยมและส่งกำลังใจให้ ${targetPetName} (+5 HP) เรียบร้อย!`, 'success');
             } else {
                 state.coins -= coinAmount;
@@ -2763,7 +2906,7 @@ window.XrayAssistant = {
                 items: [
                     { label: 'การอนุมัติคิว / ตั้งโควต้า / Activate', q: 'วิธีอนุมัติวันลา' },
                     { label: 'Backup / Import JSON & Factory Reset', q: 'backup ข้อมูลยังไง' },
-                    { label: 'ระบบเก็บ System Logs (500 / 30 วัน)', q: 'system logs เก็บกี่วัน' }
+                    { label: 'ระบบเก็บ System Logs (200 / 30 วัน)', q: 'system logs เก็บกี่วัน' }
                 ]
             });
         }
@@ -2903,7 +3046,7 @@ window.XrayAssistant = {
 
                 const gearLayer = document.getElementById('xrayEquippedGear');
                 if (gearLayer) {
-                    let svgHtml = this.getEvolutionOverlaySvg(stage.level, state.equipped);
+                    let svgHtml = this.getEvolutionOverlaySvg(stage.level, st.equipped);
                     ['aura', 'body', 'hand', 'eye', 'head'].forEach(slot => {
                         const item = this.getAllShopItems().find(i => i.id === st.equipped?.[slot]);
                         if (item && item.svg) svgHtml += item.svg;
@@ -3174,7 +3317,7 @@ window.XrayAssistant = {
                         return `🔒 หน้า System Logs สงวนสิทธิ์เฉพาะ <strong>ผู้ดูแลระบบ (Admin)</strong> ครับ`;
                     }
                     return `<strong>📜 [Admin] ระบบเก็บประวัติกิจกรรม (System Logs)</strong><br>
-- ระบบบันทึกความเคลื่อนไหวสำคัญ (จอง/แก้/ลบ/อนุมัติ/โอนโควต้า/แจ้งเตือนรหัสผิด) โดยเก็บสูงสุด <strong>500 รายการล่าสุด</strong> และลบรายการที่เก่าเกิน <strong>30 วัน</strong> อัตโนมัติครับ`;
+- ระบบบันทึกความเคลื่อนไหวสำคัญ (จอง/แก้/ลบ/อนุมัติ/โอนโควต้า/แจ้งเตือนรหัสผิด) โดยเก็บสูงสุด <strong>200 รายการล่าสุด</strong> และลบรายการที่เก่าเกิน <strong>30 วัน</strong> อัตโนมัติครับ`;
 
                 case 'admin_manage_users':
                     if (currentUser?.role !== 'admin') {

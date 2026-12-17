@@ -150,6 +150,28 @@
     const ALL_CRAFT_ITEMS = {};
     Object.values(PROFESSIONS).forEach(p => p.recipes.forEach(r => { ALL_CRAFT_ITEMS[r.id] = r; }));
 
+    function isMaterialItem(itemId) {
+        return Boolean(MATERIALS[itemId]) || String(itemId || '').startsWith('mat_');
+    }
+    function getMarketItemMeta(itemId) {
+        if (ALL_CRAFT_ITEMS[itemId]) return ALL_CRAFT_ITEMS[itemId];
+        if (MATERIALS[itemId]) return { ...MATERIALS[itemId], desc: 'วัตถุดิบสำหรับผลิตสินค้า' };
+        return null;
+    }
+    function getOwnedQty(w, itemId) {
+        if (isMaterialItem(itemId)) return (w.materials && w.materials[itemId]) || 0;
+        return (w.inventory && w.inventory[itemId]) || 0;
+    }
+    function addOwnedQty(w, itemId, delta) {
+        if (isMaterialItem(itemId)) {
+            if (!w.materials) w.materials = {};
+            w.materials[itemId] = Math.max(0, (w.materials[itemId] || 0) + delta);
+        } else {
+            if (!w.inventory) w.inventory = {};
+            w.inventory[itemId] = Math.max(0, (w.inventory[itemId] || 0) + delta);
+        }
+    }
+
     // --- 4. กล่องสุ่มตามเทศกาล --- //
     function getCurrentSeasonTheme() {
         const d = getSystemDateObj();
@@ -263,7 +285,7 @@
                         st.coins = (st.coins || 0) + Number(d.price || 0);
                         refundedCoins += Number(d.price || 0);
                     } else {
-                        w.inventory[d.itemId] = (w.inventory[d.itemId] || 0) + 1;
+                        addOwnedQty(w, d.itemId, 1);
                         returnedItems += 1;
                     }
                     saveWorldState(st);
@@ -273,7 +295,7 @@
                 const parts = [];
                 if (returnedItems > 0) parts.push(`คืนสินค้า ${returnedItems} ชิ้น`);
                 if (refundedCoins > 0) parts.push(`คืนเหรียญ ${refundedCoins} 🪙`);
-                showToast(`🔄 เคลียร์ออเดอร์ค้างจากวันก่อน: ${parts.join(' และ ')}`, 'info');
+                showToast(`🔄 เคลียร์ออเดอร์ค้างจากวันก่อน: ${parts.join(' และ ')}`, 'success');
             }
         } catch (_) {}
     }
@@ -503,10 +525,13 @@
         const ownedMats = Object.values(MATERIALS).filter(m => (w.materials[m.id] || 0) > 0);
         const matHtml = ownedMats.length === 0
             ? `<div class="text-center text-xs text-slate-400 py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">ยังไม่มีวัตถุดิบ กดเลือกโซนแล้วพา ${petName} ออกสำรวจด้านบนได้เลย!</div>`
-            : `<div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5">${ownedMats.map(m =>
-                `<div class="p-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-1 text-xs">
+            : `<div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">${ownedMats.map(m =>
+                `<div class="p-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-1.5 text-xs">
                     <span class="truncate font-semibold text-slate-700">${m.icon} ${m.name}</span>
-                    <span class="font-extrabold text-indigo-700 shrink-0">x${w.materials[m.id]}</span>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <span class="font-extrabold text-indigo-700">x${w.materials[m.id]}</span>
+                        <button type="button" onclick="XrayWorld.listOnMarket('${m.id}')" class="px-1.5 py-0.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold transition" title="วางขายในตลาด">🏪</button>
+                    </div>
                 </div>`
             ).join('')}</div>`;
 
@@ -578,7 +603,7 @@
             const tickerMap = {};
             const ensureTicker = (itemId) => {
                 if (!tickerMap[itemId]) {
-                    const meta = ALL_CRAFT_ITEMS[itemId] || { icon: '📦', name: itemId };
+                    const meta = getMarketItemMeta(itemId) || { icon: '📦', name: itemId };
                     tickerMap[itemId] = { itemId, icon: meta.icon, name: meta.name, bestBid: null, bestAsk: null, lastPrice: null };
                 }
                 return tickerMap[itemId];
@@ -622,7 +647,7 @@
                 const isMine = currentUser && (o.ownerId === currentUser.id || o.sellerId === currentUser.id);
                 const ownerPet = petNameMap[o.ownerId || o.sellerId] || 'น้อง Xray';
                 const isBid = o.orderType === 'bid';
-                const haveItem = (w.inventory[o.itemId] || 0) > 0;
+                const haveItem = getOwnedQty(w, o.itemId) > 0;
                 const actionBtn = isMine
                     ? `<button type="button" onclick="XrayWorld.cancelListing('${o.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">ยกเลิก</button>`
                     : (!marketOpen
@@ -643,8 +668,11 @@
                 </div>`;
             };
 
-            const itemOptions = Object.values(ALL_CRAFT_ITEMS)
+            const matOpts = Object.values(MATERIALS)
+                .map(m => `<option value="${m.id}">${m.icon} ${m.name}</option>`).join('');
+            const craftOpts = Object.values(ALL_CRAFT_ITEMS)
                 .map(it => `<option value="${it.id}">${it.icon} ${it.name}</option>`).join('');
+            const itemOptions = `<optgroup label="📦 วัตถุดิบ (24 ชนิด)">${matOpts}</optgroup><optgroup label="✨ สินค้าที่ผลิต (40 ชนิด)">${craftOpts}</optgroup>`;
 
             body.innerHTML = `
                 <div class="mb-2.5 px-3.5 py-2 rounded-2xl bg-slate-900 text-white flex items-center justify-between gap-2 text-xs shadow-sm">
@@ -853,10 +881,10 @@
         async listOnMarket(itemId) {
             if (!isMarketOpenNow()) { showToast('ตลาดปิดทำการครับ (เปิด 05:00 – 22:00 น.)', 'warning'); return; }
             if (!navigator.onLine || (typeof currentUser === 'undefined' || !currentUser)) { showToast('ต้องเชื่อมต่ออินเทอร์เน็ตก่อนวางขายครับ', 'error'); return; }
-            const item = ALL_CRAFT_ITEMS[itemId];
+            const item = getMarketItemMeta(itemId);
             if (!item) return;
             const { st, w } = getWorldState();
-            if (!w.inventory[itemId] || w.inventory[itemId] <= 0) return;
+            if (getOwnedQty(w, itemId) <= 0) return;
 
             const priceStr = prompt(`ตั้งราคาเสนอขาย (Ask) "${item.name}" (2 – 40 เหรียญ 🪙):`, '10');
             if (priceStr === null) return;
@@ -884,7 +912,7 @@
                     tradingDate: getLocalDateStr(),
                     timestamp: firebase.firestore.FieldValue.serverTimestamp()
                 });
-                w.inventory[itemId] -= 1;
+                addOwnedQty(w, itemId, -1);
                 saveWorldState(st);
                 showToast(`🏪 ${petName} ตั้งเสนอขาย "${item.name}" ราคา ${price} 🪙 ในตลาดเรียบร้อย!`, 'success');
                 renderGatherTab();
@@ -910,7 +938,7 @@
                         saveWorldState(st);
                         showToast(`ยกเลิกการตั้งรับซื้อและคืนเหรียญ +${returnedData.price} 🪙 แล้ว`, 'success');
                     } else {
-                        w.inventory[returnedData.itemId] = (w.inventory[returnedData.itemId] || 0) + 1;
+                        addOwnedQty(w, returnedData.itemId, 1);
                         saveWorldState(st);
                         showToast('ยกเลิกการขายและคืนสินค้าเข้ากระเป๋าแล้ว', 'success');
                     }
@@ -958,7 +986,7 @@
                 }
 
                 st.coins -= boughtData.price;
-                w.inventory[boughtData.itemId] = (w.inventory[boughtData.itemId] || 0) + 1;
+                addOwnedQty(w, boughtData.itemId, 1);
                 saveWorldState(st);
                 const buyerPetName = getPetDisplayName(st);
 
@@ -972,7 +1000,7 @@
             if (!navigator.onLine || (typeof currentUser === 'undefined' || !currentUser)) { showToast('ต้องเชื่อมต่ออินเทอร์เน็ตก่อนตั้งรับซื้อครับ', 'error'); return; }
             const itemId = document.getElementById('worldBidItemSelect')?.value;
             const price = Math.floor(Number(document.getElementById('worldBidPriceInput')?.value));
-            const item = ALL_CRAFT_ITEMS[itemId];
+            const item = getMarketItemMeta(itemId);
             if (!item || !price || price < 2 || price > 40) {
                 showToast('กรุณาตั้งราคาเสนอซื้อระหว่าง 2 – 40 เหรียญครับ', 'warning');
                 return;
@@ -1019,7 +1047,7 @@
                         if (!doc.exists || doc.data().status !== 'open' || doc.data().orderType !== 'bid') throw new Error('NOT_OPEN');
                         const d = doc.data();
                         if ((d.ownerId || d.sellerId) === currentUser.id) throw new Error('OWN_ORDER');
-                        if ((w.inventory[d.itemId] || 0) <= 0) throw new Error('NO_ITEM');
+                        if (getOwnedQty(w, d.itemId) <= 0) throw new Error('NO_ITEM');
                         bidData = d;
                         const giftId = `mktitem_${orderId}`;
                         const giftRef = fs.collection(COL.PET_GIFTS).doc(giftId);
@@ -1031,6 +1059,7 @@
                             toUserId: d.ownerId || d.sellerId,
                             type: 'item',
                             itemId: d.itemId,
+                            itemKind: isMaterialItem(d.itemId) ? 'material' : 'craft',
                             coins: 0,
                             hpBoost: 0,
                             timestamp: firebase.firestore.FieldValue.serverTimestamp()
@@ -1044,7 +1073,7 @@
                     return;
                 }
 
-                w.inventory[bidData.itemId] -= 1;
+                addOwnedQty(w, bidData.itemId, -1);
                 st.coins = (st.coins || 0) + Number(bidData.price);
                 saveWorldState(st);
 

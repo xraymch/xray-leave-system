@@ -524,7 +524,7 @@
                 const payload = text.replace(/^\/สอน\s*/, '');
                 const sepIdx = payload.indexOf('=');
                 if (sepIdx === -1) {
-                    return wrap(`🧠 <strong>วิธีสอนน้องพูด (v2.0 จำความหมาย+ตอบได้หลายแบบ):</strong><br><code>/สอน คำที่พูด = คำตอบที่อยากให้น้องตอบ</code><br><span class="text-[11px] text-slate-500">สอนซ้ำคำเดิมเพื่อเพิ่มรูปแบบคำตอบได้สูงสุด 5 แบบครับ</span>`);
+                    return wrap(`🧠 <strong>วิธีสอนน้องพูด (v2.0 จำความหมาย+ตอบได้หลายแบบ):</strong><br><code>/สอน คำที่พูด = คำตอบที่อยากให้น้องตอบ</code><br><span class="text-[11px] text-slate-500">สอนซ้ำคำเดิมเพื่อเพิ่มรูปแบบคำตอบได้สูงสุด ${XrayMemory.getMaxReplies()} แบบครับ</span>`);
                 }
                 const trigger = payload.slice(0, sepIdx).trim();
                 const reply = payload.slice(sepIdx + 1).trim();
@@ -682,7 +682,7 @@
                                     <input type="text" id="brainTeachTrigger" maxlength="60" placeholder="เช่น โดนแกงอีกแล้ว" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs md:text-sm outline-none focus:border-purple-500 bg-slate-50 focus:bg-white">
                                 </div>
                                 <div>
-                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">ให้น้องตอบว่า... <span class="text-slate-400 font-normal">(สอนคำเดิมซ้ำเพื่อเพิ่มคำตอบได้ 5 แบบ)</span></label>
+                                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">ให้น้องตอบว่า... <span class="text-slate-400 font-normal">(สอนคำเดิมซ้ำเพื่อเพิ่มคำตอบได้ <span id="brainMaxReplies">5</span> แบบ)</span></label>
                                     <input type="text" id="brainTeachReply" maxlength="160" placeholder="เช่น โอ๋ๆ ใครแกล้งคุณครับเนี่ย!" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs md:text-sm outline-none focus:border-purple-500 bg-slate-50 focus:bg-white">
                                 </div>
                                 <button type="button" onclick="XrayBrain.submitTeachForm()" class="w-full py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold text-xs md:text-sm transition shadow-sm">
@@ -733,6 +733,8 @@
         if (memCount) memCount.textContent = list.length;
         const memMaxEl = document.getElementById('brainMemMax');
         if (memMaxEl) memMaxEl.textContent = tier.maxMem;
+        const maxRepEl = document.getElementById('brainMaxReplies');
+        if (maxRepEl) maxRepEl.textContent = tier.maxReplies;
         if (dnnStat) dnnStat.textContent = `${tier.name} • เรียนรู้ ${XrayDNN.trainCount} ครั้ง`;
 
         if (list.length === 0) {

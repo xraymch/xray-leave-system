@@ -6086,6 +6086,9 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
         async function logout(isIdleTimeout = false) {
             stopIdleMonitor();
             await addLog(isIdleTimeout ? `ระบบตัดเซสชันอัตโนมัติ (ไม่มีการใช้งานเกิน 10 นาที)` : `ออกจากระบบ`);
+            if (window.XrayAssistant && typeof XrayAssistant.flushCloudPetSync === 'function') {
+                await XrayAssistant.flushCloudPetSync();
+            }
             stopUserListeners();
 	    if (failoverPollTimer) { clearInterval(failoverPollTimer); failoverPollTimer = null; }
             isPrimaryCloudDown = false;
@@ -10814,9 +10817,9 @@ ${pagesHtml.join('')}
         </div>
     </div>
 <script src="./xray-nlp.js?v=3"></script>
-<script src="./xray-pet.js?v=6"></script>
+<script src="./xray-pet.js?v=7"></script>
 <script src="./xray-brain.js?v=5"></script>
-<script src="./xray-world.js?v=4"></script>
+<script src="./xray-world.js?v=5"></script>
 <script src="./lms-qa.js?v=5"></script>
 <script src="./lms-ebook.js?v=4"></script>
 
