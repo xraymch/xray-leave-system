@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>ระบบบันทึกการลางาน - Advanced LMS (Firebase Real-time v1.6 Quota & Governance Upgrade)</title>
+    <title>ระบบบันทึกการลางาน - Advanced LMS v1.6.5 (Dual-Cloud & Drive Vault)</title>
 
     <link rel="icon" href="icon.png?v=4">
     <link rel="apple-touch-icon" href="icon.png?v=4">
@@ -705,7 +705,7 @@
                         <div class="bg-indigo-600 p-2 rounded-xl shadow-inner">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg>
                         </div>
-                        <span class="font-bold text-lg md:text-xl tracking-tight">แผงควบคุมผู้ดูแลระบบ (Admin)</span>
+                        <span id="adminPanelTitle" class="font-bold text-lg md:text-xl tracking-tight">แผงควบคุมผู้ดูแลระบบ (Admin)</span>
                     </div>
                     <button onclick="toggleAdminPanel()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs md:text-sm font-semibold transition flex items-center gap-2 border border-slate-700">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
@@ -783,7 +783,7 @@
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-5 gap-3">
                     <div>
                         <h3 class="text-lg font-bold text-slate-900">แจ้งเตือนความปลอดภัย & คำขอรีเซ็ตการเข้าใช้งาน</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">แสดงประวัติการล็อคจากการใส่รหัสผ่านผิดเกิน 5 ครั้ง และคำขอลืมการเข้าใช้งานจากผู้ใช้งาน</p>
+                        <p id="securityAlertsStatusText" class="text-xs text-slate-500 mt-0.5">แสดงรายการล่าสุดสูงสุด 20 รายการ (รายการที่จัดการแล้วจะเคลียร์อัตโนมัติพร้อมใบลาที่เก่าเกิน 3 ปี)</p>
                     </div>
                     <button onclick="clearResolvedAlerts()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition">ล้างรายการที่จัดการแล้ว</button>
                 </div>
@@ -808,9 +808,9 @@
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-5 gap-3">
                     <div>
                         <h3 class="text-lg font-bold text-slate-900">รายชื่อผู้ใช้งานทั้งหมด</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">ผู้ใช้งานที่ลงทะเบียนใหม่ต้องกำหนดโควต้าส่วนตัวและกดปุ่ม Activate ก่อนจึงจะทำรายการจองลาได้</p>
+                        <p id="adminUsersSubtitle" class="text-xs text-slate-500 mt-0.5">ผู้ใช้งานที่ลงทะเบียนใหม่ต้องกำหนดโควต้าส่วนตัวและกดปุ่ม Activate ก่อนจึงจะทำรายการจองลาได้</p>
                     </div>
-                    <div class="flex gap-2 flex-wrap">
+                    <div class="flex gap-2 flex-wrap" data-admin-only="true">
                         <button onclick="openTransferModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition shadow-sm">จัดการสิทธิโควต้า / บันทึกข้อความ</button>
 			<button onclick="openConvertModal()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm font-semibold transition shadow-sm">🔄 ชดเชยเพดานโควต้า (Convert)</button>
                         <button onclick="openUserModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition shadow-sm">+ เพิ่มผู้ใช้งาน</button>
@@ -934,56 +934,10 @@
                     </div>
                 </div>
 
-                <!-- วิเคราะห์สถิติการลา & แนะนำโควต้า -->
+                <!-- วิเคราะห์สถิติการลา & อัตรากำลัง (Loaded by lms-analytics.js) -->
                 <div class="mt-8 pt-6 border-t-2 border-slate-200 no-print">
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
-                        <div>
-                            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                                <span class="p-1.5 bg-indigo-100 text-indigo-700 rounded-lg">📊</span>
-                                วิเคราะห์สถิติการลาย้อนหลัง & แนะนำโควต้า
-                            </h3>
-                            <p class="text-xs text-slate-500 mt-0.5">วิเคราะห์จากรายการที่อนุมัติแล้ว (Approved) เพื่อหาค่ามัธยฐาน, เปอร์เซ็นไทล์ P80, เดือนพีค และแนวโน้มวันบวกสะสม</p>
-                        </div>
-                    </div>
-
-                    <div class="bg-indigo-50/60 p-4 rounded-2xl border border-indigo-200 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end mb-5">
-                        <div>
-                            <label class="block text-xs font-bold text-indigo-900 mb-1">กลุ่มตำแหน่งงาน</label>
-                            <select id="analyticsJobFilter" class="w-full p-2.5 border border-indigo-300 rounded-xl bg-white text-sm font-semibold outline-none focus:border-indigo-500">
-                                <option value="ALL">ทุกตำแหน่งงาน</option>
-                                <option value="นักรังสีการแพทย์">นักรังสีการแพทย์</option>
-                                <option value="ผู้ช่วย/ธุรการ">ผู้ช่วย/ธุรการ</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-indigo-900 mb-1">ช่วงข้อมูลย้อนหลัง</label>
-                            <select id="analyticsRangeFilter" class="w-full p-2.5 border border-indigo-300 rounded-xl bg-white text-sm font-semibold outline-none focus:border-indigo-500">
-                                <option value="1">1 ปีล่าสุด</option>
-                                <option value="2">2 ปีล่าสุด</option>
-                                <option value="3" selected>3 ปีล่าสุด (ทั้งหมด)</option>
-                            </select>
-                        </div>
-                        <button onclick="analyzeLeaveStats()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition shadow text-sm">
-                            ประมวลผลและแนะนำโควต้า
-                        </button>
-                    </div>
-
-                    <div id="analyticsResultArea" class="hidden space-y-5">
-                        <!-- การ์ดคำแนะนำโควต้า -->
-                        <div id="analyticsRecommendCards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
-
-                        <!-- ความหนาแน่นรายเดือน และ รายวันในสัปดาห์ -->
-                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                                <h4 class="font-bold text-slate-800 text-sm mb-3">ความหนาแน่นการลาแยกตามเดือน (เฉลี่ยต่อปี)</h4>
-                                <div id="analyticsMonthlyChart" class="space-y-2"></div>
-                            </div>
-                            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                                <h4 class="font-bold text-slate-800 text-sm mb-3">พฤติกรรมการลาแยกตามวันในสัปดาห์</h4>
-                                <div id="analyticsWeekdayChart" class="space-y-2.5"></div>
-                                <div id="analyticsAccumulationBox" class="mt-5 p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 leading-relaxed"></div>
-                            </div>
-                        </div>
+                    <div id="analyticsModuleRoot" class="space-y-4">
+                        <p class="text-sm text-slate-500 text-center py-6">กำลังโหลดโมดูลวิเคราะห์ข้อมูลขั้นสูง...</p>
                     </div>
                 </div>
             </div>
@@ -993,51 +947,8 @@
                 <h3 class="text-lg font-bold text-slate-900 mb-6">ตั้งค่าและจัดการระบบ</h3>
                 
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <!-- Rich Text Announcement Management -->
-                    <div class="bg-amber-50/70 p-5 rounded-2xl border border-amber-200 lg:col-span-2">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                            <div>
-                                <h4 class="font-bold text-amber-950 flex items-center gap-2">
-                                    <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
-                                    จัดการประกาศ (Announcement)
-                                </h4>
-                                <p class="text-xs text-amber-800 mt-0.5">จัดรูปแบบตัวหนา ขีดเส้นใต้ ไฮไลต์ ใส่สีข้อความ หรือแนบลิงก์เอกสาร / โฟลเดอร์ Google Drive เพื่อแสดงให้ผู้ใช้งานทุกคนเปิดดูได้ทันที</p>
-                            </div>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-1.5 bg-white p-2 rounded-t-xl border border-b-0 border-amber-300">
-                            <button type="button" onmousedown="event.preventDefault(); execAnnounceCmd('bold')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs transition border border-slate-200" title="ตัวหนา">B</button>
-                            <button type="button" onmousedown="event.preventDefault(); execAnnounceCmd('underline')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 underline font-bold text-xs transition border border-slate-200" title="ขีดเส้นใต้">U</button>
-                            <span class="h-4 w-px bg-slate-200 mx-1"></span>
-                            <button type="button" onmousedown="event.preventDefault(); execAnnounceCmd('hiliteColor', '#fef08a')" class="px-2.5 py-1.5 rounded-lg bg-yellow-200 hover:bg-yellow-300 text-slate-900 font-bold text-xs transition border border-yellow-300" title="ไฮไลต์เหลือง">ไฮไลต์</button>
-                            <button type="button" onmousedown="event.preventDefault(); execAnnounceCmd('hiliteColor', '#bbf7d0')" class="px-2.5 py-1.5 rounded-lg bg-emerald-200 hover:bg-emerald-300 text-emerald-950 font-bold text-xs transition border border-emerald-300" title="ไฮไลต์เขียว">ไฮไลต์เขียว</button>
-                            <button type="button" onmousedown="event.preventDefault(); execAnnounceCmd('hiliteColor', 'transparent')" class="px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs transition border border-slate-200" title="ล้างไฮไลต์">ล้างไฮไลต์</button>
-                            <span class="h-4 w-px bg-slate-200 mx-1"></span>
-                            <span class="text-[11px] font-semibold text-slate-500 mr-0.5">สีตัวอักษร:</span>
-                            <button type="button" onmousedown="event.preventDefault(); execAnnounceCmd('foreColor', '#dc2626')" class="w-6 h-6 rounded-full bg-red-600 border-2 border-white shadow-sm hover:scale-110 transition" title="สีแดง"></button>
-                            <button type="button" onmousedown="event.preventDefault(); execAnnounceCmd('foreColor', '#2563eb')" class="w-6 h-6 rounded-full bg-blue-600 border-2 border-white shadow-sm hover:scale-110 transition" title="สีน้ำเงิน"></button>
-                            <button type="button" onmousedown="event.preventDefault(); execAnnounceCmd('foreColor', '#059669')" class="w-6 h-6 rounded-full bg-emerald-600 border-2 border-white shadow-sm hover:scale-110 transition" title="สีเขียว"></button>
-                            <button type="button" onmousedown="event.preventDefault(); execAnnounceCmd('foreColor', '#d97706')" class="w-6 h-6 rounded-full bg-amber-600 border-2 border-white shadow-sm hover:scale-110 transition" title="สีส้ม"></button>
-                            <button type="button" onmousedown="event.preventDefault(); execAnnounceCmd('foreColor', '#1e293b')" class="w-6 h-6 rounded-full bg-slate-800 border-2 border-white shadow-sm hover:scale-110 transition" title="สีดำปกติ"></button>
-                        </div>
-
-                        <div id="settingAnnouncementEditor" contenteditable="true" data-placeholder="พิมพ์ข้อความประกาศ กติกา หรือแจ้งข่าวสารถึงพนักงานทุกคน..." class="w-full min-h-[130px] max-h-72 overflow-y-auto p-3.5 border border-amber-300 rounded-b-xl outline-none focus:border-amber-500 bg-white text-sm text-slate-800 mb-3 leading-relaxed"></div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3 bg-white/80 p-3 rounded-xl border border-amber-200">
-                            <div>
-                                <label class="block text-xs font-bold text-amber-900 mb-1">📄 ชื่อเอกสารแนบ (ไม่บังคับ)</label>
-                                <input type="text" id="settingAnnouncementPdfTitle" maxlength="100" placeholder="เช่น ตารางเวรประจำเดือน ธ.ค." class="w-full p-2 border border-amber-300 rounded-lg outline-none focus:border-amber-500 bg-white text-xs md:text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-amber-900 mb-1">🔗 ลิงก์เอกสาร / โฟลเดอร์ (Google Drive)</label>
-<input type="url" id="settingAnnouncementPdfUrl" placeholder="https://drive.google.com/drive/folders/..." class="w-full p-2 border border-amber-300 rounded-lg outline-none focus:border-amber-500 bg-white text-xs md:text-sm">
-                            </div>
-                        </div>
-
-                        <div class="flex justify-end">
-                            <button onclick="saveAnnouncement()" class="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold text-sm transition shadow-sm">บันทึกประกาศ</button>
-                        </div>
-                    </div>
+                    <!-- Announcement & Google Drive Vault (Loaded by lms-announcements.js) -->
+                    <div id="announcementSettingsRoot" class="lg:col-span-2"></div>
 
                     <!-- General & Calendar Advance Settings -->
                     <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-5">
@@ -1227,6 +1138,9 @@
                         </div>
                     </div>
 
+                    <!-- Dept. Head 2nd-Layer Password Management (Loaded by lms-access.js) -->
+                    <div id="deptHeadSettingsRoot" class="lg:col-span-2"></div>
+
                     <!-- Factory Reset -->
                     <div class="bg-rose-50/80 p-5 rounded-2xl border border-rose-200 flex flex-col justify-between">
                         <div>
@@ -1243,7 +1157,7 @@
                 <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-4 gap-3">
                     <div>
                         <h3 class="text-lg font-bold text-slate-900">บันทึกการทำงานของระบบ (System Logs)</h3>
-                        <p id="logsStatusText" class="text-xs text-slate-500">แสดงประวัติล่าสุดสูงสุด 500 รายการ (ย้อนหลัง 30 วัน)</p>
+                        <p id="logsStatusText" class="text-xs text-slate-500">แสดงประวัติล่าสุดสูงสุด 200 รายการ (ย้อนหลัง 30 วัน)</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <button onclick="exportLogsToTxt()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs md:text-sm font-semibold transition shadow-sm flex items-center gap-1.5">
@@ -1314,38 +1228,6 @@
             </div>
         </div>
     </div>
-
-    <!-- MODAL: Announcement -->
-    <div id="announcementModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[75] fade-in p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-amber-200">
-            <div class="px-6 py-4 border-b border-amber-200 flex justify-between items-center bg-amber-50">
-                <h3 class="text-lg font-extrabold text-amber-950 flex items-center gap-2">
-                    <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
-                    ประกาศจากระบบ
-                </h3>
-                <button onclick="closeAnnouncementModal()" class="text-slate-400 hover:text-slate-700">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-            <div class="p-6 max-h-[65vh] overflow-y-auto">
-                <div id="announcementDisplayContent" class="text-slate-800 text-sm leading-relaxed break-words bg-slate-50 p-4 rounded-xl border border-slate-200 min-h-[100px]"></div>
-                <div id="announcementPdfContainer" class="hidden mt-3">
-                    <a id="announcementPdfLink" href="#" target="_blank" rel="noopener noreferrer" class="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 font-bold text-xs md:text-sm transition shadow-sm">
-                        <span class="flex items-center gap-2 truncate">
-                            <span class="text-base shrink-0">📄</span>
-                            <span id="announcementPdfLabel" class="truncate">เปิดอ่านเอกสารแนบ (PDF)</span>
-                        </span>
-                        <span class="text-rose-600 shrink-0">เปิดไฟล์ →</span>
-                    </a>
-                </div>
-                <p id="announcementUpdatedText" class="text-[11px] text-slate-400 mt-3 text-right"></p>
-            </div>
-            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
-                <button onclick="closeAnnouncementModal()" class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-semibold text-sm transition">รับทราบ</button>
-            </div>
-        </div>
-    </div>
-
     <!-- MODAL: How To Use & Version Notice (Unified Single Source) -->
     <div id="howToUseModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[80] fade-in p-4 no-print">
         <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
@@ -2266,7 +2148,7 @@
         const LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 วัน
         const THREE_YEARS_MS = 3 * 365 * 24 * 60 * 60 * 1000; // 3 ปี
 	const CHAT_RETENTION_MS = 15 * 24 * 60 * 60 * 1000; // 15 วัน
-        const APP_VERSION = '1.6.4';
+        const APP_VERSION = '1.6.5';
 	const ADMIN_OP_SESSION_KEY = 'lms_admin_op_v10';
 
         // --- [เพิ่มใหม่] DEVICE CHANNEL DETECTION, TRUST & DYNAMIC RANDOMIZED KEYPAD --- //
@@ -2565,57 +2447,6 @@
                 .replace(/'/g, '&#39;');
         }
 
-        function sanitizeAnnouncementHTML(rawHtml) {
-            if (!rawHtml) return '';
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(rawHtml, 'text/html');
-            const allowedTags = new Set(['B', 'STRONG', 'U', 'SPAN', 'FONT', 'BR', 'DIV', 'P']);
-
-            function cleanNode(node) {
-                const children = Array.from(node.childNodes);
-                children.forEach(child => {
-                    if (child.nodeType === Node.ELEMENT_NODE) {
-                        if (!allowedTags.has(child.tagName)) {
-                            const textNode = document.createTextNode(child.textContent || '');
-                            node.replaceChild(textNode, child);
-                        } else {
-                            const colorAttr = child.getAttribute('color');
-                            const styleColor = child.style ? child.style.color : '';
-                            const styleBg = child.style ? child.style.backgroundColor : '';
-                            const styleDeco = child.style ? child.style.textDecoration : '';
-                            const styleWeight = child.style ? child.style.fontWeight : '';
-
-                            Array.from(child.attributes).forEach(attr => child.removeAttribute(attr.name));
-
-                            if (colorAttr && /^[#a-zA-Z0-9(),.\s]+$/.test(colorAttr)) {
-                                child.style.color = colorAttr;
-                            }
-                            if (styleColor && /^[#a-zA-Z0-9(),.\s]+$/.test(styleColor)) {
-                                child.style.color = styleColor;
-                            }
-                            if (styleBg && /^[#a-zA-Z0-9(),.\s]+$/.test(styleBg)) {
-                                child.style.backgroundColor = styleBg;
-                                child.style.padding = '0 3px';
-                                child.style.borderRadius = '4px';
-                            }
-                            if (styleDeco && styleDeco.includes('underline')) {
-                                child.style.textDecoration = 'underline';
-                            }
-                            if (styleWeight) {
-                                child.style.fontWeight = styleWeight;
-                            }
-                            cleanNode(child);
-                        }
-                    } else if (child.nodeType !== Node.TEXT_NODE) {
-                        node.removeChild(child);
-                    }
-                });
-            }
-
-            cleanNode(doc.body);
-            return doc.body.innerHTML;
-        }
-
         function validateUsername(u) {
             return /^[A-Za-z0-9]+$/.test(u);
         }
@@ -2852,6 +2683,10 @@
                 maintenanceMessage: '',
                 latestVersion: APP_VERSION,
                 adminOperators: [],
+                deptHead: null,
+                specialMqlNotes: [],
+                boardFolders: { holiday: '', staffing: '', assign: '', roster: '' },
+                boardRosterConfig: { scriptUrl: '', token: '', fileId: '' },
 		lastJsonBackupDate: '',
                 lastLogsBackupDate: '',
                 cacheEpoch: 1
@@ -3735,6 +3570,8 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                         db.settings = { ...db.settings, ...doc.data() };
                         if (!db.settings.yearlyMaxDays) db.settings.yearlyMaxDays = {};
                         if (!db.settings.monthlyMaxDays) db.settings.monthlyMaxDays = {};
+                        if (!db.settings.boardFolders) db.settings.boardFolders = { holiday: '', staffing: '', assign: '', roster: '' };
+                        if (!db.settings.boardRosterConfig) db.settings.boardRosterConfig = { scriptUrl: '', token: '', fileId: '' };
 
                         const usedEpoch = activeCacheEpoch !== null ? activeCacheEpoch : 1;
                         if (usedEpoch !== incomingEpoch) {
@@ -3758,12 +3595,41 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                         if (!document.getElementById('myLeaveHistoryModal').classList.contains('hidden')) {
                             renderMyLeaveHistory();
                         }
+                        if (window.LMS_ANNOUNCEMENTS) LMS_ANNOUNCEMENTS.refreshOpenViews();
+                        if (window.LMS_ACCESS) LMS_ACCESS.renderCalendarCard();
                         if (!document.getElementById('adminView').classList.contains('hidden') && currentAdminTab === 'settings') {
 			    loadAdminOperatorsSettings();
                             renderYearlyQuotaList();
                             renderMonthlyQuotaList();
                         }
                     }
+                })
+            );
+
+            // 4.5 Dept. Head Security Config (ให้ระบบตรวจสิทธิ์หัวหน้าแผนกได้ทันทีหลังล็อกอิน)
+            activeListeners.push(
+                fs.collection(COL.META).doc('dept_security').onSnapshot((doc) => {
+                    db.settings.deptHead = (doc.exists && doc.data().deptHead) ? doc.data().deptHead : null;
+                    if (currentUser && currentUser.role !== 'admin') {
+                        const canOpenDept = window.LMS_ACCESS && LMS_ACCESS.isDeptHeadUser(currentUser);
+                        document.getElementById('adminPanelBtn')?.classList.toggle('hidden', !canOpenDept);
+                        if (canOpenDept && (!db.logs || db.logs.length === 0)) {
+                            activeListeners.push(
+                                fs.collection(COL.LOGS).orderBy('timestamp', 'desc').limit(MAX_LOGS_COUNT).onSnapshot((snapshot) => {
+                                    const cutoff = getSystemNow() - LOG_RETENTION_MS;
+                                    db.logs = snapshot.docs.map(d => d.data()).filter(l => toMillis(l.timestamp) >= cutoff);
+                                    if (currentUser && !document.getElementById('adminView').classList.contains('hidden') && currentAdminTab === 'logs') {
+                                        loadLogs();
+                                    }
+                                }, () => {})
+                            );
+                        }
+                    }
+                    if (currentUser && !document.getElementById('adminView').classList.contains('hidden') && currentAdminTab === 'settings' && window.LMS_ACCESS) {
+                        LMS_ACCESS.loadDeptHeadSettings();
+                    }
+                }, (err) => {
+                    console.warn('dept_security listener skipped:', err?.code || err?.message);
                 })
             );
 
@@ -4052,8 +3918,28 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             } catch (err) {
                 console.warn('Soft Delete Purge skipped:', err?.code || err?.message);
             }
-	   // 6. Auto Weekly Backup & PM Report ส่งเข้า Gmail (ทุกสัปดาห์เมื่อ Admin ล็อกอิน)
-	   await runWeeklyAutoBackupAndPM(false);
+	   // 6. Clean resolved security alerts older than 3 years (เคลียร์พร้อมรายการลา)
+            try {
+                const alertCutoff = firebase.firestore.Timestamp.fromMillis(getSystemNow() - THREE_YEARS_MS);
+                const oldAlertsSnap = await fs.collection(COL.ALERTS)
+                    .where('timestamp', '<', alertCutoff)
+                    .get();
+                const resolvedOldDocs = oldAlertsSnap.docs.filter(doc => doc.data().resolved === true);
+                if (resolvedOldDocs.length > 0) {
+                    const chunkSize = 450;
+                    for (let i = 0; i < resolvedOldDocs.length; i += chunkSize) {
+                        const batch = fs.batch();
+                        resolvedOldDocs.slice(i, i + chunkSize).forEach(doc => batch.delete(doc.ref));
+                        await batch.commit();
+                    }
+                    addLog(`[AUTO-CLEANUP] ลบแจ้งเตือนความปลอดภัยที่จัดการแล้วและเก่าเกิน 3 ปี จำนวน ${resolvedOldDocs.length} รายการ`, 'memo');
+                }
+            } catch (err) {
+                console.warn('Security Alerts Housekeeping Error:', err?.code || err?.message);
+            }
+
+            // 7. Auto Weekly Backup & PM Report ส่งเข้า Gmail (ทุกสัปดาห์เมื่อ Admin ล็อกอิน)
+            await runWeeklyAutoBackupAndPM(false);
         }
 
         function clearLoginInputs() {
@@ -4086,7 +3972,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 if (currentAdminTab === 'security') loadSecurityAlerts();
                 if (currentAdminTab === 'users') loadAdminUsers();
                 if (currentAdminTab === 'holidays') loadHolidays();
-                if (currentAdminTab === 'reports' && !document.getElementById('printArea').classList.contains('hidden')) previewReport();
+                if (currentAdminTab === 'reports') {
+                    if (!document.getElementById('printArea').classList.contains('hidden')) previewReport();
+                    if (window.LMS_ANALYTICS) LMS_ANALYTICS.run();
+                }
                 if (currentAdminTab === 'logs') loadLogs();
                 if (currentAdminTab === 'qa' && window.LMS_QA) LMS_QA.renderAll();
             }
@@ -4215,14 +4104,21 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
         function generateId(prefix = 'id') { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).substr(2, 5); }
 
         function addLog(actionStr, type = 'sys') {
-            const actorName = currentUser
-                ? (currentUser.role === 'admin' && activeAdminOperator ? `${currentUser.name} (${activeAdminOperator})` : currentUser.name)
-                : 'System';
+            let actorName = 'System';
+            if (currentUser) {
+                if (currentUser.role === 'admin' && activeAdminOperator) {
+                    actorName = `${currentUser.name} (${activeAdminOperator})`;
+                } else if (window.LMS_ACCESS && LMS_ACCESS.isDeptHeadActive()) {
+                    actorName = `${currentUser.name} (หัวหน้าแผนก)`;
+                } else {
+                    actorName = currentUser.name;
+                }
+            }
             const logObj = { id: generateId('log'), timestamp: firebase.firestore.FieldValue.serverTimestamp(), action: actionStr, user: actorName, type };
             return fsSet(COL.LOGS, logObj.id, logObj, true).catch(err => console.warn('Log write skipped:', err?.code || err?.message));
         }
 
-        async function addSecurityAlert(type, username, message) {
+        async function addSecurityAlert(type, username, message, meta = null) {
             const alertObj = {
                 id: generateId('sec'),
                 timestamp: firebase.firestore.FieldValue.serverTimestamp(),
@@ -4231,6 +4127,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 message: message,
                 resolved: false
             };
+            if (meta && typeof meta === 'object') alertObj.meta = meta;
             await fsSet(COL.ALERTS, alertObj.id, alertObj);
         }
 
@@ -4720,99 +4617,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             });
         }
 
-        // --- RICH TEXT ANNOUNCEMENT & HOW TO USE --- //
-        function execAnnounceCmd(command, value = null) {
-            const editor = document.getElementById('settingAnnouncementEditor');
-            if (!editor) return;
-            editor.focus();
-            document.execCommand('styleWithCSS', false, true);
-            document.execCommand(command, false, value);
-        }
-
-        function getAnnouncementReadKey() {
-            return currentUser ? `lms_announce_read_${currentUser.id}` : 'lms_announce_read';
-        }
-
-        function checkAnnouncementBlink() {
-            const btn = document.getElementById('announcementBtn');
-            const dot = document.getElementById('announcementUnreadDot');
-            if (!btn || !dot || !currentUser) return;
-
-            const updatedTs = db.settings.announcementUpdated ? toMillis(db.settings.announcementUpdated) : 0;
-            const hasContent = stripHtmlTags(db.settings.announcement || '').trim().length > 0 || Boolean((db.settings.announcementPdfUrl || '').trim());
-            const lastReadTs = Number(localStorage.getItem(getAnnouncementReadKey()) || 0);
-
-            if (hasContent && updatedTs > lastReadTs) {
-                btn.classList.add('animate-pulse', 'ring-2', 'ring-amber-400', 'bg-amber-500/40');
-                dot.classList.remove('hidden');
-            } else {
-                btn.classList.remove('animate-pulse', 'ring-2', 'ring-amber-400', 'bg-amber-500/40');
-                dot.classList.add('hidden');
-            }
-	    if (window.XrayAssistant) XrayAssistant.updateSpeechBubble();
-        }
-
-        function openAnnouncementModal() {
-            const contentEl = document.getElementById('announcementDisplayContent');
-            const updatedEl = document.getElementById('announcementUpdatedText');
-            const sanitizedHtml = sanitizeAnnouncementHTML(db.settings.announcement || '');
-            const plainCheck = stripHtmlTags(sanitizedHtml).trim();
-            const pdfUrl = (db.settings.announcementPdfUrl || '').trim();
-            const pdfTitle = (db.settings.announcementPdfTitle || '').trim();
-            const hasValidPdf = /^https?:\/\//i.test(pdfUrl);
-
-            if (plainCheck) {
-                contentEl.innerHTML = sanitizedHtml;
-                contentEl.classList.remove('text-slate-400', 'italic');
-                contentEl.classList.add('text-slate-800');
-            } else if (hasValidPdf) {
-                contentEl.textContent = 'มีเอกสารแนบ กรุณากดปุ่มด้านล่างเพื่อเปิดดูใน Google Drive';
-                contentEl.classList.remove('text-slate-400', 'italic');
-                contentEl.classList.add('text-slate-800');
-            } else {
-                contentEl.textContent = 'ยังไม่มีประกาศในขณะนี้';
-                contentEl.classList.add('text-slate-400', 'italic');
-                contentEl.classList.remove('text-slate-800');
-            }
-
-            const pdfContainer = document.getElementById('announcementPdfContainer');
-            const pdfLinkEl = document.getElementById('announcementPdfLink');
-            const pdfLabelEl = document.getElementById('announcementPdfLabel');
-            if (pdfContainer && pdfLinkEl && pdfLabelEl) {
-                if (hasValidPdf) {
-                    pdfLinkEl.href = pdfUrl;
-                    pdfLabelEl.textContent = pdfTitle ? `${pdfTitle} (Google Drive)` : 'เปิดคลังเอกสาร (Google Drive)';
-                    pdfContainer.classList.remove('hidden');
-                } else {
-                    pdfLinkEl.href = '#';
-                    pdfContainer.classList.add('hidden');
-                }
-            }
-
-            if (db.settings.announcementUpdated) {
-                updatedEl.textContent = 'อัปเดตล่าสุด: ' + formatDateTimeTH(db.settings.announcementUpdated, false) + ' น.';
-                localStorage.setItem(getAnnouncementReadKey(), String(toMillis(db.settings.announcementUpdated)));
-            } else {
-                updatedEl.textContent = '';
-            }
-
-            checkAnnouncementBlink();
-            document.getElementById('announcementModal').classList.remove('hidden');
-        }
-        function closeAnnouncementModal() { document.getElementById('announcementModal').classList.add('hidden'); }
-        
         // --- SMART WELCOME / UPGRADE & AUTO-ANNOUNCEMENT POPUP --- //
         function shouldShowWelcomeModal() {
             if (!currentUser) return false;
             return localStorage.getItem(`lms_welcome_seen_${currentUser.id}`) !== APP_VERSION;
-        }
-
-        function shouldShowAutoAnnouncement() {
-            if (!currentUser) return false;
-            const updatedTs = db.settings.announcementUpdated ? toMillis(db.settings.announcementUpdated) : 0;
-            const hasContent = stripHtmlTags(db.settings.announcement || '').trim().length > 0 || Boolean((db.settings.announcementPdfUrl || '').trim());
-            const lastReadTs = Number(localStorage.getItem(getAnnouncementReadKey()) || 0);
-            return hasContent && updatedTs > lastReadTs;
         }
 
         function checkPostLoginPopups() {
@@ -5723,46 +5531,6 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 
             tbody.innerHTML = rowsHtml;
         }
-
-        async function saveAnnouncement() {
-            const editor = document.getElementById('settingAnnouncementEditor');
-            const pdfTitleEl = document.getElementById('settingAnnouncementPdfTitle');
-            const pdfUrlEl = document.getElementById('settingAnnouncementPdfUrl');
-
-            const sanitized = sanitizeAnnouncementHTML(editor ? editor.innerHTML : '');
-            const plainText = stripHtmlTags(sanitized).trim();
-            const pdfTitle = pdfTitleEl ? pdfTitleEl.value.trim() : '';
-            const pdfUrl = pdfUrlEl ? pdfUrlEl.value.trim() : '';
-
-            if (pdfUrl && !/^https?:\/\//i.test(pdfUrl)) {
-                showToast('ลิงก์เอกสารต้องขึ้นต้นด้วย https:// หรือ http:// เท่านั้น', 'error');
-                return;
-            }
-
-            const saveBtn = document.querySelector('#tab-settings button[onclick="saveAnnouncement()"]');
-            await withActionLock('saveAnnouncement', async () => {
-                const hasContent = plainText.length > 0 || pdfUrl.length > 0;
-                db.settings.announcement = plainText.length > 0 ? sanitized : '';
-                db.settings.announcementPdfTitle = pdfUrl ? pdfTitle : '';
-                db.settings.announcementPdfUrl = pdfUrl;
-                db.settings.announcementUpdated = firebase.firestore.FieldValue.serverTimestamp();
-                try {
-                    await fsSaveSettings();
-
-                    if (hasContent) {
-                        const preview = plainText
-                            ? (plainText.length > 120 ? plainText.substring(0, 120) + '...' : plainText)
-                            : `📁 เอกสารแนบ: ${pdfTitle || 'คลังเอกสาร Google Drive'}`;
-                        const pdfNote = (plainText && pdfUrl) ? `\n📁 แนบลิงก์: ${pdfTitle || 'คลังเอกสาร Google Drive'}` : '';
-                        await sendSystemChatMessage(`📢 ประกาศใหม่จากระบบ:\n"${preview}"${pdfNote}\n(กรุณากดปุ่ม "ประกาศ" ด้านบนเพื่ออ่านรายละเอียดทั้งหมด)`);
-                    }
-
-                    addLog(hasContent ? `อัปเดตข้อความประกาศระบบ${pdfUrl ? ` (แนบลิงก์ PDF: ${pdfTitle || 'ไม่ระบุชื่อ'})` : ''}` : `ล้างข้อความประกาศระบบ`);
-                    showToast('บันทึกประกาศสำเร็จ');
-                } catch (err) { return; }
-            }, saveBtn);
-        }
-
         // --- UI UTILS --- //
         let toastHideTimer = null;
 
@@ -6097,11 +5865,16 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             currentUser = null;
             hasRunAdminCleanup = false;
             hasCheckedAutoAnnouncement = false;
+            if (window.LMS_ACCESS) LMS_ACCESS.exitMode();
+            if (window.LMS_ANNOUNCEMENTS) {
+                LMS_ANNOUNCEMENTS.closeAllModals();
+                LMS_ANNOUNCEMENTS.docsLoaded = false;
+            }
             activeAdminOperator = null;
             sessionStorage.removeItem(ADMIN_OP_SESSION_KEY);
             localStorage.removeItem(SESSION_KEY);
             [
-                'adminVerifyModal', 'deviceSecurityModal',
+                'adminVerifyModal', 'deptVerifyModal', 'deviceSecurityModal',
                 'myLeaveHistoryModal', 'maintenanceOverlay', 'userAccountModal',
                 'userMessageModal', 'dateModal', 'editLeaveModal', 'transferModal', 'convertModal',
                 'userModal', 'historyModal', 'editTransferModal', 'announcementModal', 'howToUseModal',
@@ -6161,7 +5934,8 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     showToast(`แจ้งเตือน Admin: มีรายการรอดำเนินการ ${totalAdminAlerts} รายการ (ความปลอดภัย/ข้อความ/Activate)`, 'warning');
                 }
             } else {
-                document.getElementById('adminPanelBtn').classList.add('hidden');
+                const canOpenDept = window.LMS_ACCESS && LMS_ACCESS.isDeptHeadUser(currentUser);
+                document.getElementById('adminPanelBtn').classList.toggle('hidden', !canOpenDept);
 		document.getElementById('myLeaveHistoryBtn').classList.remove('hidden');
                 document.getElementById('userAccountSettingsBtn').classList.remove('hidden');
                 document.getElementById('adminBookForContainer').classList.add('hidden');
@@ -6182,6 +5956,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 if (notifyAdminBtn) notifyAdminBtn.classList.add('hidden');
             }
             checkAnnouncementBlink();
+            if (window.LMS_ANNOUNCEMENTS) LMS_ANNOUNCEMENTS.loadDocs(true);
             updateChatUnreadBadge();
             
             updateDisplayUsedYear();
@@ -6204,6 +5979,13 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             const adminView = document.getElementById('adminView');
             const mainView = document.getElementById('mainView');
             if (adminView.classList.contains('hidden')) {
+                if (currentUser && currentUser.role !== 'admin') {
+                    if (window.LMS_ACCESS && LMS_ACCESS.isDeptHeadUser(currentUser)) {
+                        LMS_ACCESS.openVerifyModal();
+                    }
+                    return;
+                }
+                if (window.LMS_ACCESS) LMS_ACCESS.applyPanelPermissions();
                 mainView.classList.add('hidden');
                 adminView.classList.remove('hidden');
                 adminView.classList.add('flex');
@@ -6211,6 +5993,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 		if (window.XrayAssistant) XrayAssistant.hide();
                 addLog(`เข้าสู่แผงควบคุมผู้ดูแลระบบ (Admin)`);
             } else {
+                if (window.LMS_ACCESS && LMS_ACCESS.isDeptHeadActive()) {
+                    addLog(`ออกจากแผงควบคุมกลับสู่โหมดผู้ใช้งานปกติ`);
+                    LMS_ACCESS.exitMode();
+                }
                 adminView.classList.add('hidden');
                 adminView.classList.remove('flex');
                 mainView.classList.remove('hidden');
@@ -6253,7 +6039,8 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             const badge = document.getElementById('pendingCountBadge');
             if(!badge) return;
             const count = db.leaves.filter(l => l.status === 'pending').length;
-            if (count > 0 && currentUser?.role === 'admin') {
+            const canSeePending = currentUser?.role === 'admin' || (window.LMS_ACCESS && LMS_ACCESS.isDeptHeadActive());
+            if (count > 0 && canSeePending) {
                 badge.textContent = count;
                 badge.classList.remove('hidden');
             } else {
@@ -6474,6 +6261,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     </div>
                 `;
             });
+            if (window.LMS_ACCESS) LMS_ACCESS.renderCalendarCard();
         }
 
         function changeMonth(offset) {
@@ -6927,6 +6715,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
         }
 
         function submitLeave() {
+	    if (window.LMS_ACCESS && LMS_ACCESS.isDeptHeadActive()) {
+                showToast('โหมดหัวหน้าแผนกไม่สามารถเพิ่ม แก้ไข หรือลบรายการลาได้ (เป็นหน้าที่ของ Admin เท่านั้น)', 'error');
+                return;
+            }
             if (!isUserActivated(currentUser)) {
                 showToast('บัญชีของคุณยังไม่ถูกเปิดใช้งาน (Activate) กรุณารอ Admin กำหนดโควต้าและ Activate ก่อน', 'error');
                 return;
@@ -7092,6 +6884,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 
         // --- EDIT / DELETE LEAVE --- //
         function openEditLeaveModal(leaveId) {
+	    if (window.LMS_ACCESS && LMS_ACCESS.isDeptHeadActive()) {
+                showToast('โหมดหัวหน้าแผนกไม่สามารถเพิ่ม แก้ไข หรือลบรายการลาได้ (เป็นหน้าที่ของ Admin เท่านั้น)', 'error');
+                return;
+            }
             const req = db.leaves.find(l => l.id === leaveId);
             if(!req) return;
             if (currentUser.role !== 'admin' && isLeaveLockedForUser(req.date)) {
@@ -7124,6 +6920,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
         function closeEditLeaveModal() { document.getElementById('editLeaveModal').classList.add('hidden'); }
         
         async function saveEditLeave() {
+	    if (window.LMS_ACCESS && LMS_ACCESS.isDeptHeadActive()) {
+                showToast('โหมดหัวหน้าแผนกไม่สามารถเพิ่ม แก้ไข หรือลบรายการลาได้ (เป็นหน้าที่ของ Admin เท่านั้น)', 'error');
+                return;
+            }
             const leaveId = document.getElementById('editReqId').value;
             const newTypeId = document.getElementById('editLeaveType').value;
             const newAmount = Number(document.getElementById('editLeaveAmount').value);
@@ -7269,6 +7069,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
         }
 
         function confirmCancelLeave(leaveId) {
+	    if (window.LMS_ACCESS && LMS_ACCESS.isDeptHeadActive()) {
+                showToast('โหมดหัวหน้าแผนกไม่สามารถเพิ่ม แก้ไข หรือลบรายการลาได้ (เป็นหน้าที่ของ Admin เท่านั้น)', 'error');
+                return;
+            }
             const targetLeave = db.leaves.find(l => l.id === leaveId);
             if (targetLeave && currentUser.role !== 'admin' && isLeaveLockedForUser(targetLeave.date)) {
                 showToast('เลยเวลา 12:00 น. ของวันที่ลาแล้ว ไม่สามารถลบรายการได้ กรุณาแจ้ง Admin', 'error');
@@ -7301,6 +7105,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 
         // --- ADMIN PANEL LOGIC --- //
         function switchAdminTab(tabName) {
+            if (window.LMS_ACCESS && !LMS_ACCESS.canAccessTab(currentUser, tabName)) {
+                showToast('คุณไม่มีสิทธิ์เข้าถึงเมนูนี้', 'error');
+                return;
+            }
             currentAdminTab = tabName;
             document.querySelectorAll('.admin-content').forEach(el => el.classList.add('hidden'));
             document.querySelectorAll('.admin-tab').forEach(el => {
@@ -7345,19 +7153,30 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
         // Admin: Security Alerts & Access Reset
         function loadSecurityAlerts() {
             const tbody = document.getElementById('adminSecurityTableBody');
+            const statusEl = document.getElementById('securityAlertsStatusText');
             const alerts = db.securityAlerts || [];
             if (alerts.length === 0) {
+                if (statusEl) statusEl.textContent = 'แสดงรายการล่าสุดสูงสุด 20 รายการ (รายการที่จัดการแล้วจะเคลียร์อัตโนมัติพร้อมใบลาที่เก่าเกิน 3 ปี)';
                 tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-500">ไม่มีรายการแจ้งเตือนความปลอดภัย</td></tr>`;
                 return;
             }
 
-            tbody.innerHTML = alerts.map(a => {
+            const visibleAlerts = [...alerts]
+                .sort((a, b) => (Boolean(a.resolved) !== Boolean(b.resolved) ? (a.resolved ? 1 : -1) : toMillis(b.timestamp) - toMillis(a.timestamp)))
+                .slice(0, 20);
+            if (statusEl) {
+                statusEl.textContent = `แสดง ${visibleAlerts.length} จาก ${alerts.length} รายการ (สูงสุด 20 รายการ • รายการที่จัดการแล้วจะเคลียร์อัตโนมัติพร้อมใบลาที่เก่าเกิน 3 ปี)`;
+            }
+
+            tbody.innerHTML = visibleAlerts.map(a => {
                 const dt = formatDateTimeTH(a.timestamp, true) + ' น.';
                 const typeBadge = a.type === 'lockout'
                     ? `<span class="bg-rose-100 text-rose-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-rose-200">🔒 ล็อค Login (ผิด 5 ครั้ง)</span>`
                     : (a.type === 'untrusted_action'
                         ? `<span class="bg-orange-100 text-orange-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-orange-200">🚨 ทำรายการผ่านลิงก์/ไม่จำเครื่อง</span>`
-                        : `<span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-amber-200">🔑 ลืมการเข้าใช้งาน</span>`);
+                        : (a.type === 'special_mql_note'
+                            ? `<span class="bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-md text-xs font-bold border border-amber-300">📝 กรณีพิเศษ (เกิน MQL)</span>`
+                            : `<span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-amber-200">🔑 ลืมการเข้าใช้งาน</span>`));
 
                 const statusBadge = a.resolved
                     ? `<span class="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-md text-xs font-bold">จัดการแล้ว</span>`
@@ -7373,10 +7192,14 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 }
                 let actionBtns = '';
                 if (!a.resolved) {
-                    if (targetUser && targetUser.role !== 'admin') {
-                        actionBtns += `<button onclick="openAdminResetPassModal('${targetUser.id}', '${a.id}')" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition mr-1">🔑 รีเซ็ตรหัสผ่าน</button>`;
+                    if (a.type === 'special_mql_note') {
+                        actionBtns += `<button onclick="LMS_ACCESS.ackAndOpenMqlModal('${a.id}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-sm">✓ รับทราบ & เพิ่ม MQL</button>`;
+                    } else {
+                        if (targetUser && targetUser.role !== 'admin') {
+                            actionBtns += `<button onclick="openAdminResetPassModal('${targetUser.id}', '${a.id}')" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition mr-1">🔑 รีเซ็ตรหัสผ่าน</button>`;
+                        }
+                        actionBtns += `<button onclick="markAlertResolved('${a.id}')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold transition">✓ รับทราบ</button>`;
                     }
-                    actionBtns += `<button onclick="markAlertResolved('${a.id}')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold transition">✓ รับทราบ</button>`;
                 } else {
                     actionBtns = `<span class="text-xs text-slate-400">-</span>`;
                 }
@@ -7493,6 +7316,13 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
         async function toggleLeaveStatusAdmin(id) {
             const l = db.leaves.find(x => x.id === id);
             if (!l) return;
+            const isAdmin = currentUser && currentUser.role === 'admin';
+            const isDept = window.LMS_ACCESS && LMS_ACCESS.isDeptHeadActive();
+            if (!isAdmin && !isDept) return;
+            if (isDept && l.userId === currentUser.id) {
+                showToast('หัวหน้าแผนกไม่สามารถอนุมัติหรือยกเลิกอนุมัติใบลาของตนเองได้ กรุณาให้ Admin ดำเนินการ', 'error');
+                return;
+            }
 
             if (l.status === 'pending') {
 		if (l.date > getLocalDateStr()) {
@@ -7720,9 +7550,13 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 const sBadge = req.status === 'pending'
                     ? `<span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-amber-200">รออนุมัติ</span>`
                     : `<span class="bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-md text-xs font-bold border border-emerald-200">อนุมัติแล้ว</span>`;
-                const adminToggleBtn = req.status === 'pending'
-                    ? `<button onclick="toggleLeaveStatusAdmin('${req.id}')" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold transition border border-emerald-200 whitespace-nowrap">✅ อนุมัติ</button>`
-                    : `<button onclick="toggleLeaveStatusAdmin('${req.id}')" class="px-2.5 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg text-xs font-bold transition border border-amber-200 whitespace-nowrap">⏳ ยกเลิกอนุมัติ</button>`;
+                const isDeptView = window.LMS_ACCESS && LMS_ACCESS.isDeptHeadActive();
+                const isOwnLeave = req.userId === currentUser.id;
+                const adminToggleBtn = (isDeptView && isOwnLeave)
+                    ? `<span class="px-2 py-1 bg-slate-100 text-slate-500 rounded-lg text-[11px] font-semibold border border-slate-200 whitespace-nowrap">🔒 บัญชีตนเอง (รอ Admin)</span>`
+                    : (req.status === 'pending'
+                        ? `<button onclick="toggleLeaveStatusAdmin('${req.id}')" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold transition border border-emerald-200 whitespace-nowrap">✅ อนุมัติ</button>`
+                        : `<button onclick="toggleLeaveStatusAdmin('${req.id}')" class="px-2.5 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg text-xs font-bold transition border border-amber-200 whitespace-nowrap">⏳ ยกเลิกอนุมัติ</button>`);
 
                 return `
                     <tr class="hover:bg-slate-50 transition border-b border-slate-100">
@@ -7734,9 +7568,9 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                         </td>
                         <td class="p-3.5 whitespace-nowrap">${sBadge}</td>
                         <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
-                            <button onclick="openEditLeaveModal('${req.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-xs font-bold transition border border-blue-200 whitespace-nowrap">✏️ แก้ไข</button>
+                            ${isDeptView ? '' : `<button onclick="openEditLeaveModal('${req.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-xs font-bold transition border border-blue-200 whitespace-nowrap">✏️ แก้ไข</button>`}
                             ${adminToggleBtn}
-                            <button onclick="confirmCancelLeave('${req.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg text-xs font-bold transition border border-rose-200 whitespace-nowrap">🗑️ ลบ</button>
+                            ${isDeptView ? '' : `<button onclick="confirmCancelLeave('${req.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg text-xs font-bold transition border border-rose-200 whitespace-nowrap">🗑️ ลบ</button>`}
                         </td>
                     </tr>
                 `;
@@ -7814,7 +7648,19 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 const totalInMonth = getUserMonthlyUsed(u.id, currMonthStr);
                 const monthlyLabel = userMaxMonthly !== null ? `${totalInMonth} / ${userMaxMonthly}` : `${totalInMonth} / ไม่จำกัด`;
                 const monthlyColor = (userMaxMonthly !== null && totalInMonth >= userMaxMonthly) ? 'text-rose-600 font-bold' : 'text-teal-700 font-semibold';
-                
+                const isDeptView = window.LMS_ACCESS && LMS_ACCESS.isDeptHeadActive();
+                const noteBtn = (u.role === 'admin' || (isDeptView && u.id === currentUser.id))
+                    ? ''
+                    : `<button type="button" onclick="LMS_ACCESS.openSpecialNoteModal('${u.id}')" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition whitespace-nowrap">📝 กรณีพิเศษ</button>`;
+                const rowActions = isDeptView
+                    ? `<button onclick="openHistoryModal('${u.id}')" class="px-2.5 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-xs font-bold transition border border-indigo-200">📊 ประวัติ</button> ${noteBtn}`
+                    : `${activateBtn}
+                        <button onclick="openHistoryModal('${u.id}')" class="px-2.5 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-xs font-bold transition border border-indigo-200">📊 ประวัติ</button>
+                        ${noteBtn}
+                        ${resetPassBtn}
+                        <button onclick="editUser('${u.id}')" class="text-indigo-600 hover:text-indigo-800 p-1.5 bg-indigo-50 rounded-lg border border-indigo-100"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
+                        ${deleteBtn}`;
+
                 return `<tr class="hover:bg-slate-50 border-b border-slate-100 ${!isUserActivated(u) && u.role !== 'admin' ? 'bg-amber-50/30' : ''}">
                     <td class="p-3.5 font-semibold text-slate-900 whitespace-nowrap">${escapeHTML(u.name)} <span class="text-[11px] text-slate-400 font-normal">(@${escapeHTML(u.username)})</span></td>
                     <td class="p-3.5 text-xs text-slate-600 whitespace-nowrap">${escapeHTML(jobTitleDisplay)}</td>
@@ -7823,13 +7669,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                         <div>ปีนี้: ${totalInYear} / ${userMaxAdv}</div>
                         <div class="text-[11px] ${monthlyColor} mt-0.5">เดือนนี้: ${monthlyLabel}</div>
                     </td>
-                    <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
-                        ${activateBtn}
-                        <button onclick="openHistoryModal('${u.id}')" class="px-2.5 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-xs font-bold transition border border-indigo-200">📊 ประวัติ</button>
-                        ${resetPassBtn}
-                        <button onclick="editUser('${u.id}')" class="text-indigo-600 hover:text-indigo-800 p-1.5 bg-indigo-50 rounded-lg border border-indigo-100"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
-                        ${deleteBtn}
-                    </td>
+                    <td class="p-3.5 text-right space-x-1 whitespace-nowrap">${rowActions}</td>
                 </tr>`;
             }).join('');
         }
@@ -8646,6 +8486,8 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     if (tx.trId) {
                         if (tx.isArchive || tx.isConvert) {
                             actionCell = `<span class="text-[10px] text-slate-400 font-semibold">🔒 ล็อค</span>`;
+                        } else if (!currentUser || currentUser.role !== 'admin') {
+                            actionCell = `<span class="text-[10px] text-slate-400 font-semibold">ดูอย่างเดียว</span>`;
                         } else {
                             actionCell = `
                                 <button type="button" onclick="openEditTransferModal('${tx.trId}')" class="px-2 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-xs font-bold border border-blue-200 transition" title="แก้ไข">✏️</button>
@@ -8689,6 +8531,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             currentHistoryUserId = null;
         }
 	function openEditTransferModal(trId) {
+            if (!currentUser || currentUser.role !== 'admin') return;
             const tr = db.transfers.find(x => x.id === trId);
             if (!tr) return;
             if (tr.isArchive || String(tr.id || '').startsWith('tr_cv')) {
@@ -8799,6 +8642,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
         }
 
         function confirmDeleteTransfer(trId) {
+            if (!currentUser || currentUser.role !== 'admin') return;
             const tr = db.transfers.find(x => x.id === trId);
             if (!tr) return;
             if (tr.isArchive || String(tr.id || '').startsWith('tr_cv')) {
@@ -9120,14 +8964,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 
         // Admin: Settings
         function loadSettings() { 
-            const editor = document.getElementById('settingAnnouncementEditor');
-            if (editor) {
-                editor.innerHTML = sanitizeAnnouncementHTML(db.settings.announcement || '');
-            }
-            const pdfTitleEl = document.getElementById('settingAnnouncementPdfTitle');
-            const pdfUrlEl = document.getElementById('settingAnnouncementPdfUrl');
-            if (pdfTitleEl) pdfTitleEl.value = db.settings.announcementPdfTitle || '';
-            if (pdfUrlEl) pdfUrlEl.value = db.settings.announcementPdfUrl || '';
+            if (window.LMS_ANNOUNCEMENTS) LMS_ANNOUNCEMENTS.mountSettings();
             document.getElementById('settingMaxAdvanceYears').value = db.settings.maxAdvanceYears || 2;
             document.getElementById('settingMaxDays').value = db.settings.maxAdvanceDays || 60; 
 	    const defMonthlyEl = document.getElementById('settingDefaultMaxMonthlyDays');
@@ -9159,6 +8996,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             document.getElementById('monthlyQuotaSelectMonth').value = `${nowM.getFullYear()}-${String(nowM.getMonth() + 1).padStart(2, '0')}`;
             renderMonthlyQuotaList();
 	    loadAdminOperatorsSettings();
+	    if (window.LMS_ACCESS) LMS_ACCESS.loadDeptHeadSettings();
         }
 
         async function saveMaxAdvanceYears() {
@@ -9373,8 +9211,17 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     }
 
                     ProcessProgress.update(80, 'กำลังรวมแพ็กเกจและสร้างไฟล์ .json...');
+                    const boardMeta = {};
+                    if (window.LMS_ANNOUNCEMENTS) {
+                        if (LMS_ANNOUNCEMENTS.docs.holiday) boardMeta.board_holiday = LMS_ANNOUNCEMENTS.docs.holiday;
+                        if (LMS_ANNOUNCEMENTS.docs.staffing) boardMeta.board_staffing = LMS_ANNOUNCEMENTS.docs.staffing;
+                        if (LMS_ANNOUNCEMENTS.docs.assign) boardMeta.board_assign = LMS_ANNOUNCEMENTS.docs.assign;
+                        if (LMS_ANNOUNCEMENTS.docs.roster) boardMeta.board_roster = LMS_ANNOUNCEMENTS.docs.roster;
+                        boardMeta.board_scheduler_access = { schedulerIds: LMS_ANNOUNCEMENTS.schedulerIds || [] };
+                    }
                     const exportPayload = {
                         ...db,
+                        boardMeta,
                         pets: petsList,
                         worldMarket: worldMarketList
                     };
@@ -9514,6 +9361,13 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                                     ops.push({ ref: fs.collection('world_market').doc(String(docId)), data: cleanObj(wDoc) });
                                 });
                             }
+                            if (importedDB.boardMeta && typeof importedDB.boardMeta === 'object') {
+                                Object.entries(importedDB.boardMeta).forEach(([docId, docData]) => {
+                                    if (docId.startsWith('board_') && docData && typeof docData === 'object') {
+                                        ops.push({ ref: fs.collection(COL.META).doc(String(docId)), data: cleanObj(docData) });
+                                    }
+                                });
+                            }
                             if (importedDB.settings) {
                                 const publicSettings = { ...importedDB.settings };
                                 if (Array.isArray(publicSettings.adminOperators)) {
@@ -9522,7 +9376,14 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                                         data: cleanObj({ adminOperators: publicSettings.adminOperators })
                                     });
                                 }
+                                if (importedDB.settings.deptHead !== undefined) {
+                                    ops.push({
+                                        ref: fs.collection(COL.META).doc('dept_security'),
+                                        data: cleanObj({ deptHead: importedDB.settings.deptHead || null })
+                                    });
+                                }
                                 delete publicSettings.adminOperators;
+                                delete publicSettings.deptHead;
                                 publicSettings.cacheEpoch = Date.now();
                                 ops.push({ ref: fs.collection(COL.META).doc('settings'), data: cleanObj(publicSettings) });
                             }
@@ -9834,6 +9695,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 const d = getSystemDateObj();
                 monthEl.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
             }
+            if (window.LMS_ANALYTICS) LMS_ANALYTICS.mount();
         }
 
         function previewReport() {
@@ -10147,158 +10009,6 @@ ${pagesHtml.join('')}
 </html>`);
             printWin.document.close();
         }
-	// Admin: Leave Analytics & Quota Recommendation
-        function analyzeLeaveStats() {
-            const jobFilter = document.getElementById('analyticsJobFilter').value;
-            const yearsBack = Number(document.getElementById('analyticsRangeFilter').value) || 3;
-
-            const cutoffDate = getSystemDateObj();
-            cutoffDate.setFullYear(cutoffDate.getFullYear() - yearsBack);
-            const cutoffStr = getLocalDateStr(cutoffDate);
-            const todayStr = getLocalDateStr();
-
-            const targetUsers = db.users.filter(u =>
-                u.role !== 'admin' && isUserActivated(u) && (jobFilter === 'ALL' || u.jobTitle === jobFilter)
-            );
-            const targetUserIds = new Set(targetUsers.map(u => u.id));
-
-            const approvedLeaves = db.leaves.filter(l =>
-                l.status === 'approved' &&
-                targetUserIds.has(l.userId) &&
-                l.date >= cutoffStr &&
-                l.date <= todayStr
-            );
-
-            const resultArea = document.getElementById('analyticsResultArea');
-            if (targetUsers.length === 0 || approvedLeaves.length === 0) {
-                showToast('ยังไม่มีข้อมูลการลาที่อนุมัติแล้วเพียงพอสำหรับการวิเคราะห์', 'warning');
-                resultArea.classList.add('hidden');
-                return;
-            }
-
-            // คำนวณจำนวนปีที่มีข้อมูลจริง (ป้องกันการหารเกินจริงหากเพิ่งเริ่มใช้ระบบ)
-            const sortedDates = approvedLeaves.map(l => l.date).sort();
-            const firstDate = new Date(sortedDates[0]);
-            const spanDays = Math.max(30, (getSystemNow() - firstDate.getTime()) / (1000 * 60 * 60 * 24));
-            const effectiveYears = Math.min(yearsBack, Math.max(1, spanDays / 365));
-
-            // 1. ยอดวันลาเฉลี่ยต่อปีของแต่ละคน -> หา Median & P80
-            const perUserAnnual = targetUsers.map(u => {
-                const total = approvedLeaves
-                    .filter(l => l.userId === u.id)
-                    .reduce((s, l) => s + Number(l.amount), 0);
-                return total / effectiveYears;
-            }).sort((a, b) => a - b);
-
-            const getPercentile = (arr, p) => {
-                if (arr.length === 0) return 0;
-                const pos = (arr.length - 1) * p;
-                const base = Math.floor(pos);
-                const rest = pos - base;
-                return arr[base + 1] !== undefined
-                    ? arr[base] + rest * (arr[base + 1] - arr[base])
-                    : arr[base];
-            };
-
-            const medianAnnual = getPercentile(perUserAnnual, 0.5);
-            const p80Annual = getPercentile(perUserAnnual, 0.8);
-            const recYearlyQuota = Math.max(10, Math.ceil(p80Annual * 2) / 2); // ปัดขึ้นทีละ 0.5 วัน
-
-            // 2. ความหนาแน่นรายเดือน (0-11)
-            const monthNames = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-            const monthlyTotals = Array(12).fill(0);
-            const weekdayNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
-            const weekdayTotals = Array(7).fill(0);
-
-            approvedLeaves.forEach(l => {
-                const parts = l.date.split('-').map(Number);
-                if (parts.length === 3) {
-                    monthlyTotals[parts[1] - 1] += Number(l.amount);
-                    const dow = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
-                    weekdayTotals[dow] += Number(l.amount);
-                }
-            });
-
-            const monthlyAvgPerYear = monthlyTotals.map(v => v / effectiveYears);
-            const maxMonthVal = Math.max(...monthlyAvgPerYear, 1);
-            const rankedMonths = monthlyAvgPerYear
-                .map((val, idx) => ({ idx, name: monthNames[idx], val }))
-                .sort((a, b) => b.val - a.val);
-
-            const peakMonths = rankedMonths.slice(0, 3).filter(m => m.val > 0);
-            const peakText = peakMonths.map(m => m.name).join(', ') || '-';
-
-            // แนะนำโควต้าต่อเดือน (เฉลี่ยต่อคนในเดือนปกติ vs เดือนพีค)
-            const avgPerUserPerMonth = (p80Annual / 12);
-            const recNormalMonth = Math.max(2, Math.ceil(avgPerUserPerMonth * 1.5 * 2) / 2);
-            const recPeakMonth = Math.max(1.5, Math.ceil(avgPerUserPerMonth * 1.1 * 2) / 2);
-
-            // 3. แนวโน้มวันบวกสะสมคงเหลือสุทธิของกลุ่ม
-            const avgGeneralRemain = targetUsers.reduce((sum, u) => {
-                return sum + (getUserQuotaLimit(u.id, 't_general') - getUserUsedLeave(u.id, 't_general', ['approved']));
-            }, 0) / targetUsers.length;
-
-            // Render การ์ดคำแนะนำ 3 ช่อง
-            document.getElementById('analyticsRecommendCards').innerHTML = `
-                <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200">
-                    <p class="text-xs font-bold text-indigo-700">แนะนำโควต้าสูงสุดต่อปี (อิงค่า P80)</p>
-                    <p class="text-2xl font-extrabold text-indigo-950 mt-1">${recYearlyQuota} <span class="text-sm font-medium">วัน/ปี</span></p>
-                    <p class="text-[11px] text-indigo-700 mt-1">ค่ากลาง (Median): ${medianAnnual.toFixed(1)} วัน | P80: ${p80Annual.toFixed(1)} วัน</p>
-                </div>
-                <div class="p-4 rounded-2xl bg-teal-50 border border-teal-200">
-                    <p class="text-xs font-bold text-teal-700">แนะนำโควต้าสูงสุดต่อเดือน</p>
-                    <p class="text-xl font-extrabold text-teal-950 mt-1">ปกติ ${recNormalMonth} วัน <span class="text-xs font-semibold text-rose-600">/ เดือนพีค ${recPeakMonth} วัน</span></p>
-                    <p class="text-[11px] text-teal-700 mt-1">เดือนที่ลาหนาแน่นสุด: <strong>${peakText}</strong></p>
-                </div>
-                <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
-                    <p class="text-xs font-bold text-amber-800">ฐานข้อมูลที่ใช้คำนวณ</p>
-                    <p class="text-2xl font-extrabold text-amber-950 mt-1">${approvedLeaves.length} <span class="text-sm font-medium">รายการ</span></p>
-                    <p class="text-[11px] text-amber-800 mt-1">พนักงาน ${targetUsers.length} คน (ช่วงข้อมูล ~${effectiveYears.toFixed(1)} ปี)</p>
-                </div>
-            `;
-
-            // Render กราฟแท่งรายเดือน
-            document.getElementById('analyticsMonthlyChart').innerHTML = monthlyAvgPerYear.map((val, idx) => {
-                const pct = Math.round((val / maxMonthVal) * 100);
-                const isPeak = peakMonths.some(p => p.idx === idx);
-                const barColor = isPeak ? 'bg-rose-500' : 'bg-indigo-500';
-                return `
-                    <div class="flex items-center gap-2 text-xs">
-                        <span class="w-10 font-bold text-slate-700">${monthNames[idx]}</span>
-                        <div class="flex-1 bg-slate-200 rounded-full h-3 overflow-hidden">
-                            <div class="${barColor} h-3 rounded-full transition-all" style="width: ${pct}%"></div>
-                        </div>
-                        <span class="w-14 text-right font-semibold ${isPeak ? 'text-rose-600' : 'text-slate-600'}">${val.toFixed(1)} วัน</span>
-                    </div>
-                `;
-            }).join('');
-
-            // Render กราฟแท่งวันในสัปดาห์ (จันทร์-เสาร์ เฉลี่ยต่อปี)
-            const weekdayAvgPerYear = weekdayTotals.map(v => v / effectiveYears);
-            const maxDowVal = Math.max(...weekdayAvgPerYear.slice(1), 1);
-            document.getElementById('analyticsWeekdayChart').innerHTML = [1, 2, 3, 4, 5, 6].map(dIdx => {
-                const val = weekdayAvgPerYear[dIdx];
-                const pct = Math.round((val / maxDowVal) * 100);
-                return `
-                    <div class="flex items-center gap-2 text-xs">
-                        <span class="w-14 font-bold text-slate-700">${weekdayNames[dIdx]}</span>
-                        <div class="flex-1 bg-slate-200 rounded-full h-3 overflow-hidden">
-                            <div class="bg-teal-500 h-3 rounded-full transition-all" style="width: ${pct}%"></div>
-                        </div>
-                        <span class="w-14 text-right font-semibold text-slate-600">${val.toFixed(1)} วัน</span>
-                    </div>
-                `;
-            }).join('');
-
-            // สรุปแนวโน้มวันบวกสะสม
-            let accAdvice = avgGeneralRemain > 15
-                ? `⚠️ <strong>วันบวกสะสมคงเหลือเฉลี่ยสูง (${avgGeneralRemain.toFixed(1)} วัน/คน):</strong> เพดานโควต้าปัจจุบันอาจตึงเกินไป แนะนำขยายโควต้าต่อเดือนในเดือนที่คนลาน้อยเพื่อช่วยระบายยอดสะสม`
-                : `✅ <strong>วันบวกสะสมคงเหลือเฉลี่ยอยู่ในเกณฑ์สมดุล (${avgGeneralRemain.toFixed(1)} วัน/คน):</strong> อัตราการใช้สิทธิ์สอดคล้องกับโควต้าปัจจุบัน`;
-            document.getElementById('analyticsAccumulationBox').innerHTML = accAdvice;
-
-            resultArea.classList.remove('hidden');
-        }
-
         // Sync APP_VERSION to Title & UI
         document.title = `ระบบบันทึกการลางาน - Advanced LMS (Firebase Real-time v${APP_VERSION} Quota & Governance Upgrade)`;
         document.querySelectorAll('.app-version-text').forEach(el => el.textContent = APP_VERSION);
@@ -10822,6 +10532,9 @@ ${pagesHtml.join('')}
 <script src="./xray-world.js?v=5"></script>
 <script src="./lms-qa.js?v=5"></script>
 <script src="./lms-ebook.js?v=4"></script>
+<script src="./lms-analytics.js?v=4"></script>
+<script src="./lms-access.js?v=2"></script>
+<script src="./lms-announcements.js?v=3"></script>
 
 <script>
   if ('serviceWorker' in navigator) {
