@@ -121,6 +121,10 @@ window.LMS_QA = {
         if (typeof XrayBrain === 'undefined') missingScripts.push('xray-brain.js');
         if (typeof XrayWorld === 'undefined') missingScripts.push('xray-world.js');
         if (typeof LMS_EBOOK === 'undefined') missingScripts.push('lms-ebook.js');
+        if (typeof LMS_ANALYTICS === 'undefined') missingScripts.push('lms-analytics.js');
+        if (typeof LMS_ACCESS === 'undefined') missingScripts.push('lms-access.js');
+        if (typeof LMS_ANNOUNCEMENTS === 'undefined') missingScripts.push('lms-announcements.js');
+
 
         const hasDeltaSync = typeof DeltaCache !== 'undefined' && Boolean(window.indexedDB);
         const curEpoch = db.settings.cacheEpoch || 1;
@@ -162,7 +166,7 @@ window.LMS_QA = {
             {
                 status: missingScripts.length === 0 ? 'pass' : 'fail',
                 title: 'ความสมบูรณ์ของสคริปต์เสริม (Script Health)',
-                detail: missingScripts.length === 0 ? 'โหลดครบทั้ง 5 โมดูล (NLP, Pet, Brain, World, eBook)' : `โหลดไม่สำเร็จ: ${missingScripts.join(', ')}`,
+                detail: missingScripts.length === 0 ? 'โหลดครบทั้ง 8 โมดูล (NLP, Pet, Brain, World, eBook, Analytics, Access, Announcements)' : `โหลดไม่สำเร็จ: ${missingScripts.join(', ')}`,
                 actionHtml: missingScripts.length === 0 ? '' : `<button type="button" onclick="location.reload()" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold">🔄 รีเฟรช</button>`
             },
             {
@@ -736,7 +740,10 @@ window.LMS_QA = {
                 '[UPGRADE] เพิ่มระบบถ่ายรูป/เลือกรูปอัปเดตตารางเวรจากในแอปโดยตรง พร้อมย่อขนาดและโหมดปรับภาพ (สีคมชัด / สีเดิม) ส่งบันทึกทับไฟล์รายเดือนใน Google Drive ผ่าน Apps Script (Drive API v3)',
                 '[UPGRADE] อัปเกรดระบบแจ้งเตือนปุ่มประกาศให้ตรวจจับเวลาอัปเดต "ตารางเวร" ร่วมกับข้อความประกาศ (ขึ้นจุดแดงกระพริบโดยไม่เด้ง Popup รบกวน) พร้อมรองรับ PWA App Badge บนไอคอนแอปมือถือ และล้างสถานะเมื่อกดรับทราบ',
                 '[SECURITY] แยกสิทธิ์จัดการประกาศ 4 ระดับ (Admin, หัวหน้าแผนก, ผู้จัดเวรแบบติ๊กเลือกบัญชีไม่ต้องใช้ PIN และ User ที่เปิดใช้งานแล้วสามารถถ่ายรูปอัปเดตตารางเวรได้แต่ลบไม่ได้) พร้อมบันทึกประวัติลง System Logs',
-                '[ADMIN] เพิ่มกล่องตั้งค่าลิงก์โฟลเดอร์ Google Drive 4 หมวด และตั้งค่า Apps Script Web App (URL / Secret Token) ในหน้าตั้งค่าระบบ'
+                '[ADMIN] เพิ่มกล่องตั้งค่าลิงก์โฟลเดอร์ Google Drive 4 หมวด และตั้งค่า Apps Script Web App (URL / Secret Token) ในหน้าตั้งค่าระบบ',
+                '[UPGRADE] เพิ่มประวัติการเปลี่ยนแปลงวันลารายวัน (จอง/แก้ไข/ลบ/อนุมัติ) ในหน้าต่างปฏิทินสำหรับ Admin พร้อมป้าย 📝 แจ้งเตือนบนปฏิทิน และปุ่มกรองด่วนใน System Logs',
+                '[UPGRADE] เพิ่มระบบเก็บคลังประวัติการลา (>30 วัน) ลง IndexedDB (LEAVE_LOGS_ARCHIVE_KEY) รองรับการดูย้อนหลัง 0 Cloud Read และแนบออกพร้อมไฟล์ Backup JSON สำหรับ Sandbox Offline',
+                '[UPGRADE] เพิ่มระบบ Lifecycle Auto-Retention สำหรับ System Logs (retainUntil): ป้องกันการลบ Log ใบลาในอนาคต, เก็บย้อนหลัง 6 เดือนหลังวันลาจริงหรือหลังวันยกเลิก และกวาดล้างอัตโนมัติใน Cloud Housekeeping พร้อมรองรับการอัปเกรด Log เก่า'
             ]
         },
         {
@@ -912,7 +919,7 @@ window.LMS_QA = {
             '[4] ประวัติการอัปเกรดและแก้ไขบั๊ก (UPGRADES & BUG FIXES)',
             ...changelogLines,
             '----------------------------------------------------',
-            '[5] ตารางเปรียบเทียบผลลัพธ์การอัปเกรด (v1.6.1 -> v1.6.4)',
+            '[5] ตารางเปรียบเทียบผลลัพธ์การอัปเกรด (v1.6.1 -> v1.6.5)',
             '- ปริมาณ Cloud Reads : เดิม ~23K-34K/วัน (เสี่ยงเต็ม 50K) -> ใหม่ ~2K-5K/วัน (ลดลง ~90-95%)',
             '- ความเร็วโหลดปฏิทิน  : เดิม 1-3 วินาที (รอโหลด Cloud)  -> ใหม่ < 0.1 วินาที (อ่านจาก IndexedDB ทันที)',
             '- รูปแบบการลบข้อมูล  : เดิม Hard Delete                 -> ใหม่ Soft Delete + ลบถาวรอัตโนมัติใน 30 วัน',
@@ -926,6 +933,8 @@ window.LMS_QA = {
             '- สิทธิ์ผู้ดูแลระบบ     : รองรับรหัสผ่านชั้นที่ 2 (Admin Operators) และบันทึกประวัติ Before -> After ลง System Logs',
             '- นโยบายกวาดข้อมูลอัตโนมัติ (Auto-Housekeeping):',
             '  * ใบลาเก่าเกิน 3 ปี      : รวบยอดหักสะสมเก็บไว้ (Auto-Archive) แล้วลบใบลาเก่าออก',
+            '  * System Logs          : เก็บ 6 เดือนหลังวันลาจริง/วันลบ (ห้ามลบใบลาอนาคต) กวาดอัตโนมัติตาม retainUntil',
+            '  * เอกสาร Soft Delete   : เก็บย้อนหลัง 30 วัน (เกินกำหนดลบทิ้งถาวรเพื่อคืนพื้นที่)',
             '  * Logs & Soft Delete   : เก็บย้อนหลัง 30 วัน (เกินกำหนดลบทิ้งถาวรเพื่อคืนพื้นที่)',
             '  * แชทกลุ่ม / Assign     : แชทกลุ่มเก็บ 15 วัน | ตาราง Assignment ประจำวันเก็บ 7 วัน',
             '  * ประวัติเพดานโควต้า    : รายเดือนเก็บย้อนหลัง 3 เดือน | รายปีตัดรอบทุกวันที่ 16 ม.ค.',

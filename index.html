@@ -2543,7 +2543,15 @@
             const safeDay = Math.min(baseDate.getDate(), lastDayOfTargetMonth);
             return getLocalDateStr(new Date(targetYear, targetMonth, safeDay));
         }
-
+	function addMonthsToDateStr(dateStr, monthsToAdd) {
+            const parts = String(dateStr || getLocalDateStr()).split('-').map(Number);
+            if (parts.length !== 3) return getLocalDateStr();
+            const targetYear = parts[0];
+            const targetMonth = (parts[1] - 1) + monthsToAdd;
+            const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+            const safeDay = Math.min(parts[2], lastDay);
+            return getLocalDateStr(new Date(targetYear, targetMonth, safeDay));
+        }
         // --- THAI BUDDHIST ERA (พ.ศ.) DATE & TIME UTILS --- //
         // --- INTERNAL MONOTONIC CLOCK & THAI TIMEZONE (Asia/Bangkok) --- //
         const SERVER_OFFSET_KEY = 'lms_server_time_offset_ms';
@@ -2838,7 +2846,13 @@
                     const idb = await this._open();
                     await new Promise((resolve) => {
                         const tx = idb.transaction(DELTA_IDB_STORE, 'readwrite');
-                        tx.objectStore(DELTA_IDB_STORE).clear();
+                        const store = tx.objectStore(DELTA_IDB_STORE);
+                        const keysReq = store.getAllKeys();
+                        keysReq.onsuccess = () => {
+                            (keysReq.result || []).forEach(k => {
+                                if (String(k).startsWith('delta_')) store.delete(k);
+                            });
+                        };
                         tx.oncomplete = () => resolve(true);
                         tx.onerror = () => resolve(false);
                     });
@@ -3640,6 +3654,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                                 fs.collection(COL.LOGS).orderBy('timestamp', 'desc').limit(MAX_LOGS_COUNT).onSnapshot((snapshot) => {
                                     const cutoff = getSystemNow() - LOG_RETENTION_MS;
                                     db.logs = snapshot.docs.map(d => d.data()).filter(l => toMillis(l.timestamp) >= cutoff);
+				    syncNewLeaveLogsToArchive(db.logs);
                                     if (currentUser && !document.getElementById('adminView').classList.contains('hidden') && currentAdminTab === 'logs') {
                                         loadLogs();
                                     }
@@ -3700,9 +3715,16 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 activeListeners.push(
                     fs.collection(COL.LOGS).orderBy('timestamp', 'desc').limit(MAX_LOGS_COUNT).onSnapshot((snapshot) => {
                         const cutoff = getSystemNow() - LOG_RETENTION_MS;
-                        db.logs = snapshot.docs.map(doc => doc.data()).filter(l => toMillis(l.timestamp) >= cutoff);
-                        if (currentUser && !document.getElementById('adminView').classList.contains('hidden') && currentAdminTab === 'logs') {
-                            loadLogs();
+                        db.logs = snapshot.docs.map(d => d.data()).filter(l => toMillis(l.timestamp) >= cutoff);
+                        syncNewLeaveLogsToArchive(db.logs);
+                        if (currentUser) {
+                            renderCalendar();
+                            if (!document.getElementById('dateModal').classList.contains('hidden') && selectedDateStr && dateHistoryCloudCache === null) {
+                                renderDateHistory(selectedDateStr);
+                            }
+                            if (!document.getElementById('adminView').classList.contains('hidden') && currentAdminTab === 'logs') {
+                                loadLogs();
+                            }
                         }
                     })
                 );
@@ -3959,8 +3981,32 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             } catch (err) {
                 console.warn('Security Alerts Housekeeping Error:', err?.code || err?.message);
             }
+            // 7. Clean expired System Logs (Lifecycle Auto-Retention: ลบเฉพาะรายการที่ retainUntil < วันนี้)
+            try {
+                const todayStr = getLocalDateStr();
+                const expiredLogsSnap = await withFsTimeout(
+                    fs.collection(COL.LOGS).where('retainUntil', '<', todayStr).get(),
+                    15000
+                );
 
-            // 7. Auto Weekly Backup & PM Report ส่งเข้า Gmail (ทุกสัปดาห์เมื่อ Admin ล็อกอิน)
+                const expiredDocs = expiredLogsSnap.docs.filter(doc => {
+                    const r = doc.data()?.retainUntil;
+                    return typeof r === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r) && r < todayStr;
+                });
+
+                if (expiredDocs.length > 0) {
+                    const chunkSize = 450;
+                    for (let i = 0; i < expiredDocs.length; i += chunkSize) {
+                        const batch = fs.batch();
+                        expiredDocs.slice(i, i + chunkSize).forEach(doc => batch.delete(doc.ref));
+                        await withFsTimeout(batch.commit(), 15000);
+                    }
+                    addLog(`[AUTO-CLEANUP] ลบ System Logs ที่ครบกำหนดเก็บรักษา (6 เดือน) จำนวน ${expiredDocs.length} รายการ`, 'memo');
+                }
+            } catch (err) {
+                console.warn('System Logs Housekeeping Error:', err?.code || err?.message);
+            }
+            // 8. Auto Weekly Backup & PM Report ส่งเข้า Gmail (ทุกสัปดาห์เมื่อ Admin ล็อกอิน)
             await runWeeklyAutoBackupAndPM(false);
         }
 
@@ -4138,6 +4184,14 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             }
             const logObj = { id: generateId('log'), timestamp: firebase.firestore.FieldValue.serverTimestamp(), action: actionStr, user: actorName, type };
             if (meta && typeof meta === 'object') Object.assign(logObj, meta);
+            if (!logObj.retainUntil) {
+                const todayStr = getLocalDateStr();
+                if (logObj.targetDate && logObj.leaveEvent && logObj.leaveEvent !== 'delete') {
+                    logObj.retainUntil = addMonthsToDateStr(logObj.targetDate, 6);
+                } else {
+                    logObj.retainUntil = addMonthsToDateStr(todayStr, 6);
+                }
+            }
             return fsSet(COL.LOGS, logObj.id, logObj, true).catch(err => console.warn('Log write skipped:', err?.code || err?.message));
         }
 
@@ -7131,7 +7185,33 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                         const delTypeTH = leave.typeId === 't_general' ? 'วันบวกสะสม' : (leave.typeId === 't_annual' ? 'วันลาพักร้อน' : (db.leaveTypes.find(t => t.id === leave.typeId)?.name || leave.typeId));
                         const delStatusTH = leave.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ';
                         addLog(`ลบการลาของ ${leave.userName} วันที่ ${formatDateStr(leave.date)} (${delTypeTH} ${getLeaveAmountTag(leave.date, leave.amount)} วัน, สถานะเดิม: ${delStatusTH})`, 'memo', { targetDate: leave.date, leaveEvent: 'delete' });
-                        showToast('ลบรายการสำเร็จ');
+                        if (leave.date > getLocalDateStr()) {
+                            const newRetainUntil = addMonthsToDateStr(getLocalDateStr(), 6);
+                            const thDate = formatDateStr(leave.date);
+                            const matchEditOrStatus = `ของ ${leave.userName} วันที่ ${thDate}`;
+                            const matchBook = `ให้ ${leave.userName} (`;
+
+                            fs.collection(COL.LOGS).where('targetDate', '==', leave.date).get().then(snap => {
+                                const batch = fs.batch();
+                                let count = 0;
+                                snap.docs.forEach(doc => {
+                                    const d = doc.data();
+                                    if (!d || d.leaveEvent === 'delete') return;
+                                    const isSameOwner =
+                                        (d.targetUserId && d.targetUserId === leave.userId) ||
+                                        (d.action && (
+                                            d.action.includes(matchEditOrStatus) ||
+                                            (d.action.includes(matchBook) && d.action.includes(`วันที่ ${thDate}`))
+                                        ));
+                                    if (isSameOwner && (!d.retainUntil || d.retainUntil > newRetainUntil)) {
+                                        batch.update(doc.ref, { retainUntil: newRetainUntil });
+                                        count++;
+                                    }
+                                });
+                                if (count > 0) return withFsTimeout(batch.commit(), 15000);
+                            }).catch(err => console.warn('RetainUntil update skipped:', err?.code || err?.message));
+                        }
+			showToast('ลบรายการสำเร็จ');
                         
                         if (document.getElementById('adminView').classList.contains('hidden')) {
                             closeDateModal();
@@ -9249,6 +9329,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     }
 
                     ProcessProgress.update(80, 'กำลังรวมแพ็กเกจและสร้างไฟล์ .json...');
+		    const leaveLogsArchive = await DeltaCache.get(LEAVE_LOGS_ARCHIVE_KEY);
+                    const archivedLeaveLogs = (leaveLogsArchive && Array.isArray(leaveLogsArchive.items))
+                        ? leaveLogsArchive.items
+                        : [];
                     const boardMeta = {};
                     if (window.LMS_ANNOUNCEMENTS) {
                         if (LMS_ANNOUNCEMENTS.docs.holiday) boardMeta.board_holiday = LMS_ANNOUNCEMENTS.docs.holiday;
@@ -9259,6 +9343,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     }
                     const exportPayload = {
                         ...db,
+			leaveLogsArchive: archivedLeaveLogs,
                         boardMeta,
                         pets: petsList,
                         worldMarket: worldMarketList
@@ -9437,6 +9522,12 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                                 const doneCount = Math.min(i + chunkSize, ops.length);
                                 const pct = 20 + Math.round((doneCount / totalOps) * 75);
                                 ProcessProgress.update(pct, `กำลังอัปโหลดขึ้น Cloud (${doneCount} / ${ops.length} รายการ)...`);
+                            }
+			    if (Array.isArray(importedDB.leaveLogsArchive) && importedDB.leaveLogsArchive.length > 0) {
+                                await DeltaCache.set(LEAVE_LOGS_ARCHIVE_KEY, {
+                                    updatedAt: getSystemNow(),
+                                    items: importedDB.leaveLogsArchive
+                                });
                             }
                             if (window.XrayAssistant) {
                                 XrayAssistant._friendsListCache = { ts: 0, list: [] };
@@ -9637,7 +9728,40 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
         }
 
         const LEAVE_LOGS_ARCHIVE_KEY = 'lms_leave_logs_archive_v1';
+	async function syncNewLeaveLogsToArchive(liveLogs) {
+            if (!currentUser || currentUser.role !== 'admin' || !Array.isArray(liveLogs) || liveLogs.length === 0) return;
+            try {
+                const archive = await DeltaCache.get(LEAVE_LOGS_ARCHIVE_KEY);
+                // ทำเฉพาะเมื่อเครื่องนี้เคยสร้างฐานข้อมูล Archive ไว้แล้ว
+                if (!archive || !Array.isArray(archive.items)) return;
 
+                const existingMap = new Map(archive.items.map(item => [item.id, item]));
+                let hasNew = false;
+
+                liveLogs.forEach(l => {
+                    if (!l || !l.id || !l.targetDate || !l.leaveEvent) return;
+                    if (!existingMap.has(l.id)) {
+                        existingMap.set(l.id, {
+                            id: l.id,
+                            timestamp: toMillis(l.timestamp),
+                            action: l.action,
+                            user: l.user || 'System',
+                            type: l.type || 'sys',
+                            targetDate: l.targetDate,
+                            leaveEvent: l.leaveEvent
+                        });
+                        hasNew = true;
+                    }
+                });
+
+                if (hasNew) {
+                    await DeltaCache.set(LEAVE_LOGS_ARCHIVE_KEY, {
+                        updatedAt: getSystemNow(),
+                        items: Array.from(existingMap.values())
+                    });
+                }
+            } catch (_) {}
+        }
         async function fetchDateHistoryFromCloud() {
             if (!currentUser || currentUser.role !== 'admin' || !selectedDateStr) return;
             const btn = document.getElementById('btnFetchDateCloudLogs');
@@ -9719,13 +9843,29 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                                             else if (d.action.includes('เปลี่ยนสถานะการลา')) leaveEvent = 'status';
                                             else if (d.action.startsWith('จอง ')) leaveEvent = 'book';
                                         }
-                                        if (leaveEvent && !d.targetDate) {
-                                            toUpdate.push({ ref: doc.ref, targetDate, leaveEvent });
-                                        }
                                     }
                                 }
 
-                                // เก็บเฉพาะ Log ที่เกี่ยวกับการลาลง IndexedDB เพื่อให้ขนาดเล็กและค้นหาไว
+                                // คำนวณ retainUntil ให้ Log เก่าที่ยังไม่มีฟิลด์นี้
+                                let retainUntil = d.retainUntil || null;
+                                if (!retainUntil) {
+                                    const logCreatedDate = getThaiDateStr(toMillis(d.timestamp));
+                                    if (targetDate && leaveEvent && leaveEvent !== 'delete') {
+                                        retainUntil = addMonthsToDateStr(targetDate, 6);
+                                    } else {
+                                        retainUntil = addMonthsToDateStr(logCreatedDate, 6);
+                                    }
+                                }
+
+                                const patch = {};
+                                if (targetDate && !d.targetDate) patch.targetDate = targetDate;
+                                if (leaveEvent && !d.leaveEvent) patch.leaveEvent = leaveEvent;
+                                if (retainUntil && !d.retainUntil) patch.retainUntil = retainUntil;
+
+                                if (Object.keys(patch).length > 0) {
+                                    toUpdate.push({ ref: doc.ref, patch });
+                                }
+
                                 if (targetDate && leaveEvent) {
                                     archiveItems.push({
                                         id: d.id || doc.id,
@@ -9734,7 +9874,8 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                                         user: d.user || 'System',
                                         type: d.type || 'sys',
                                         targetDate,
-                                        leaveEvent
+                                        leaveEvent,
+                                        retainUntil
                                     });
                                 }
                             });
@@ -9744,10 +9885,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                                 for (let i = 0; i < toUpdate.length; i += chunkSize) {
                                     const batch = fs.batch();
                                     toUpdate.slice(i, i + chunkSize).forEach(item => {
-                                        batch.update(item.ref, {
-                                            targetDate: item.targetDate,
-                                            leaveEvent: item.leaveEvent
-                                        });
+                                        batch.update(item.ref, item.patch);
                                     });
                                     await withFsTimeout(batch.commit(), 20000);
                                     const done = Math.min(i + chunkSize, toUpdate.length);
@@ -9755,7 +9893,6 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                                     ProcessProgress.update(pct, `กำลังอัปเดต Cloud (${done} / ${toUpdate.length} รายการ)...`);
                                 }
                             }
-
                             ProcessProgress.update(88, `กำลังบันทึกประวัติการลา ${archiveItems.length} รายการลง IndexedDB...`);
                             await DeltaCache.set(LEAVE_LOGS_ARCHIVE_KEY, {
                                 updatedAt: getSystemNow(),
@@ -9854,7 +9991,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             document.getElementById('logStartDate').value = '';
             document.getElementById('logEndDate').value = '';
             customQueriedLogs = null;
-            loadLogs();
+            setLogQuickFilter('all');
         }
 
         function exportLogsToTxt() {
