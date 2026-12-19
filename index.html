@@ -1160,6 +1160,9 @@
                         <p id="logsStatusText" class="text-xs text-slate-500">แสดงประวัติล่าสุดสูงสุด 200 รายการ (ย้อนหลัง 30 วัน)</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+			<button type="button" onclick="confirmBackfillOldLeaveLogs()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs md:text-sm font-semibold transition shadow-sm flex items-center gap-1.5">
+                            🔄 อัปเกรด Log เก่า (ทำครั้งเดียว)
+                        </button>
                         <button onclick="exportLogsToTxt()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs md:text-sm font-semibold transition shadow-sm flex items-center gap-1.5">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                             Export (.txt)
@@ -1187,6 +1190,14 @@
                     <button onclick="resetLogFilter()" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs md:text-sm font-semibold transition h-[38px]">
                         ค่าเริ่มต้น (30 วัน)
                     </button>
+		    <div class="flex items-center gap-1.5 sm:ml-auto">
+                        <button type="button" id="logQuickBtn-all" onclick="setLogQuickFilter('all')" class="px-3 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold transition h-[38px]">
+                            ทั้งหมด
+                        </button>
+                        <button type="button" id="logQuickBtn-leave_mod" onclick="setLogQuickFilter('leave_mod')" class="px-3 py-2 bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold transition h-[38px]">
+                            📝 เฉพาะ แก้ไข/ลบวันลา
+                        </button>
+                    </div>
                 </div>
 
                 <div class="bg-slate-900 rounded-2xl p-4 overflow-hidden border border-slate-800">
@@ -1344,9 +1355,9 @@
                 <!-- TAB 2: เงื่อนไข & ข้อมูลระบบ (คู่มือฉบับสมบูรณ์พร้อมตัวอย่าง) -->
                 <div id="howToTabTerms" class="hidden space-y-4">
 
-                    <!-- 1. อัปเดตเวอร์ชัน 1.6 -->
+                    <!-- 1. อัปเดตเวอร์ชัน 1.6.5 -->
                     <div class="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 space-y-2">
-                        <h4 class="font-bold text-emerald-950 text-sm md:text-base">🚀 อัปเดตเวอร์ชัน <span class="app-version-text">1.6</span> (Quota & Governance Upgrade)</h4>
+                        <h4 class="font-bold text-emerald-950 text-sm md:text-base">🚀 อัปเดตเวอร์ชัน <span class="app-version-text">1.6.5</span> (Dual-Cloud & Drive Vault)</h4>
                         <div class="space-y-1.5 text-xs md:text-sm text-emerald-900">
                             <p><strong>• ป้องกันการจองวันลาพักร้อนเกินสิทธิ์ (เงื่อนไข 2 ชั้น):</strong> หากวันลาพักร้อนครบสิทธิ์ในรอบปี ระบบจะแจ้งเตือนและสลับเป็น <strong>หักวันบวกสะสม</strong> ให้อัตโนมัติ (หากเหลือ 0.5 วัน จะแนะนำให้ใช้ 0.5 วัน PM หรือวันเสาร์แทน)</p>
                             <p><strong>• วันที่มีผล (Effective Date) & แก้ไขประวัติโควต้า:</strong> รองรับการระบุวันที่มีผลสำหรับวันบวกสะสมเพื่อให้ยอดเข้า Statement และรายงานตรงเดือนจริง พร้อมป้าย <em>(แก้ไขแล้ว)</em> และบันทึกหลักฐาน Before → After ลง System Logs ทุกครั้ง</p>
@@ -1678,6 +1689,17 @@
                         คิวการลาประจำวัน
                     </h4>
                     <div id="queueList" class="space-y-3"></div>
+		    <div id="dateHistorySection" class="hidden mt-5 pt-4 border-t border-slate-200">
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <h5 class="font-bold text-slate-800 text-xs md:text-sm flex items-center gap-1.5">
+                                <span>📜</span> ประวัติการเปลี่ยนแปลงของวันนี้ <span class="text-[10px] font-semibold text-slate-400">(เฉพาะ Admin)</span>
+                            </h5>
+                            <button type="button" id="btnFetchDateCloudLogs" onclick="fetchDateHistoryFromCloud()" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-bold transition whitespace-nowrap">
+                                ☁️ ดึงประวัติเก่า (&gt;30 วัน)
+                            </button>
+                        </div>
+                        <div id="dateHistoryList" class="space-y-1.5 max-h-48 overflow-y-auto pr-1 text-xs"></div>
+                    </div>
                 </div>
 
                 <div id="bookingFormSection" class="bg-slate-50 p-5 rounded-2xl border border-slate-200 flex flex-col h-fit">
@@ -4103,7 +4125,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 
         function generateId(prefix = 'id') { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).substr(2, 5); }
 
-        function addLog(actionStr, type = 'sys') {
+        function addLog(actionStr, type = 'sys', meta = null) {
             let actorName = 'System';
             if (currentUser) {
                 if (currentUser.role === 'admin' && activeAdminOperator) {
@@ -4115,6 +4137,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 }
             }
             const logObj = { id: generateId('log'), timestamp: firebase.firestore.FieldValue.serverTimestamp(), action: actionStr, user: actorName, type };
+            if (meta && typeof meta === 'object') Object.assign(logObj, meta);
             return fsSet(COL.LOGS, logObj.id, logObj, true).catch(err => console.warn('Log write skipped:', err?.code || err?.message));
         }
 
@@ -6515,6 +6538,18 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             for (let i = 0; i < firstDayIndex; i++) { grid.innerHTML += `<div class="bg-slate-50/50 rounded-xl p-2 min-h-[95px] md:min-h-[125px] border border-dashed border-slate-200/70"></div>`; }
 
             const todayStr = getLocalDateStr();
+	    const modifiedDatesSet = new Set();
+            if (currentUser && currentUser.role === 'admin') {
+                (db.logs || []).forEach(l => {
+                    if (!isLeaveEditOrDeleteLog(l)) return;
+                    if (l.targetDate) {
+                        modifiedDatesSet.add(l.targetDate);
+                    } else if (l.action) {
+                        const m = l.action.match(/วันที่ (\d{2})\/(\d{2})\/(\d{4})/);
+                        if (m) modifiedDatesSet.add(`${Number(m[3]) - 543}-${m[2]}-${m[1]}`);
+                    }
+                });
+            }
 
             for (let i = 1; i <= daysInMonth; i++) {
                 const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
@@ -6564,7 +6599,8 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 
                 let holidayNameHtml = holiday ? `<div class="text-[9px] text-rose-600 font-bold truncate leading-tight text-right" title="${escapeHTML(holiday.name)}">${escapeHTML(holiday.name)}</div>` : '';
                 if(isSunday && !holiday) holidayNameHtml = `<div class="text-[9px] text-rose-500 font-bold truncate leading-tight text-right">วันอาทิตย์</div>`;
-
+		const modBadgeHtml = modifiedDatesSet.has(dateStr)
+                    ? `<span class="inline-flex items-center px-1 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-extrabold leading-none shrink-0" title="มีประวัติการแก้ไขหรือลบรายการลาในรอบ 30 วัน">📝			</span>`: '';
                 grid.innerHTML += `
                     <div onclick="openDateModal('${dateStr}')" class="rounded-xl p-1.5 md:p-2 min-h-[95px] md:min-h-[125px] cursor-pointer transition active:scale-95 flex flex-col ${borderClass}">
                         <div class="mb-1.5 flex justify-between items-center gap-1">
@@ -6646,6 +6682,8 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 
             setLeaveAmountOptions('leaveAmount', dateStr);
             renderQueue();
+	    dateHistoryCloudCache = null;
+            renderDateHistory(dateStr);
             document.getElementById('dateModal').classList.remove('hidden');
         }
 
@@ -6868,7 +6906,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     };
                     await fsSet(COL.LEAVES, newLeave.id, newLeave);
 		    mirrorLeaveToSheet('upsert', newLeave);
-                    addLog(`จอง ${type.name} ให้ ${targetUserName} (${amount} วัน) วันที่ ${formatDateStr(bookDate)} [${initialStatus}]`);
+                    addLog(`จอง ${type.name} ให้ ${targetUserName} (${amount} วัน) วันที่ ${formatDateStr(bookDate)} [${initialStatus}]`, 'sys', { targetDate: bookDate, leaveEvent: 'book' });
 
                     if (exceedAnnualRemain) {
                         showToast(`บันทึกการจองสำเร็จ (แจ้งเตือน: วันลาพักร้อนในรอบนี้ไม่เพียงพอ คงเหลือ ${annualRemainVal} วัน)`, 'warning');
@@ -7035,7 +7073,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                         if ((req.adminNote || '') !== newAdminNote) changes.push(`โน้ต: "${newAdminNote || '-'}"`);
 
                         const changeDetail = changes.length > 0 ? changes.join(', ') : `คงเดิม (${getTypeTH(newTypeId)} ${newAmount} วัน, ${getStatusTH(newStatus)})`;
-                        addLog(`แก้ไขข้อมูลการลาของ ${req.userName} วันที่ ${formatDateStr(req.date)} (${changeDetail})`);
+                        addLog(`แก้ไขข้อมูลการลาของ ${req.userName} วันที่ ${formatDateStr(req.date)} (${changeDetail})`, 'sys', { targetDate: req.date, leaveEvent: 'edit' });
                         
                         let exceedAnnualRemain = false;
                         let annualRemainForWarn = 0;
@@ -7092,7 +7130,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 			mirrorLeaveToSheet('delete', leave);
                         const delTypeTH = leave.typeId === 't_general' ? 'วันบวกสะสม' : (leave.typeId === 't_annual' ? 'วันลาพักร้อน' : (db.leaveTypes.find(t => t.id === leave.typeId)?.name || leave.typeId));
                         const delStatusTH = leave.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ';
-                        addLog(`ลบการลาของ ${leave.userName} วันที่ ${formatDateStr(leave.date)} (${delTypeTH} ${getLeaveAmountTag(leave.date, leave.amount)} วัน, สถานะเดิม: ${delStatusTH})`, 'memo');
+                        addLog(`ลบการลาของ ${leave.userName} วันที่ ${formatDateStr(leave.date)} (${delTypeTH} ${getLeaveAmountTag(leave.date, leave.amount)} วัน, สถานะเดิม: ${delStatusTH})`, 'memo', { targetDate: leave.date, leaveEvent: 'delete' });
                         showToast('ลบรายการสำเร็จ');
                         
                         if (document.getElementById('adminView').classList.contains('hidden')) {
@@ -7387,7 +7425,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     const approvedLeave = { ...l, status: 'approved' };
                     await fsSet(COL.LEAVES, l.id, approvedLeave);
                     mirrorLeaveToSheet('upsert', approvedLeave);
-                    addLog(`Admin เปลี่ยนสถานะการลาของ ${l.userName} วันที่ ${formatDateStr(l.date)} เป็น approved`);
+                    addLog(`Admin เปลี่ยนสถานะการลาของ ${l.userName} วันที่ ${formatDateStr(l.date)} เป็น approved`, 'sys', { targetDate: l.date, leaveEvent: 'status' });
                     showToast('เปลี่ยนสถานะเป็น อนุมัติแล้ว');
                 }, annualWarningMsg);
             } else {
@@ -7401,7 +7439,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                         const pendingLeave = { ...l, status: 'pending' };
                         await fsSet(COL.LEAVES, l.id, pendingLeave);
                         mirrorLeaveToSheet('upsert', pendingLeave);
-                        addLog(`Admin เปลี่ยนสถานะการลาของ ${l.userName} วันที่ ${formatDateStr(l.date)} เป็น pending`);
+                        addLog(`Admin เปลี่ยนสถานะการลาของ ${l.userName} วันที่ ${formatDateStr(l.date)} เป็น pending`, 'sys', { targetDate: l.date, leaveEvent: 'status' });
                         showToast('เปลี่ยนสถานะเป็น รออนุมัติ');
                     }
                 );
@@ -9532,23 +9570,232 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 
         // Admin: Logs UI & Historical Query / Export / Delete
         let customQueriedLogs = null;
+        let logQuickFilter = 'all'; // 'all' | 'leave_mod'
+        let dateHistoryCloudCache = null;
+
+        function isLeaveEditOrDeleteLog(l) {
+            if (!l) return false;
+            if (l.leaveEvent === 'edit' || l.leaveEvent === 'delete') return true;
+            const act = String(l.action || '');
+            return act.includes('แก้ไขข้อมูลการลา') || act.includes('ลบการลา');
+        }
+
+        function setLogQuickFilter(mode) {
+            logQuickFilter = mode;
+            const btnAll = document.getElementById('logQuickBtn-all');
+            const btnMod = document.getElementById('logQuickBtn-leave_mod');
+            if (btnAll && btnMod) {
+                btnAll.className = mode === 'all'
+                    ? 'px-3 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold transition h-[38px]'
+                    : 'px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition h-[38px]';
+                btnMod.className = mode === 'leave_mod'
+                    ? 'px-3 py-2 bg-amber-500 text-white rounded-xl text-xs font-bold transition h-[38px] shadow-sm'
+                    : 'px-3 py-2 bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold transition h-[38px]';
+            }
+            loadLogs();
+        }
+
+        function renderDateHistory(dateStr) {
+            const section = document.getElementById('dateHistorySection');
+            const listEl = document.getElementById('dateHistoryList');
+            if (!section || !listEl) return;
+
+            if (!currentUser || currentUser.role !== 'admin') {
+                section.classList.add('hidden');
+                return;
+            }
+            section.classList.remove('hidden');
+
+            const thDate = formatDateStr(dateStr);
+            const sourceLogs = dateHistoryCloudCache !== null ? dateHistoryCloudCache : (db.logs || []);
+            const matched = sourceLogs
+                .filter(l => l.targetDate === dateStr || (l.action && l.action.includes(thDate)))
+                .sort((a, b) => toMillis(b.timestamp) - toMillis(a.timestamp));
+
+            if (matched.length === 0) {
+                listEl.innerHTML = `<div class="p-3 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-slate-400 text-[11px]">ไม่พบประวัติการเปลี่ยนแปลงของวันนี้${dateHistoryCloudCache === null ? 'ในรอบ 30 วันล่าสุด' : 'บน Cloud'}</div>`;
+                return;
+            }
+
+            listEl.innerHTML = matched.map(l => {
+                const dt = formatDateTimeTH(l.timestamp, false) + ' น.';
+                const isDel = l.leaveEvent === 'delete' || (l.action && l.action.includes('ลบการลา'));
+                const isEdit = l.leaveEvent === 'edit' || (l.action && l.action.includes('แก้ไขข้อมูลการลา'));
+                const badgeCls = isDel
+                    ? 'bg-rose-50 border-rose-200 text-rose-800'
+                    : (isEdit ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700');
+                return `
+                    <div class="p-2.5 rounded-xl border ${badgeCls} leading-relaxed">
+                        <div class="flex justify-between items-center gap-2 text-[10px] opacity-80 mb-0.5">
+                            <span class="font-bold">${escapeHTML(l.user)}</span>
+                            <span class="font-mono">${dt}</span>
+                        </div>
+                        <div class="font-medium break-words">${escapeHTML(l.action)}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        const LEAVE_LOGS_ARCHIVE_KEY = 'lms_leave_logs_archive_v1';
+
+        async function fetchDateHistoryFromCloud() {
+            if (!currentUser || currentUser.role !== 'admin' || !selectedDateStr) return;
+            const btn = document.getElementById('btnFetchDateCloudLogs');
+            const listEl = document.getElementById('dateHistoryList');
+            if (btn) btn.disabled = true;
+
+            try {
+                // 1. ค้นหาใน IndexedDB (DeltaCache) ก่อนเสมอ (0 Read & รองรับ Offline)
+                const archive = await DeltaCache.get(LEAVE_LOGS_ARCHIVE_KEY);
+                if (archive && Array.isArray(archive.items)) {
+                    const thDate = formatDateStr(selectedDateStr);
+                    const fromIdb = archive.items.filter(l => l.targetDate === selectedDateStr || (l.action && l.action.includes(thDate)));
+                    const fromLive = (db.logs || []).filter(l => l.targetDate === selectedDateStr || (l.action && l.action.includes(thDate)));
+
+                    // รวมข้อมูลจาก IndexedDB + RAM ปัจจุบัน (ตัดซ้ำด้วย id)
+                    const mergedMap = new Map();
+                    fromIdb.forEach(l => mergedMap.set(l.id, l));
+                    fromLive.forEach(l => mergedMap.set(l.id, l));
+
+                    dateHistoryCloudCache = Array.from(mergedMap.values());
+                    renderDateHistory(selectedDateStr);
+                    showToast(`ดึงประวัติจากแคชในเครื่องสำเร็จ (พบ ${dateHistoryCloudCache.length} รายการ • 0 Cloud Read)`, 'success');
+                    return;
+                }
+
+                // 2. Fallback: กรณีเครื่องใหม่/ล้างแคช (ยังไม่มีใน IndexedDB) -> ดึงจาก Cloud
+                if (listEl) listEl.innerHTML = `<div class="p-3 text-center text-indigo-600 text-xs animate-pulse">กำลังดึงประวัติของวันที่ ${formatDateStr(selectedDateStr)} จาก Cloud...</div>`;
+                const snap = await withFsTimeout(
+                    fs.collection(COL.LOGS).where('targetDate', '==', selectedDateStr).get(),
+                    10000
+                );
+                dateHistoryCloudCache = snap.docs.map(d => d.data());
+                renderDateHistory(selectedDateStr);
+                showToast(`ดึงประวัติจาก Cloud สำเร็จ (พบ ${dateHistoryCloudCache.length} รายการ)`, 'success');
+            } catch (err) {
+                console.error('Fetch Date History Error:', err);
+                handleFsError(err, 'ดึงประวัติรายวัน');
+                dateHistoryCloudCache = null;
+                renderDateHistory(selectedDateStr);
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        function confirmBackfillOldLeaveLogs() {
+            if (!currentUser || currentUser.role !== 'admin') return;
+            openConfirm(
+                'อัปเกรดและเก็บ Log เก่าลงเครื่อง (IndexedDB)',
+                'ระบบจะสแกน System Logs เก่าบน Cloud เพื่อเติมข้อมูลวันที่ (targetDate) และบันทึกประวัติการลาทั้งหมดเก็บไว้ใน IndexedDB ของเครื่องนี้\n\n* ครั้งต่อไปที่กดดึงประวัติ (>30 วัน) จะอ่านจากเครื่องทันที (0 Cloud Read และดูตอน Offline ได้)',
+                async () => {
+                    await withActionLock('backfillOldLeaveLogs', async () => {
+                        ProcessProgress.open({
+                            title: 'กำลังอัปเกรดและเก็บ Log เก่าลงเครื่อง',
+                            subtitle: 'กำลังดึงข้อมูล Logs จาก Cloud...',
+                            icon: '🔄',
+                            theme: 'indigo'
+                        });
+                        try {
+                            const snap = await withFsTimeout(fs.collection(COL.LOGS).get(), 20000);
+                            ProcessProgress.update(25, `กำลังวิเคราะห์ Logs ทั้งหมด ${snap.docs.length} รายการ...`);
+
+                            const toUpdate = [];
+                            const archiveItems = [];
+
+                            snap.docs.forEach(doc => {
+                                const d = doc.data();
+                                if (!d || !d.action) return;
+
+                                let targetDate = d.targetDate || null;
+                                let leaveEvent = d.leaveEvent || null;
+
+                                if (!targetDate || !leaveEvent) {
+                                    const m = String(d.action).match(/วันที่ (\d{2})\/(\d{2})\/(\d{4})/);
+                                    if (m) {
+                                        targetDate = targetDate || `${Number(m[3]) - 543}-${m[2]}-${m[1]}`;
+                                        if (!leaveEvent) {
+                                            if (d.action.includes('ลบการลา')) leaveEvent = 'delete';
+                                            else if (d.action.includes('แก้ไขข้อมูลการลา')) leaveEvent = 'edit';
+                                            else if (d.action.includes('เปลี่ยนสถานะการลา')) leaveEvent = 'status';
+                                            else if (d.action.startsWith('จอง ')) leaveEvent = 'book';
+                                        }
+                                        if (leaveEvent && !d.targetDate) {
+                                            toUpdate.push({ ref: doc.ref, targetDate, leaveEvent });
+                                        }
+                                    }
+                                }
+
+                                // เก็บเฉพาะ Log ที่เกี่ยวกับการลาลง IndexedDB เพื่อให้ขนาดเล็กและค้นหาไว
+                                if (targetDate && leaveEvent) {
+                                    archiveItems.push({
+                                        id: d.id || doc.id,
+                                        timestamp: toMillis(d.timestamp),
+                                        action: d.action,
+                                        user: d.user || 'System',
+                                        type: d.type || 'sys',
+                                        targetDate,
+                                        leaveEvent
+                                    });
+                                }
+                            });
+
+                            if (toUpdate.length > 0) {
+                                const chunkSize = 450;
+                                for (let i = 0; i < toUpdate.length; i += chunkSize) {
+                                    const batch = fs.batch();
+                                    toUpdate.slice(i, i + chunkSize).forEach(item => {
+                                        batch.update(item.ref, {
+                                            targetDate: item.targetDate,
+                                            leaveEvent: item.leaveEvent
+                                        });
+                                    });
+                                    await withFsTimeout(batch.commit(), 20000);
+                                    const done = Math.min(i + chunkSize, toUpdate.length);
+                                    const pct = 25 + Math.round((done / toUpdate.length) * 55);
+                                    ProcessProgress.update(pct, `กำลังอัปเดต Cloud (${done} / ${toUpdate.length} รายการ)...`);
+                                }
+                            }
+
+                            ProcessProgress.update(88, `กำลังบันทึกประวัติการลา ${archiveItems.length} รายการลง IndexedDB...`);
+                            await DeltaCache.set(LEAVE_LOGS_ARCHIVE_KEY, {
+                                updatedAt: getSystemNow(),
+                                items: archiveItems
+                            });
+
+                            ProcessProgress.update(100, `เสร็จสมบูรณ์! เก็บลงเครื่องแล้ว ${archiveItems.length} รายการ`);
+                            if (toUpdate.length > 0) {
+                                addLog(`[SYSTEM] อัปเกรด Log การลาเก่า (targetDate) สำเร็จ ${toUpdate.length} รายการ และบันทึกแคชลง IndexedDB`, 'memo');
+                            }
+                            showToast(`เสร็จสมบูรณ์! อัปเกรด Cloud ${toUpdate.length} รายการ และเก็บลง IndexedDB แล้ว ${archiveItems.length} รายการ`, 'success');
+                            ProcessProgress.close(500);
+                        } catch (err) {
+                            ProcessProgress.close(0);
+                            console.error('Backfill Old Logs Error:', err);
+                            handleFsError(err, 'อัปเกรดและเก็บ Log เก่า');
+                        }
+                    });
+                }
+            );
+        }
 
         function getActiveLogsList() {
-            return customQueriedLogs !== null ? customQueriedLogs : db.logs;
+            const base = customQueriedLogs !== null ? customQueriedLogs : db.logs;
+            return logQuickFilter === 'leave_mod' ? base.filter(isLeaveEditOrDeleteLog) : base;
         }
 
         function loadLogs() {
             const c = document.getElementById('logsContainer');
             const statusText = document.getElementById('logsStatusText');
             const list = getActiveLogsList();
+            const filterTag = logQuickFilter === 'leave_mod' ? ' • กรองเฉพาะ แก้ไข/ลบวันลา' : '';
 
             if (statusText) {
                 if (customQueriedLogs !== null) {
                     const s = document.getElementById('logStartDate').value;
                     const e = document.getElementById('logEndDate').value;
-                    statusText.textContent = `แสดงข้อมูลจาก Cloud ช่วงวันที่ ${formatDateStr(s)} ถึง ${formatDateStr(e)} (พบ ${list.length} รายการ)`;
+                    statusText.textContent = `แสดงข้อมูลจาก Cloud ช่วงวันที่ ${formatDateStr(s)} ถึง ${formatDateStr(e)}${filterTag} (พบ ${list.length} รายการ)`;
                 } else {
-                    statusText.textContent = `แสดงประวัติล่าสุดสูงสุด ${MAX_LOGS_COUNT} รายการ ย้อนหลัง 30 วัน (พบ ${list.length} รายการ)`;
+                    statusText.textContent = `แสดงประวัติล่าสุดสูงสุด ${MAX_LOGS_COUNT} รายการ ย้อนหลัง 30 วัน${filterTag} (พบ ${list.length} รายการ)`;
                 }
             }
 
@@ -10010,7 +10257,7 @@ ${pagesHtml.join('')}
             printWin.document.close();
         }
         // Sync APP_VERSION to Title & UI
-        document.title = `ระบบบันทึกการลางาน - Advanced LMS (Firebase Real-time v${APP_VERSION} Quota & Governance Upgrade)`;
+        document.title = `ระบบบันทึกการลางาน - Advanced LMS (Firebase Real-time v${APP_VERSION} Dual-Cloud & Drive Vault)`;
         document.querySelectorAll('.app-version-text').forEach(el => el.textContent = APP_VERSION);
 
         // Start Real-time Cloud Connection
