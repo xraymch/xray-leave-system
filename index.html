@@ -2862,7 +2862,7 @@
 
         const SYNC_COLS = new Set([
             COL.USERS, COL.LEAVES, COL.HOLIDAYS, COL.TRANSFERS,
-            COL.DAILY_ASSIGNMENTS, COL.META, COL.ALERTS, COL.MESSAGES
+            COL.DAILY_ASSIGNMENTS, COL.META, COL.ALERTS, COL.MESSAGES, COL.LOGS
         ]);
         let isPrimaryCloudDown = false;
         let failoverPollTimer = null;
@@ -3224,12 +3224,42 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             const marketSnap = await withFsTimeout(fs.collection('world_market').get(), 10000);
             worldMarketList = marketSnap.docs.map(doc => ({ ...doc.data(), _docId: doc.id }));
         } catch (_) {}
-        const jsonContent = JSON.stringify({ ...db, pets: petsList, worldMarket: worldMarketList });
+        const leaveLogsArchive = await DeltaCache.get(LEAVE_LOGS_ARCHIVE_KEY);
+        const archivedLeaveLogs = (leaveLogsArchive && Array.isArray(leaveLogsArchive.items))
+            ? leaveLogsArchive.items
+            : [];
+        const boardMeta = {};
+        if (window.LMS_ANNOUNCEMENTS) {
+            if (LMS_ANNOUNCEMENTS.docs.holiday) boardMeta.board_holiday = LMS_ANNOUNCEMENTS.docs.holiday;
+            if (LMS_ANNOUNCEMENTS.docs.staffing) boardMeta.board_staffing = LMS_ANNOUNCEMENTS.docs.staffing;
+            if (LMS_ANNOUNCEMENTS.docs.assign) boardMeta.board_assign = LMS_ANNOUNCEMENTS.docs.assign;
+            if (LMS_ANNOUNCEMENTS.docs.roster) boardMeta.board_roster = LMS_ANNOUNCEMENTS.docs.roster;
+            boardMeta.board_scheduler_access = { schedulerIds: LMS_ANNOUNCEMENTS.schedulerIds || [] };
+        }
+        const jsonContent = JSON.stringify({
+            ...db,
+            leaveLogsArchive: archivedLeaveLogs,
+            boardMeta,
+            pets: petsList,
+            worldMarket: worldMarketList
+        });
 
-        // 2. รวบรวมไฟล์ System Logs (.txt)
-        const logsList = db.logs || [];
+        // 2. รวบรวมไฟล์ System Logs (.txt) ตามช่วงรอบล่าสุด (อาทิตย์-พุธ หรือ พุธ-อาทิตย์)
+        let logsList = db.logs || [];
+        try {
+            const lookbackDays = (now.getDay() >= 3 && now.getDay() <= 6) ? (now.getDay() - 3 || 3) : (now.getDay() + 4);
+            const windowStartMs = getSystemNow() - (lookbackDays * 24 * 60 * 60 * 1000);
+            const logsSnap = await withFsTimeout(
+                fs.collection(COL.LOGS)
+                    .where('timestamp', '>=', firebase.firestore.Timestamp.fromMillis(windowStartMs))
+                    .orderBy('timestamp', 'desc')
+                    .get(),
+                12000
+            );
+            logsList = logsSnap.docs.map(d => d.data());
+        } catch (_) {}
         const logLines = logsList.map(l => `[${formatDateTimeTH(l.timestamp, true)} น.] ${l.user}: ${l.action}`);
-        const logsContent = `=== System Logs Auto-Export (${logsList.length} รายการ) ===\nส่งออกเมื่อ: ${formatDateTimeTH(getSystemNow(), true)} น.\n==================================================\n\n` + logLines.join('\n');
+        const logsContent = `=== System Logs Export (${logsList.length} รายการ) ===\nส่งออกเมื่อ: ${formatDateTimeTH(getSystemNow(), true)} น.\n==================================================\n\n` + logLines.join('\n');
 
         // 3. ตรวจสุขภาพระบบ (Auto Preventive Maintenance Report)
         const activeUsers = (db.users || []).filter(u => u.role !== 'admin' && isUserActivated(u));
@@ -4006,8 +4036,8 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             } catch (err) {
                 console.warn('System Logs Housekeeping Error:', err?.code || err?.message);
             }
-            // 8. Auto Weekly Backup & PM Report ส่งเข้า Gmail (ทุกสัปดาห์เมื่อ Admin ล็อกอิน)
-            await runWeeklyAutoBackupAndPM(false);
+            // 8. Auto Backup & PM ถูกย้ายไปรันอัตโนมัติบน Apps Script ทุกวันอาทิตย์และพุธ 23:45 น. แล้ว
+            // (Admin ยังสามารถกดส่งแบบ Manual ได้จากหน้าตั้งค่าระบบ)
         }
 
         function clearLoginInputs() {
@@ -5279,9 +5309,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                         <tr class="${rowClass}">
                             <td class="p-3 font-semibold ${dateTextClass} whitespace-nowrap">${formatDateStr(req.date)}</td>
                             <td class="p-3 ${normalTextClass} min-w-[160px] max-w-[260px]">
-                                <div class="font-medium">${escapeHTML(typeLabel)}</div>
-                                ${req.adminNote ? `<div class="text-[11px] text-indigo-700 font-semibold mt-1 whitespace-pre-line break-words leading-relaxed">📝 ${escapeHTML(req.adminNote)}</div>` : ''}
-                            </td>
+                           <div class="font-medium">${escapeHTML(typeLabel)}</div>
+                           ${req.adminNote ? `<div class="text-[11px] text-indigo-700 font-semibold mt-1 whitespace-pre-line break-words leading-relaxed">📝 ${escapeHTML(req.adminNote)}</div>` : ''}
+                           ${req.isSpecialApproval ? `<div class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md font-semibold mt-1 whitespace-pre-line break-words leading-relaxed">⚡ อนุมัติกรณีพิเศษ: ${escapeHTML(req.specialApproveReason || '-')}</div>` : ''}
+                       </td>
                             <td class="p-3 text-center font-bold ${dateTextClass} whitespace-nowrap">${getLeaveAmountTag(req.date, req.amount)} วัน</td>
                             <td class="p-3 text-center whitespace-nowrap">${statusBadge}</td>
                             <td class="p-3 text-right space-x-1 whitespace-nowrap">${actionHtml}</td>
@@ -6654,11 +6685,15 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 let holidayNameHtml = holiday ? `<div class="text-[9px] text-rose-600 font-bold truncate leading-tight text-right" title="${escapeHTML(holiday.name)}">${escapeHTML(holiday.name)}</div>` : '';
                 if(isSunday && !holiday) holidayNameHtml = `<div class="text-[9px] text-rose-500 font-bold truncate leading-tight text-right">วันอาทิตย์</div>`;
 		const modBadgeHtml = modifiedDatesSet.has(dateStr)
-                    ? `<span class="inline-flex items-center px-1 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-extrabold leading-none shrink-0" title="มีประวัติการแก้ไขหรือลบรายการลาในรอบ 30 วัน">📝			</span>`: '';
+                    ? `<span class="inline-flex items-center px-1 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-extrabold leading-none shrink-0" title="มีประวัติการแก้ไขหรือลบรายการลาในรอบ 30 วัน">📝</span>`
+                    : '';
                 grid.innerHTML += `
                     <div onclick="openDateModal('${dateStr}')" class="rounded-xl p-1.5 md:p-2 min-h-[95px] md:min-h-[125px] cursor-pointer transition active:scale-95 flex flex-col ${borderClass}">
                         <div class="mb-1.5 flex justify-between items-center gap-1">
-                            <span class="inline-block shrink-0 ${textClass}">${i}</span>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <span class="inline-block shrink-0 ${textClass}">${i}</span>
+                                ${modBadgeHtml}
+                            </div>
                             ${holidayNameHtml}
                         </div>
                         <div class="flex-1 overflow-y-auto space-y-1">${badgesHTML}</div>
@@ -6960,7 +6995,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     };
                     await fsSet(COL.LEAVES, newLeave.id, newLeave);
 		    mirrorLeaveToSheet('upsert', newLeave);
-                    addLog(`จอง ${type.name} ให้ ${targetUserName} (${amount} วัน) วันที่ ${formatDateStr(bookDate)} [${initialStatus}]`, 'sys', { targetDate: bookDate, leaveEvent: 'book' });
+                    addLog(`จอง ${type.name} ให้ ${targetUserName} (${amount} วัน) วันที่ ${formatDateStr(bookDate)} [${initialStatus}]`, 'sys', { targetDate: bookDate, leaveEvent: 'book', targetUserId });
 
                     if (exceedAnnualRemain) {
                         showToast(`บันทึกการจองสำเร็จ (แจ้งเตือน: วันลาพักร้อนในรอบนี้ไม่เพียงพอ คงเหลือ ${annualRemainVal} วัน)`, 'warning');
@@ -7127,7 +7162,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                         if ((req.adminNote || '') !== newAdminNote) changes.push(`โน้ต: "${newAdminNote || '-'}"`);
 
                         const changeDetail = changes.length > 0 ? changes.join(', ') : `คงเดิม (${getTypeTH(newTypeId)} ${newAmount} วัน, ${getStatusTH(newStatus)})`;
-                        addLog(`แก้ไขข้อมูลการลาของ ${req.userName} วันที่ ${formatDateStr(req.date)} (${changeDetail})`, 'sys', { targetDate: req.date, leaveEvent: 'edit' });
+                        addLog(`แก้ไขข้อมูลการลาของ ${req.userName} วันที่ ${formatDateStr(req.date)} (${changeDetail})`, 'sys', { targetDate: req.date, leaveEvent: 'edit', targetUserId: req.userId });
                         
                         let exceedAnnualRemain = false;
                         let annualRemainForWarn = 0;
@@ -7184,7 +7219,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 			mirrorLeaveToSheet('delete', leave);
                         const delTypeTH = leave.typeId === 't_general' ? 'วันบวกสะสม' : (leave.typeId === 't_annual' ? 'วันลาพักร้อน' : (db.leaveTypes.find(t => t.id === leave.typeId)?.name || leave.typeId));
                         const delStatusTH = leave.status === 'approved' ? 'อนุมัติแล้ว' : 'รออนุมัติ';
-                        addLog(`ลบการลาของ ${leave.userName} วันที่ ${formatDateStr(leave.date)} (${delTypeTH} ${getLeaveAmountTag(leave.date, leave.amount)} วัน, สถานะเดิม: ${delStatusTH})`, 'memo', { targetDate: leave.date, leaveEvent: 'delete' });
+                        addLog(`ลบการลาของ ${leave.userName} วันที่ ${formatDateStr(leave.date)} (${delTypeTH} ${getLeaveAmountTag(leave.date, leave.amount)} วัน, สถานะเดิม: ${delStatusTH})`, 'memo', { targetDate: leave.date, leaveEvent: 'delete', targetUserId: leave.userId });
                         if (leave.date > getLocalDateStr()) {
                             const newRetainUntil = addMonthsToDateStr(getLocalDateStr(), 6);
                             const thDate = formatDateStr(leave.date);
@@ -7505,7 +7540,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     const approvedLeave = { ...l, status: 'approved' };
                     await fsSet(COL.LEAVES, l.id, approvedLeave);
                     mirrorLeaveToSheet('upsert', approvedLeave);
-                    addLog(`Admin เปลี่ยนสถานะการลาของ ${l.userName} วันที่ ${formatDateStr(l.date)} เป็น approved`, 'sys', { targetDate: l.date, leaveEvent: 'status' });
+                    addLog(`Admin เปลี่ยนสถานะการลาของ ${l.userName} วันที่ ${formatDateStr(l.date)} เป็น approved`, 'sys', { targetDate: l.date, leaveEvent: 'status', targetUserId: l.userId });
                     showToast('เปลี่ยนสถานะเป็น อนุมัติแล้ว');
                 }, annualWarningMsg);
             } else {
@@ -7519,7 +7554,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                         const pendingLeave = { ...l, status: 'pending' };
                         await fsSet(COL.LEAVES, l.id, pendingLeave);
                         mirrorLeaveToSheet('upsert', pendingLeave);
-                        addLog(`Admin เปลี่ยนสถานะการลาของ ${l.userName} วันที่ ${formatDateStr(l.date)} เป็น pending`, 'sys', { targetDate: l.date, leaveEvent: 'status' });
+                        addLog(`Admin เปลี่ยนสถานะการลาของ ${l.userName} วันที่ ${formatDateStr(l.date)} เป็น pending`, 'sys', { targetDate: l.date, leaveEvent: 'status', targetUserId: l.userId });
                         showToast('เปลี่ยนสถานะเป็น รออนุมัติ');
                     }
                 );
@@ -7671,19 +7706,23 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 const isDeptView = window.LMS_ACCESS && LMS_ACCESS.isDeptHeadActive();
                 const isOwnLeave = req.userId === currentUser.id;
                 const adminToggleBtn = (isDeptView && isOwnLeave)
-                    ? `<span class="px-2 py-1 bg-slate-100 text-slate-500 rounded-lg text-[11px] font-semibold border border-slate-200 whitespace-nowrap">🔒 บัญชีตนเอง (รอ Admin)</span>`
-                    : (req.status === 'pending'
-                        ? `<button onclick="toggleLeaveStatusAdmin('${req.id}')" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold transition border border-emerald-200 whitespace-nowrap">✅ อนุมัติ</button>`
-                        : `<button onclick="toggleLeaveStatusAdmin('${req.id}')" class="px-2.5 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg text-xs font-bold transition border border-amber-200 whitespace-nowrap">⏳ ยกเลิกอนุมัติ</button>`);
+               ? `<span class="px-2 py-1 bg-slate-100 text-slate-500 rounded-lg text-[11px] font-semibold border border-slate-200 whitespace-nowrap">🔒 บัญชีตนเอง (รอ Admin)</span>`
+               : (req.status === 'pending'
+                   ? `<button onclick="toggleLeaveStatusAdmin('${req.id}')" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold transition border border-emerald-200 whitespace-nowrap">✅ อนุมัติ</button>`
+                   : `<button onclick="toggleLeaveStatusAdmin('${req.id}')" class="px-2.5 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg text-xs font-bold transition border border-amber-200 whitespace-nowrap">⏳ ยกเลิกอนุมัติ</button>`);
+           const specialBadgeHtml = req.isSpecialApproval
+               ? `<div class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md font-semibold mt-1 whitespace-pre-line break-words max-w-[240px]">⚡ อนุมัติพิเศษ (${escapeHTML(req.specialApprovedBy || '-')}): ${escapeHTML(req.specialApproveReason || '-')}</div>`
+               : '';
 
-                return `
-                    <tr class="hover:bg-slate-50 transition border-b border-slate-100">
-                        <td class="p-3.5 font-semibold text-slate-900 whitespace-nowrap">${formatDateStr(req.date)}</td>
-                        <td class="p-3.5 text-slate-700 font-semibold whitespace-nowrap">${escapeHTML(req.userName)} <span class="text-[11px] text-slate-400 font-normal ml-1">${escapeHTML(jobTitleDisplay)}</span>${quotaSummaryHtml}</td>
-                        <td class="p-3.5 whitespace-nowrap">
-                            <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">${escapeHTML(typeLabel)} (${getLeaveAmountTag(req.date, req.amount)})</span>
-                            ${req.adminNote ? `<div class="text-[11px] text-indigo-700 font-semibold mt-1 whitespace-pre-line break-words max-w-[220px]">📝 ${escapeHTML(req.adminNote)}</div>` : ''}
-                        </td>
+           return `
+               <tr class="hover:bg-slate-50 transition border-b border-slate-100">
+                   <td class="p-3.5 font-semibold text-slate-900 whitespace-nowrap">${formatDateStr(req.date)}</td>
+                   <td class="p-3.5 text-slate-700 font-semibold whitespace-nowrap">${escapeHTML(req.userName)} <span class="text-[11px] text-slate-400 font-normal ml-1">${escapeHTML(jobTitleDisplay)}</span>${quotaSummaryHtml}</td>
+                   <td class="p-3.5 whitespace-nowrap">
+                       <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">${escapeHTML(typeLabel)} (${getLeaveAmountTag(req.date, req.amount)})</span>
+                       ${req.adminNote ? `<div class="text-[11px] text-indigo-700 font-semibold mt-1 whitespace-pre-line break-words max-w-[220px]">📝 ${escapeHTML(req.adminNote)}</div>` : ''}
+                       ${specialBadgeHtml}
+                   </td>
                         <td class="p-3.5 whitespace-nowrap">${sBadge}</td>
                         <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
                             ${isDeptView ? '' : `<button onclick="openEditLeaveModal('${req.id}')" class="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-xs font-bold transition border border-blue-200 whitespace-nowrap">✏️ แก้ไข</button>`}
