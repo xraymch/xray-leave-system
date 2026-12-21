@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>ระบบบันทึกการลางาน - Advanced LMS v1.6.5 (Dual-Cloud & Drive Vault)</title>
+    <title>ระบบบันทึกการลางาน - Advanced LMS (Clarity & Smart UX v1.7)</title>
 
     <link rel="icon" href="icon.png?v=4">
     <link rel="apple-touch-icon" href="icon.png?v=4">
@@ -45,6 +45,13 @@
             border-color: #f59e0b !important;
             font-weight: 800 !important;
         }
+        @keyframes myPersonGlow {
+            0%, 100% { filter: drop-shadow(0 0 2px rgba(245, 158, 11, 0.95)); transform: scale(1); }
+            50% { filter: drop-shadow(0 0 6px rgba(245, 158, 11, 1)); transform: scale(1.18); }
+        }
+        .my-leave-person-glow {
+            animation: myPersonGlow 1.6s ease-in-out infinite;
+        }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 4px; }
         ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
@@ -78,8 +85,18 @@
         body {
             padding-bottom: env(safe-area-inset-bottom);
         }
-        #xrayChatWindow, #xrayPetModal, #xrayBrainModal, #xrayWorldModal {
+        #xrayChatWindow, #xrayPetModal, #xrayBrainModal, #xrayWorldModal, #xrayChallengeModal {
             overscroll-behavior: contain;
+        }
+        /* UX Contrast Boost: ดันข้อความรองบนพื้นสว่างให้อ่านง่ายขึ้น (ไม่กระทบแถบสีเข้ม) */
+        .bg-white .text-slate-400,
+        .bg-slate-50 .text-slate-400,
+        .bg-slate-100 .text-slate-400 {
+            color: #64748b !important;
+        }
+        .bg-slate-900 .text-slate-400,
+        .bg-slate-800 .text-slate-400 {
+            color: #94a3b8 !important;
         }
         @media (max-width: 768px) {
             input[type="text"],
@@ -98,15 +115,6 @@
             }
             main {
                 padding-bottom: 6.5rem !important;
-            }
-        }
-        /* Mobile Header Compact (v1.5 UX) */
-        @media (max-width: 640px) {
-            header button:not(#mobileNavDropdown button), header a {
-                padding-left: 0.55rem !important;
-                padding-right: 0.55rem !important;
-                font-size: 0.75rem !important;
-                line-height: 1rem !important;
             }
         }
     </style>
@@ -284,18 +292,23 @@
             </div>
 
             <!-- LOGIN FORM -->
-            <form id="loginForm" autocomplete="off" class="space-y-4">
+            <form id="loginForm" autocomplete="on" class="space-y-4">
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1.5">ชื่อผู้ใช้งาน (Username)</label>
-                    <input type="text" id="loginUser" required autocomplete="off" value="" class="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition bg-slate-50 focus:bg-white text-slate-900" placeholder="ภาษาอังกฤษหรือตัวเลขเท่านั้น">
+                    <input type="text" id="loginUser" name="username" required autocomplete="username" value="" class="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition bg-slate-50 focus:bg-white text-slate-900" placeholder="ภาษาอังกฤษหรือตัวเลขเท่านั้น">
                 </div>
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1.5">รหัสผ่าน (Password)</label>
-                    <input type="password" id="loginPass" required autocomplete="new-password" value="" minlength="4" maxlength="8" class="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition bg-slate-50 focus:bg-white text-slate-900" placeholder="6-8 ตัวอักษร">
+                    <input type="password" id="loginPass" name="password" required autocomplete="current-password" value="" minlength="4" maxlength="8" class="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition bg-slate-50 focus:bg-white text-slate-900" placeholder="6-8 ตัวอักษร">
                 </div>
-                <div class="flex justify-between items-center text-xs">
-                    <button type="button" onclick="openForgotModal()" class="text-rose-600 hover:text-rose-700 font-semibold hover:underline">ลืมการเข้าใช้งาน? (แจ้ง Admin รีเซ็ต)</button>
-                    <button type="button" onclick="switchAuthMode('register')" class="text-indigo-600 hover:text-indigo-700 font-bold hover:underline">ลงทะเบียนใช้งานครั้งแรก</button>
+                <label class="inline-flex items-center gap-2 text-xs text-slate-600 font-semibold cursor-pointer select-none">
+                    <input type="checkbox" id="rememberUsernameCheck" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer">
+                    <span>จำชื่อผู้ใช้งาน (Username) บนอุปกรณ์นี้</span>
+                </label>
+                <div class="flex justify-between items-center gap-2 text-xs">
+		    <button type="button" onclick="switchAuthMode('register')" class="text-indigo-600 hover:text-indigo-700 font-bold hover:underline whitespace-nowrap">ลงทะเบียนเข้าใช้</button>
+                    <button type="button" onclick="openForgotModal()" class="text-rose-600 hover:text-rose-700 font-semibold hover:underline whitespace-nowrap">ลืมการเข้าใช้งาน</button>
+                    <a href="./advanced-lms-user-guide.html" target="_blank" rel="noopener" class="text-slate-600 hover:text-indigo-600 font-semibold hover:underline whitespace-nowrap">📖 วิธีใช้</a>
                 </div>
                 <button type="submit" id="loginSubmitBtn" disabled class="w-full bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 disabled:opacity-50 text-white font-bold py-3.5 rounded-xl transition shadow-lg shadow-indigo-500/30">
                     เข้าสู่ระบบ
@@ -388,12 +401,8 @@
                         </div>
                     </div>
                     <div class="flex items-center space-x-1.5 md:space-x-2">
-                        <!-- Desktop Menu (ซ่อนบนมือถือทั้งหมด เพราะย้ายไปแถบล่างแล้ว) -->
+                        <!-- Desktop Menu (กระชับเหลือปุ่มหลัก + Dropdown โปรไฟล์มุมขวา) -->
                         <div class="hidden md:flex items-center space-x-1.5 md:space-x-2">
-                            <div class="hidden lg:flex flex-col text-right pr-2 border-r border-slate-700">
-                                <span id="userDisplayName" class="text-sm font-bold text-white leading-tight">ชื่อผู้ใช้งาน</span>
-                                <span id="userDisplayRole" class="text-[11px] text-indigo-300 leading-tight font-medium">ตำแหน่ง</span>
-                            </div>
                             <button id="announcementBtn" onclick="openAnnouncementModal()" class="relative px-2.5 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="ประกาศ">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
                                 <span>ประกาศ</span>
@@ -412,22 +421,36 @@
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4"></path></svg>
                                 <span>Assign</span>
                             </button>
-                            <button onclick="openHowToUseModal()" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="วิธีใช้งาน">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                                <span>วิธีใช้งาน</span>
-                            </button>
-                            <button id="userAccountSettingsBtn" onclick="openUserAccountModal()" class="hidden px-2.5 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 active:scale-95" title="ตั้งค่าการเข้าสู่ระบบ">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
-                                <span>ตั้งค่าการเข้าสู่ระบบ</span>
-                            </button>
                             <button id="adminPanelBtn" onclick="toggleAdminPanel()" class="hidden relative px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5 shadow-sm">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg>
                                 <span>แผงควบคุม</span>
                                 <span id="navAlertBadge" class="hidden absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shadow animate-pulse">0</span>
                             </button>
-                            <button onclick="logout()" class="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-xl transition" title="ออกจากระบบ">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                            </button>
+
+                            <!-- Desktop Profile Dropdown -->
+                            <div class="relative pl-2 ml-1 border-l border-slate-700">
+                                <button type="button" onclick="toggleDesktopProfileMenu()" class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 transition active:scale-95">
+                                    <div class="flex flex-col text-right max-w-[140px]">
+                                        <span id="userDisplayName" class="text-xs font-bold text-white leading-tight truncate">ชื่อผู้ใช้งาน</span>
+                                        <span id="userDisplayRole" class="text-[10px] text-indigo-300 leading-tight font-medium truncate">ตำแหน่ง</span>
+                                    </div>
+                                    <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                </button>
+                                <div id="desktopProfileDropdown" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 text-slate-800 text-xs font-bold overflow-hidden">
+                                    <button type="button" id="userAccountSettingsBtn" onclick="toggleDesktopProfileMenu(false); openUserAccountModal();" class="hidden w-full text-left px-4 py-2.5 hover:bg-emerald-50 text-emerald-700 flex items-center gap-2">
+                                        <span>🔑</span> ตั้งค่าการเข้าสู่ระบบ
+                                    </button>
+                                    <button type="button" onclick="toggleDesktopProfileMenu(false); XrayAssistant.toggleHiddenByUser();" class="w-full text-left px-4 py-2.5 hover:bg-indigo-50 text-indigo-700 flex items-center gap-2 border-t border-slate-100">
+                                        <span>🐾</span> ซ่อน / แสดงน้อง Xray
+                                    </button>
+                                    <button type="button" onclick="toggleDesktopProfileMenu(false); openHowToUseModal();" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 flex items-center gap-2 border-t border-slate-100">
+                                        <span>❓</span> คู่มือ & วิธีใช้งานระบบ
+                                    </button>
+                                    <button type="button" onclick="toggleDesktopProfileMenu(false); logout();" class="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2 border-t border-slate-100">
+                                        <span>🚪</span> ออกจากระบบ
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Mobile Menu (ปุ่มเดียวรวมโปรไฟล์ + ตั้งค่า + วิธีใช้ + ออกจากระบบ) -->
@@ -443,6 +466,9 @@
                                 </div>
                                 <button type="button" id="mobileUserAccountBtn" onclick="toggleMobileNavMenu(false); openUserAccountModal();" class="w-full text-left px-4 py-2.5 hover:bg-emerald-50 text-emerald-700 flex items-center gap-2">
                                     <span>🔑</span> ตั้งค่าการเข้าสู่ระบบ
+                                </button>
+                                <button type="button" onclick="toggleMobileNavMenu(false); XrayAssistant.toggleHiddenByUser();" class="w-full text-left px-4 py-2.5 hover:bg-indigo-50 text-indigo-700 flex items-center gap-2 border-t border-slate-100">
+                                    <span>🐾</span> ซ่อน / แสดงน้อง Xray
                                 </button>
                                 <button type="button" onclick="toggleMobileNavMenu(false); openHowToUseModal();" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 flex items-center gap-2 border-t border-slate-100">
                                     <span>❓</span> คู่มือ & วิธีใช้งานระบบ
@@ -716,25 +742,32 @@
         </nav>
 
         <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 mt-6">
-            <!-- Tabs Menu -->
-            <div class="flex overflow-x-auto bg-white rounded-2xl p-1.5 gap-1.5 shadow-sm border border-slate-200 mb-6 no-print">
-                <button onclick="switchAdminTab('approvals')" id="tabBtn-approvals" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
-                    สถานะการลา <span id="pendingCountBadge" class="ml-1.5 bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full hidden">0</span>
-                </button>
-                <button onclick="openUserMessageModal()" id="tabBtn-messages" class="px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
-    		    แชทกลุ่ม <span id="unreadMsgBadge" class="ml-1.5 bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full hidden">0</span>
-		</button>
-                <button onclick="switchAdminTab('security')" id="tabBtn-security" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
-                    แจ้งเตือนความปลอดภัย <span id="securityAlertBadge" class="ml-1.5 bg-rose-600 text-white text-[10px] px-1.5 py-0.5 rounded-full hidden">0</span>
-                </button>
-                <button onclick="switchAdminTab('users')" id="tabBtn-users" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
-                    จัดการผู้ใช้งาน <span id="inactiveUserBadge" class="ml-1.5 bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full hidden">0</span>
-                </button>
-                <button onclick="switchAdminTab('holidays')" id="tabBtn-holidays" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">วันหยุดนักขัตฤกษ์</button>
-                <button onclick="switchAdminTab('reports')" id="tabBtn-reports" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">สถิติ & รายงาน</button>
-                <button onclick="switchAdminTab('settings')" id="tabBtn-settings" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">ตั้งค่าระบบ</button>
-                <button onclick="switchAdminTab('logs')" id="tabBtn-logs" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">บันทึกระบบ (Logs)</button>
-                <button onclick="switchAdminTab('qa')" id="tabBtn-qa" class="admin-tab px-4 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">🩺 QA & สุขภาพระบบ</button>
+            <!-- Tabs Menu (มีเงาจางขอบขวา + ปุ่มเลื่อนซ้าย/ขวาบนจอเล็ก) -->
+            <div class="relative mb-6 no-print flex items-center gap-1.5">
+                <button type="button" onclick="scrollAdminTabs(-220)" class="xl:hidden shrink-0 w-8 h-10 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 shadow-sm text-slate-600 font-bold flex items-center justify-center active:scale-95 transition" title="เลื่อนแท็บไปทางซ้าย">◀</button>
+                <div class="relative flex-1 min-w-0">
+                    <div id="adminTabsScroll" class="flex overflow-x-auto bg-white rounded-2xl p-1.5 pr-10 xl:pr-1.5 gap-1.5 shadow-sm border border-slate-200 scroll-smooth">
+                        <button onclick="switchAdminTab('approvals')" id="tabBtn-approvals" class="admin-tab px-3.5 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
+                            สถานะการลา <span id="pendingCountBadge" class="ml-1.5 bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full hidden">0</span>
+                        </button>
+                        <button onclick="openUserMessageModal()" id="tabBtn-messages" class="px-3.5 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
+                            แชทกลุ่ม <span id="unreadMsgBadge" class="ml-1.5 bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full hidden">0</span>
+                        </button>
+                        <button onclick="switchAdminTab('security')" id="tabBtn-security" class="admin-tab px-3.5 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
+                            แจ้งเตือนความปลอดภัย <span id="securityAlertBadge" class="ml-1.5 bg-rose-600 text-white text-[10px] px-1.5 py-0.5 rounded-full hidden">0</span>
+                        </button>
+                        <button onclick="switchAdminTab('users')" id="tabBtn-users" class="admin-tab px-3.5 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">
+                            จัดการผู้ใช้งาน <span id="inactiveUserBadge" class="ml-1.5 bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full hidden">0</span>
+                        </button>
+                        <button onclick="switchAdminTab('holidays')" id="tabBtn-holidays" class="admin-tab px-3.5 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">วันหยุดนักขัตฤกษ์</button>
+                        <button onclick="switchAdminTab('reports')" id="tabBtn-reports" class="admin-tab px-3.5 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">สถิติ & รายงาน</button>
+                        <button onclick="switchAdminTab('settings')" id="tabBtn-settings" class="admin-tab px-3.5 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">ตั้งค่าระบบ</button>
+                        <button onclick="switchAdminTab('logs')" id="tabBtn-logs" class="admin-tab px-3.5 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">บันทึกระบบ (Logs)</button>
+                        <button onclick="switchAdminTab('qa')" id="tabBtn-qa" class="admin-tab px-3.5 py-2.5 rounded-xl font-semibold text-sm text-slate-600 hover:bg-slate-100 whitespace-nowrap transition">🩺 QA & สุขภาพระบบ</button>
+                    </div>
+                    <div class="xl:hidden pointer-events-none absolute inset-y-1 right-1 w-10 rounded-r-2xl bg-gradient-to-l from-white via-white/85 to-transparent"></div>
+                </div>
+                <button type="button" onclick="scrollAdminTabs(220)" class="xl:hidden shrink-0 w-8 h-10 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 shadow-sm text-slate-600 font-bold flex items-center justify-center active:scale-95 transition" title="เลื่อนแท็บไปทางขวา">▶</button>
             </div>
 
             <!-- Tab Content: Approvals -->
@@ -1263,6 +1296,9 @@
                 </button>
                 <button type="button" id="howToTabBtnEbook" onclick="switchHowToUseTab('ebook')" class="compact-btn shrink-0 px-3 py-2 text-xs md:text-sm font-bold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition"> 📘 หลักเกณฑ์ & โควต้า
 		</button>
+		<button type="button" id="howToTabBtnSop" onclick="switchHowToUseTab('sop')" class="compact-btn shrink-0 px-3 py-2 text-xs md:text-sm font-bold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition">
+                    🛡️ แก้ปัญหา (SOP)
+                </button>
             </div>
 
             <!-- Body -->
@@ -1357,7 +1393,7 @@
 
                     <!-- 1. อัปเดตเวอร์ชัน 1.6.5 -->
                     <div class="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 space-y-2">
-                        <h4 class="font-bold text-emerald-950 text-sm md:text-base">🚀 อัปเดตเวอร์ชัน <span class="app-version-text">1.6.5</span> (Dual-Cloud & Drive Vault)</h4>
+                        <h4 class="font-bold text-emerald-950 text-sm md:text-base">🚀 อัปเดตเวอร์ชัน <span class="app-version-text">1.7</span> (Clarity & Smart UX v1.7)</h4>
                         <div class="space-y-1.5 text-xs md:text-sm text-emerald-900">
                             <p><strong>• ป้องกันการจองวันลาพักร้อนเกินสิทธิ์ (เงื่อนไข 2 ชั้น):</strong> หากวันลาพักร้อนครบสิทธิ์ในรอบปี ระบบจะแจ้งเตือนและสลับเป็น <strong>หักวันบวกสะสม</strong> ให้อัตโนมัติ (หากเหลือ 0.5 วัน จะแนะนำให้ใช้ 0.5 วัน PM หรือวันเสาร์แทน)</p>
                             <p><strong>• วันที่มีผล (Effective Date) & แก้ไขประวัติโควต้า:</strong> รองรับการระบุวันที่มีผลสำหรับวันบวกสะสมเพื่อให้ยอดเข้า Statement และรายงานตรงเดือนจริง พร้อมป้าย <em>(แก้ไขแล้ว)</em> และบันทึกหลักฐาน Before → After ลง System Logs ทุกครั้ง</p>
@@ -1505,6 +1541,32 @@
 
                 <!-- TAB 3: คู่มือใช้งานแบบละเอียด (eBook - โหลดจาก lms-ebook.js) -->
                 <div id="howToTabEbook" class="hidden"></div>
+		<!-- TAB 4: คู่มือแก้ปัญหาและรับมือเหตุฉุกเฉิน (SOP แยกตามสิทธิ์) -->
+                <div id="howToTabSop" class="hidden space-y-4">
+                    <!-- การ์ดสำหรับทุกคน (User & Admin) -->
+                    <div class="bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <span class="inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold border border-emerald-200">👤 สำหรับผู้ใช้งาน (User)</span>
+                            <h4 class="font-extrabold text-emerald-950 text-sm md:text-base">📖 คู่มือแก้ปัญหาการใช้งานเบื้องต้น (19 กรณี)</h4>
+                            <p class="text-xs text-emerald-900/90 leading-relaxed">รวมวิธีแก้ปัญหาที่พบบ่อย เช่น เน็ตหลุด, ลืมรหัสผ่าน, ติดล็อค 12:00 น., ยอดวันลา, เปลี่ยนมือถือใหม่ และการใช้งานน้อง Xray</p>
+                        </div>
+                        <a href="./sop-user.html" target="_blank" rel="noopener" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs md:text-sm transition shadow-sm text-center whitespace-nowrap shrink-0">
+                            เปิดคู่มือ User →
+                        </a>
+                    </div>
+
+                    <!-- การ์ดสำหรับ Admin และหัวหน้าแผนกเท่านั้น (ซ่อนเป็นค่าเริ่มต้น) -->
+                    <div id="howToSopAdminCard" class="hidden bg-indigo-50/80 p-4 rounded-2xl border-2 border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <span class="inline-block px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-extrabold border border-indigo-200">👑 เฉพาะ Admin &amp; หัวหน้าแผนก</span>
+                            <h4 class="font-extrabold text-indigo-950 text-sm md:text-base">🛡️ SOP รับมือเหตุฉุกเฉิน &amp; คู่มือปฏิบัติงาน Admin (ครบ 30 เคส)</h4>
+                            <p class="text-xs text-indigo-900/90 leading-relaxed">รวม Admin Playbook (ข้อควรทราบ, รอบงาน, เทคนิคสังเกตความผิดปกติ) และวิธีแก้ปัญหาหลังบ้านครบทุกกรณี</p>
+                        </div>
+                        <a href="./sop-admin.html" target="_blank" rel="noopener" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs md:text-sm transition shadow-sm text-center whitespace-nowrap shrink-0">
+                            เปิดคู่มือ Admin →
+                        </a>
+                    </div>
+                </div>
             </div>
 
             <!-- Footer -->
@@ -1624,7 +1686,52 @@
             </div>
         </div>
     </div>
+    <!-- MODAL: Smart Quota Insight (MQL/AQL AI Analysis - วันละ 1 ครั้ง) -->
+    <div id="quotaInsightModal" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center z-[78] fade-in p-3 no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-indigo-200 overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-4 bg-gradient-to-r from-indigo-900 via-slate-900 to-indigo-900 text-white flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-indigo-500/30 border border-indigo-400/40 flex items-center justify-center text-xl shrink-0">🤖</div>
+                    <div>
+                        <h3 class="font-extrabold text-sm md:text-base leading-tight">สรุปเพดานวันลา &amp; คำแนะนำ</h3>
+                        <p id="quotaInsightSub" class="text-[11px] text-indigo-200 mt-0.5">ช่วยวางแผนการลาอย่างเท่าเทียม</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeQuotaInsightModal()" class="text-slate-300 hover:text-white p-1.5 rounded-xl hover:bg-white/10 transition">✕</button>
+            </div>
 
+            <div class="p-5 overflow-y-auto space-y-4 text-xs md:text-sm">
+                <!-- แถบสถานะ MQL / AQL -->
+                <div id="quotaInsightMeters" class="grid grid-cols-2 gap-3"></div>
+
+                <!-- กล่องวิเคราะห์จาก AI -->
+                <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                    <div class="font-extrabold text-indigo-950 text-xs flex items-center gap-1.5">
+                        <span>✨</span> บทวิเคราะห์จากผู้ช่วย AI (อ้างอิงข้อมูลล่าสุดของคุณ)
+                    </div>
+                    <ul id="quotaInsightAdviceList" class="list-disc list-inside space-y-1.5 text-xs text-slate-700 leading-relaxed"></ul>
+                </div>
+
+                <!-- ข้อความย้ำวัตถุประสงค์แผนก -->
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+                    💡 <strong>แนวทางร่วมกันของแผนก:</strong> เพดานโควต้าไม่ได้มีขึ้นเพื่อจำกัดโอกาสการลา แต่เพื่อลดการจองเผื่อที่ยังไม่แน่นอน และเปิดโอกาสให้ทุกคนวางแผนลางานได้อย่างเท่าเทียมกัน
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer w-full pb-1">
+                    <input type="checkbox" id="quotaInsightMuteToday" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer">
+                    <span>ไม่ต้องแสดงหน้าต่างนี้อีกในวันนี้</span>
+                </label>
+                <button type="button" onclick="closeQuotaInsightModal(); closeDailyAssignModal(); openMyLeaveHistoryModal();" class="px-3.5 py-2 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl font-bold text-xs transition">
+                    🕘 ตรวจรายการจองของฉัน
+                </button>
+                <button type="button" onclick="closeQuotaInsightModal()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs md:text-sm transition shadow-sm">
+                    รับทราบ / ปิด
+                </button>
+            </div>
+        </div>
+    </div>
     <!-- MODAL: Daily Assignment Board -->
     <div id="dailyAssignModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[75] fade-in p-2 md:p-4 no-print">
         <div class="bg-slate-50 rounded-3xl max-w-3xl w-full shadow-2xl flex flex-col overflow-hidden max-h-[90vh] border border-slate-200">
@@ -2170,7 +2277,7 @@
         const LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // 30 วัน
         const THREE_YEARS_MS = 3 * 365 * 24 * 60 * 60 * 1000; // 3 ปี
 	const CHAT_RETENTION_MS = 15 * 24 * 60 * 60 * 1000; // 15 วัน
-        const APP_VERSION = '1.6.5';
+        const APP_VERSION = '1.7';
 	const ADMIN_OP_SESSION_KEY = 'lms_admin_op_v10';
 
         // --- [เพิ่มใหม่] DEVICE CHANNEL DETECTION, TRUST & DYNAMIC RANDOMIZED KEYPAD --- //
@@ -2743,10 +2850,13 @@
         let isDbReady = false;
         let hasRunAdminCleanup = false;
         let hasCheckedAutoAnnouncement = false;
+        let pendingQuotaInsightOnLogin = false;
+        let quotaInsightTimer = null;
 	let activeAdminOperator = null;
         let activeListeners = [];
         let listenerSessionId = 0;
         let isLeavesLoaded = false;
+	let isDeptLogsListenerAttached = false;
 
         const COLORS = {
             blue: { bg: 'bg-blue-100', text: 'text-blue-800', border: 'border-blue-200', accent: 'bg-blue-600' },
@@ -2800,7 +2910,8 @@
         const DELTA_COLS = new Set([COL.USERS, COL.LEAVES, COL.TRANSFERS]);
         const DELTA_IDB_NAME = 'lms_delta_cache_v1';
         const DELTA_IDB_STORE = 'collections';
-        let activeCacheEpoch = null;
+        const CACHE_EPOCH_KEY = 'lms_cache_epoch_v1';
+        let activeCacheEpoch = Number(localStorage.getItem(CACHE_EPOCH_KEY)) || null;
 
         const DeltaCache = {
             _open() {
@@ -2990,44 +3101,48 @@
                 const syncedTxIds = [];
 
                 for (const tx of sortedTxs) {
-                    const docRef = fs.collection(tx.colName).doc(String(tx.docId));
-                    await fs.runTransaction(async (t) => {
-                        const snap = await t.get(docRef);
-                        const existing = snap.exists ? snap.data() : null;
-                        const existingClientTs = existing?.clientTimestamp || 0;
+                    try {
+                        const docRef = fs.collection(tx.colName).doc(String(tx.docId));
+                        await fs.runTransaction(async (t) => {
+                            const snap = await t.get(docRef);
+                            const existing = snap.exists ? snap.data() : null;
+                            const existingClientTs = existing?.clientTimestamp || 0;
 
-                        if (tx.timestamp >= existingClientTs) {
-                            if (tx.op === 'DELETE') {
-                                if (DELTA_COLS.has(tx.colName)) {
-                                    t.set(docRef, {
-                                        id: String(tx.docId),
-                                        isDeleted: true,
-                                        clientTimestamp: tx.timestamp,
-                                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                                    }, { merge: true });
+                            if (tx.timestamp >= existingClientTs) {
+                                if (tx.op === 'DELETE') {
+                                    if (DELTA_COLS.has(tx.colName)) {
+                                        t.set(docRef, {
+                                            id: String(tx.docId),
+                                            isDeleted: true,
+                                            clientTimestamp: tx.timestamp,
+                                            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                                        }, { merge: true });
+                                    } else {
+                                        t.delete(docRef);
+                                    }
                                 } else {
-                                    t.delete(docRef);
+                                    const restoreObj = DELTA_COLS.has(tx.colName)
+                                        ? { ...tx.payload, isDeleted: false, clientTimestamp: tx.timestamp, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }
+                                        : { ...tx.payload, clientTimestamp: tx.timestamp };
+                                    t.set(docRef, cleanObj(restoreObj));
                                 }
-                            } else {
-                                const restoreObj = DELTA_COLS.has(tx.colName)
-                                    ? { ...tx.payload, isDeleted: false, clientTimestamp: tx.timestamp, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }
-                                    : { ...tx.payload, clientTimestamp: tx.timestamp };
-                                t.set(docRef, cleanObj(restoreObj));
                             }
-                        }
-                    });
-                    syncedTxIds.push(tx.txId);
+                        });
+                        syncedTxIds.push(tx.txId);
+                    } catch (txErr) {
+                        console.warn('Reconcile tx skipped:', tx.txId, txErr?.code || txErr?.message);
+                    }
                 }
 
-                // แจ้ง Apps Script เปลี่ยนสถานะใน Sync_Ledger เป็น SYNCED
+                // แจ้ง Apps Script เฉพาะรายการที่ซิงก์เข้า Firebase สำเร็จแล้ว
                 if (syncedTxIds.length > 0) {
                     await fetch(SHEET_MIRROR_URL, {
                         method: 'POST',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                         body: JSON.stringify({ secret: SHEET_MIRROR_SECRET, action: 'mark_synced', txIds: syncedTxIds })
                     });
-                    addLog(`[AUTO-RESYNC] ซิงก์ข้อมูลช่วงฉุกเฉินจาก Cloud สำรองกลับเข้า Firebase สำเร็จ ${syncedTxIds.length} รายการ`, 'memo');
-                    showToast(`Cloud หลักกลับมาปกติ และซิงก์ข้อมูลช่วงฉุกเฉินคืนครบ ${syncedTxIds.length} รายการแล้ว`, 'success');
+                    addLog(`[AUTO-RESYNC] ซิงก์ข้อมูลช่วงฉุกเฉินจาก Cloud สำรองกลับเข้า Firebase สำเร็จ ${syncedTxIds.length}/${sortedTxs.length} รายการ`, 'memo');
+                    showToast(`Cloud หลักกลับมาปกติ และซิงก์ข้อมูลช่วงฉุกเฉินคืนแล้ว ${syncedTxIds.length}/${sortedTxs.length} รายการ`, 'success');
                 }
             } catch (err) {
                 console.warn('Auto-Resync skipped:', err?.code || err?.message);
@@ -3377,6 +3492,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             });
             activeListeners = [];
             isLeavesLoaded = false;
+	    isDeptLogsListenerAttached = false;
             db.leaves = [];
             db.holidays = [];
             db.transfers = [];
@@ -3390,7 +3506,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             if (!currentUser) return;
             const mySession = listenerSessionId;
             const cacheKey = `delta_${currentUser.id}_${currentUser.role}_${colName}`;
-            const currentEpoch = db.settings.cacheEpoch || 1;
+            const currentEpoch = activeCacheEpoch || db.settings.cacheEpoch || 1;
             let itemsMap = new Map();
             let lastSyncMs = 0;
             let coldLoadOk = false;
@@ -3528,6 +3644,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                                 if (!isUserActivated(currentUser)) inactiveBanner.classList.remove('hidden');
                                 else inactiveBanner.classList.add('hidden');
                             }
+                        } else if (list.length > 0) {
+                            showToast('บัญชีผู้ใช้งานนี้ถูกยกเลิกออกจากระบบแล้ว', 'error');
+                            logout();
+                            return;
                         }
                         syncActiveViews();
                     }
@@ -3560,6 +3680,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     if (currentUser.role !== 'admin' && window.XrayAssistant && XrayAssistant._pendingPetInit) {
                         XrayAssistant.initPet();
                     }
+		    triggerPendingQuotaInsightIfReady();
                 }
                 if (currentUser) {
                     syncActiveViews();
@@ -3642,12 +3763,14 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                         const usedEpoch = activeCacheEpoch !== null ? activeCacheEpoch : 1;
                         if (usedEpoch !== incomingEpoch) {
                             activeCacheEpoch = incomingEpoch;
+                            localStorage.setItem(CACHE_EPOCH_KEY, String(incomingEpoch));
                             DeltaCache.clearAll().then(() => {
                                 if (currentUser) startUserListeners();
                             });
                             return;
                         }
                         activeCacheEpoch = incomingEpoch;
+                        localStorage.setItem(CACHE_EPOCH_KEY, String(incomingEpoch));
                     } else if (currentUser.role === 'admin') {
                         fsSaveSettings();
                     }
@@ -3660,6 +3783,9 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 			if (window.XrayAssistant) XrayAssistant.updateSpeechBubble();
                         if (!document.getElementById('myLeaveHistoryModal').classList.contains('hidden')) {
                             renderMyLeaveHistory();
+                        }
+                        if (!document.getElementById('quotaInsightModal')?.classList.contains('hidden') && currentUser.role !== 'admin' && isUserActivated(currentUser)) {
+                            maybeShowDailyQuotaInsight(true);
                         }
                         if (window.LMS_ANNOUNCEMENTS) LMS_ANNOUNCEMENTS.refreshOpenViews();
                         if (window.LMS_ACCESS) LMS_ACCESS.renderCalendarCard();
@@ -3679,7 +3805,8 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     if (currentUser && currentUser.role !== 'admin') {
                         const canOpenDept = window.LMS_ACCESS && LMS_ACCESS.isDeptHeadUser(currentUser);
                         document.getElementById('adminPanelBtn')?.classList.toggle('hidden', !canOpenDept);
-                        if (canOpenDept && (!db.logs || db.logs.length === 0)) {
+                        if (canOpenDept && !isDeptLogsListenerAttached) {
+                            isDeptLogsListenerAttached = true;
                             activeListeners.push(
                                 fs.collection(COL.LOGS).orderBy('timestamp', 'desc').limit(MAX_LOGS_COUNT).onSnapshot((snapshot) => {
                                     const cutoff = getSystemNow() - LOG_RETENTION_MS;
@@ -3780,7 +3907,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     const isWithinTimeout = savedSession && savedSession.lastActive && ((Date.now() - savedSession.lastActive) < IDLE_TIMEOUT_MS);
                     if (savedSession && savedSession.userId && isWithinTimeout && fbUser && !currentUser) {
                         const userDoc = await withFsTimeout(fs.collection(COL.USERS).doc(savedSession.userId).get(), 8000);
-                        if (userDoc.exists) {
+                        if (userDoc.exists && userDoc.data()?.isDeleted !== true) {
                             const u = userDoc.data();
                             if (!u.quotas) u.quotas = {};
                             if (!u.jobTitle) u.jobTitle = u.role === 'admin' ? 'admin' : 'นักรังสีการแพทย์';
@@ -3937,6 +4064,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 
                 const expiredDocs = ceilingSnap.docs.filter(doc => {
                     const t = doc.data();
+		    if (t.isDeleted === true) return false;
                     if (t.typeId === 't_max_monthly_days') {
                         const mStr = t.targetMonth || (t.date ? String(t.date).slice(0, 7) : '');
                         return mStr && mStr < minMonthStr;
@@ -4036,14 +4164,41 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             } catch (err) {
                 console.warn('System Logs Housekeeping Error:', err?.code || err?.message);
             }
-            // 8. Auto Backup & PM ถูกย้ายไปรันอัตโนมัติบน Apps Script ทุกวันอาทิตย์และพุธ 23:45 น. แล้ว
+
+            // 8. Clean closed world_market orders older than 7 days (เว้น status === 'open' กันของ/เหรียญค้างหาย)
+            try {
+                const marketCutoffStr = getLocalDateStr(new Date(getSystemNow() - DAILY_ASSIGN_WINDOW_MS));
+                const oldMarketSnap = await withFsTimeout(
+                    fs.collection('world_market').where('tradingDate', '<', marketCutoffStr).get(),
+                    15000
+                );
+                const closedOldDocs = oldMarketSnap.docs.filter(doc => doc.data()?.status !== 'open');
+                if (closedOldDocs.length > 0) {
+                    const chunkSize = 450;
+                    for (let i = 0; i < closedOldDocs.length; i += chunkSize) {
+                        const batch = fs.batch();
+                        closedOldDocs.slice(i, i + chunkSize).forEach(doc => batch.delete(doc.ref));
+                        await withFsTimeout(batch.commit(), 15000);
+                    }
+                    addLog(`[AUTO-CLEANUP] ลบประวัติตลาดซื้อขาย (world_market) ที่ปิดดีลแล้วและเก่าเกิน 7 วัน จำนวน ${closedOldDocs.length} รายการ`, 'memo');
+                }
+            } catch (err) {
+                console.warn('World Market Housekeeping Error:', err?.code || err?.message);
+            }
+
+            // 9. Auto Backup & PM ถูกย้ายไปรันอัตโนมัติบน Apps Script ทุกวันอาทิตย์และพุธ 23:45 น. แล้ว
             // (Admin ยังสามารถกดส่งแบบ Manual ได้จากหน้าตั้งค่าระบบ)
         }
+
+        const REMEMBER_USER_KEY = 'lms_remembered_username_v1';
 
         function clearLoginInputs() {
             const u = document.getElementById('loginUser');
             const p = document.getElementById('loginPass');
-            if (u) u.value = '';
+            const chk = document.getElementById('rememberUsernameCheck');
+            const savedUser = localStorage.getItem(REMEMBER_USER_KEY) || '';
+            if (u) u.value = savedUser;
+            if (chk) chk.checked = Boolean(savedUser);
             if (p) p.value = '';
         }
 
@@ -4338,12 +4493,13 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 showToast('กรุณากรอกชื่อ-สกุล ที่ใช้ลงทะเบียน', 'warning');
                 return;
             }
-            try {
+            const submitBtn = document.querySelector('#forgotModal button[onclick="submitForgotRequest()"]');
+            await withActionLock('submitForgotRequest', async () => {
                 const msg = `ผู้ใช้ชื่อ "${fullName}" แจ้งลืมการเข้าใช้งาน และขอให้ Admin ตรวจสอบและรีเซ็ตให้ใหม่`;
                 await addSecurityAlert('reset_request', 'unverified', msg);
                 showToast('ส่งคำขอไปยังผู้ดูแลระบบ (Admin) เรียบร้อยแล้ว', 'success');
                 closeForgotModal();
-            } catch (err) { return; }
+            }, submitBtn);
         }
 
         // --- REGISTER HANDLER --- //
@@ -4688,10 +4844,11 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     }
 
                     const updatedUser = { ...userObj, username: newUsername };
-                    await fsSet(COL.USERS, userObj.id, updatedUser);
-
                     if (usernameChanged) {
                         await fsDelete(COL.LOGIN_LOOKUP, oldUsername.toLowerCase(), true);
+                        if ((localStorage.getItem(REMEMBER_USER_KEY) || '').toLowerCase() === oldUsername.toLowerCase()) {
+                            localStorage.setItem(REMEMBER_USER_KEY, newUsername);
+                        }
                     }
                     await syncUserAuthRecord(updatedUser, fbUser, fbUser.email);
 
@@ -4991,7 +5148,8 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             const tabs = [
                 { key: 'guide', el: document.getElementById('howToTabGuide'), btn: document.getElementById('howToTabBtnGuide') },
                 { key: 'terms', el: document.getElementById('howToTabTerms'), btn: document.getElementById('howToTabBtnTerms') },
-                { key: 'ebook', el: document.getElementById('howToTabEbook'), btn: document.getElementById('howToTabBtnEbook') }
+                { key: 'ebook', el: document.getElementById('howToTabEbook'), btn: document.getElementById('howToTabBtnEbook') },
+                { key: 'sop',   el: document.getElementById('howToTabSop'),   btn: document.getElementById('howToTabBtnSop') }
             ];
             const activeCls = ['border-indigo-600', 'text-indigo-700', 'bg-white'];
             const inactiveCls = ['border-transparent', 'text-slate-500'];
@@ -5008,7 +5166,18 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             if (tab === 'ebook' && window.LMS_EBOOK) {
                 window.LMS_EBOOK.render();
             }
-
+	    if (tab === 'sop') {
+                const adminCard = document.getElementById('howToSopAdminCard');
+                if (adminCard) {
+                    const canSeeAdminSop = Boolean(
+                        currentUser && (
+                            currentUser.role === 'admin' ||
+                            (window.LMS_ACCESS && LMS_ACCESS.isDeptHeadUser(currentUser))
+                        )
+                    );
+                    adminCard.classList.toggle('hidden', !canSeeAdminSop);
+                }
+            }
             updateHowToModalChrome(tab);
             const bodyEl = document.getElementById('howToUseBody');
             if (bodyEl) bodyEl.scrollTop = 0;
@@ -5142,6 +5311,121 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 
         function closeMyLeaveHistoryModal() {
             document.getElementById('myLeaveHistoryModal').classList.add('hidden');
+        }
+	function maybeShowDailyQuotaInsight(force = false) {
+            if (!currentUser || currentUser.role === 'admin' || !isUserActivated(currentUser)) return;
+            const todayStr = getLocalDateStr();
+            const seenKey = `lms_quota_insight_seen_${currentUser.id}_${todayStr}`;
+            if (!force && localStorage.getItem(seenKey) === '1') return;
+
+            const nowD = getSystemDateObj();
+            const currYearStr = String(nowD.getFullYear());
+            const currYearBE = nowD.getFullYear() + 543;
+            const currYm = `${currYearStr}-${String(nowD.getMonth() + 1).padStart(2, '0')}`;
+            const currMonthLabel = `${String(nowD.getMonth() + 1).padStart(2, '0')}/${currYearBE}`;
+
+            const usedMonth = getUserMonthlyUsed(currentUser.id, currYm);
+            const maxMonth = getEffectiveMonthlyMaxDays(currentUser.id, currYm);
+            const usedYear = db.leaves
+                .filter(l => l.userId === currentUser.id && typeof l.date === 'string' && l.date.startsWith(currYearStr) && (l.status === 'approved' || l.status === 'pending'))
+                .reduce((s, l) => s + (Number(l.amount) || 0), 0);
+            const maxYear = getEffectiveMaxDays(currentUser.id, currYearStr);
+
+            const mPct = (maxMonth !== null && maxMonth > 0) ? Math.min(100, Math.round((usedMonth / maxMonth) * 100)) : 0;
+            const yPct = maxYear > 0 ? Math.min(100, Math.round((usedYear / maxYear) * 100)) : 0;
+
+            // 1. แสดงแถบสถานะ MQL & AQL
+            const metersEl = document.getElementById('quotaInsightMeters');
+            if (metersEl) {
+                const mBarCls = mPct >= 80 ? 'bg-rose-500' : (mPct >= 50 ? 'bg-amber-500' : 'bg-teal-500');
+                const yBarCls = yPct >= 80 ? 'bg-rose-500' : (yPct >= 50 ? 'bg-amber-500' : 'bg-indigo-600');
+                metersEl.innerHTML = `
+                    <div class="p-3 rounded-2xl bg-teal-50/70 border border-teal-200">
+                        <div class="text-[11px] font-bold text-teal-800">🟠 รายเดือน (${currMonthLabel})</div>
+                        <div class="text-lg font-extrabold ${mPct >= 80 ? 'text-rose-600' : 'text-teal-950'} mt-0.5">${usedMonth} / ${maxMonth !== null ? maxMonth : '∞'} <span class="text-xs font-normal">วัน</span></div>
+                        <div class="w-full h-1.5 bg-white rounded-full overflow-hidden mt-2"><div class="${mBarCls} h-full rounded-full" style="width:${mPct}%"></div></div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200">
+                        <div class="text-[11px] font-bold text-indigo-800">🟣 รายปี (พ.ศ. ${currYearBE})</div>
+                        <div class="text-lg font-extrabold ${yPct >= 80 ? 'text-rose-600' : 'text-indigo-950'} mt-0.5">${usedYear} / ${maxYear} <span class="text-xs font-normal">วัน</span></div>
+                        <div class="w-full h-1.5 bg-white rounded-full overflow-hidden mt-2"><div class="${yBarCls} h-full rounded-full" style="width:${yPct}%"></div></div>
+                    </div>
+                `;
+            }
+
+            // 2. AI วิเคราะห์พฤติกรรมการจองและให้คำแนะนำแบบเป็นมิตร
+            const advice = [];
+            if (maxMonth !== null && maxMonth > 0) {
+                const remM = Math.max(0, maxMonth - usedMonth);
+                if (mPct >= 80) {
+                    advice.push(`เดือนนี้ใช้เพดานไปแล้ว <strong>${usedMonth}/${maxMonth} วัน (${mPct}%)</strong> เหลืออีก ${remM} วัน หากมีรายการใดที่ยังไม่แน่นอน สามารถกดยกเลิกเพื่อคืนเพดานไว้ใช้ยามจำเป็นได้ครับ`);
+                } else {
+                    advice.push(`เพดานรายเดือนนี้ยังอยู่ในเกณฑ์ดีมาก (เหลือ <strong>${remM} วัน</strong> จาก ${maxMonth} วัน)`);
+                }
+            }
+            if (maxYear > 0 && yPct >= 75) {
+                advice.push(`ยอดรวมทั้งปีใช้ไปแล้ว <strong>${usedYear}/${maxYear} วัน (${yPct}%)</strong> แนะนำให้เก็บเพดานส่วนที่เหลือไว้สำหรับแผนที่มีกำหนดการแน่นอนครับ`);
+            }
+
+            // ตรวจรายการรออนุมัติที่ใกล้ถึงภายใน 2 วัน (เตือนกติกายกเลิกก่อน 24 ชม.)
+            const twoDaysLater = getLocalDateStr(new Date(getSystemNow() + 2 * 24 * 60 * 60 * 1000));
+            const soonPending = db.leaves.filter(l => l.userId === currentUser.id && l.status === 'pending' && l.date > todayStr && l.date <= twoDaysLater);
+            if (soonPending.length > 0) {
+                advice.push(`คุณมีคิวจองที่ใกล้จะถึงใน 48 ชม. (${soonPending.map(l => formatDateStr(l.date)).join(', ')}) หากไม่ได้ใช้สิทธิ์จริง แนะนำให้ยกเลิกล่วงหน้าอย่างน้อย 24 ชม. เพื่อเปิดคิวให้เพื่อนร่วมงานนะครับ`);
+            }
+
+            // ตรวจเดือนอนาคตที่มีการจองหนาแน่น (>= 7 วัน)
+            const futureByMonth = {};
+            db.leaves.filter(l => l.userId === currentUser.id && typeof l.date === 'string' && l.date > `${currYm}-31`).forEach(l => {
+                const ym = l.date.slice(0, 7);
+                futureByMonth[ym] = (futureByMonth[ym] || 0) + (Number(l.amount) || 0);
+            });
+            const heavyMonths = Object.entries(futureByMonth).filter(([, days]) => days >= 7);
+            if (heavyMonths.length > 0) {
+                const txt = heavyMonths.map(([ym, d]) => `${formatMonthTH(ym)} (${d} วัน)`).join(', ');
+                advice.push(`พบการจองล่วงหน้าค่อนข้างหนาแน่นในเดือน <strong>${txt}</strong> สามารถทบทวนรายการที่ยังไม่แน่นอนเพื่อช่วยกระจายโอกาสให้ทีมได้ครับ`);
+            }
+
+            if (advice.length === 0) {
+                advice.push('การวางแผนวันลาของคุณสมดุลดีมากครับ สามารถใช้งานระบบได้ตามปกติเลย!');
+            }
+
+            const listEl = document.getElementById('quotaInsightAdviceList');
+            if (listEl) listEl.innerHTML = advice.map(a => `<li>${a}</li>`).join('');
+            const subEl = document.getElementById('quotaInsightSub');
+            if (subEl) subEl.textContent = `ประจำวันที่ ${formatDateStr(todayStr)} • สำหรับคุณ ${currentUser.name}`;
+
+            localStorage.setItem(seenKey, '1');
+            document.getElementById('quotaInsightModal')?.classList.remove('hidden');
+        }
+
+        function closeQuotaInsightModal() {
+            const muteChk = document.getElementById('quotaInsightMuteToday');
+            if (muteChk && muteChk.checked && currentUser) {
+                localStorage.setItem(`lms_quota_insight_mute_${currentUser.id}_${getLocalDateStr()}`, '1');
+                muteChk.checked = false;
+            }
+            document.getElementById('quotaInsightModal')?.classList.add('hidden');
+        }
+
+        function triggerPendingQuotaInsightIfReady() {
+            if (!pendingQuotaInsightOnLogin || !currentUser) return;
+            const isDataReady = (typeof SANDBOX_MODE !== 'undefined' && SANDBOX_MODE) || isLeavesLoaded;
+            if (!isDataReady) return;
+
+            const assignModal = document.getElementById('dailyAssignModal');
+            const isAssignOpen = assignModal && !assignModal.classList.contains('hidden');
+            if (isAssignOpen) return; // รอให้ผู้ใช้กดปิดหน้าต่าง Assign ก่อน
+
+            pendingQuotaInsightOnLogin = false;
+            const mutedToday = localStorage.getItem(`lms_quota_insight_mute_${currentUser.id}_${getLocalDateStr()}`) === '1';
+            if (currentUser.role !== 'admin' && isUserActivated(currentUser) && !mutedToday) {
+                if (quotaInsightTimer) clearTimeout(quotaInsightTimer);
+                quotaInsightTimer = setTimeout(() => {
+                    quotaInsightTimer = null;
+                    maybeShowDailyQuotaInsight(true);
+                }, 150);
+            }
         }
 
         function switchMyHistoryTab(tab) {
@@ -5792,12 +6076,20 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             if (!matchedUser.quotas) matchedUser.quotas = {};
             if (!matchedUser.jobTitle) matchedUser.jobTitle = matchedUser.role === 'admin' ? 'admin' : 'นักรังสีการแพทย์';
             if (matchedUser.isActive === undefined) matchedUser.isActive = true;
-
+	    const rememberChk = document.getElementById('rememberUsernameCheck');
+            if (rememberChk) {
+                if (rememberChk.checked && matchedUser.username) {
+                    localStorage.setItem(REMEMBER_USER_KEY, matchedUser.username);
+                } else {
+                    localStorage.removeItem(REMEMBER_USER_KEY);
+                }
+            }
             saveLockoutState({ attempts: 0, lockedUntil: 0 });
             currentUser = matchedUser;
             localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: matchedUser.id, lastActive: Date.now() }));
             const sysNowDate = getSystemDateObj();
             currentViewDate = new Date(sysNowDate.getFullYear(), sysNowDate.getMonth(), 1);
+            pendingQuotaInsightOnLogin = true;
             clearLoginInputs();
             startUserListeners();
             if (!isOfflineFallback) {
@@ -5968,7 +6260,6 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             stopUserListeners();
 	    if (failoverPollTimer) { clearInterval(failoverPollTimer); failoverPollTimer = null; }
             isPrimaryCloudDown = false;
-	    activeCacheEpoch = null;
             try { await auth.signOut(); } catch (_) {}
             currentUser = null;
             hasRunAdminCleanup = false;
@@ -5987,8 +6278,10 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 'userMessageModal', 'dateModal', 'editLeaveModal', 'transferModal', 'convertModal',
                 'userModal', 'historyModal', 'editTransferModal', 'announcementModal', 'howToUseModal',
                 'adminResetPassModal', 'resetModal', 'forgotModal', 'confirmModal',
-                'mobileNavDropdown', 'dailyAssignModal'
+                'mobileNavDropdown', 'desktopProfileDropdown',  'dailyAssignModal', 'quotaInsightModal'
             ].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+            pendingQuotaInsightOnLogin = false;
+            if (quotaInsightTimer) { clearTimeout(quotaInsightTimer); quotaInsightTimer = null; }
             confirmActionCallback = null;
             selectedDateStr = null;
             currentHistoryUserId = null;
@@ -6077,9 +6370,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             checkDeviceSecurityOnLogin();
             initServerClockSync();
             startIdleMonitor();
-	    if (navigator.onLine) {
-                reconcileBackupToPrimary(true);
-            }
+	    if (navigator.onLine && currentUser.role === 'admin') { reconcileBackupToPrimary(true); }
             if (window.XrayAssistant) XrayAssistant.show();
         }
 
@@ -6134,13 +6425,22 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             else menu.classList.toggle('hidden');
         }
 
+        function toggleDesktopProfileMenu(forceState = null) {
+            const menu = document.getElementById('desktopProfileDropdown');
+            if (!menu) return;
+            if (forceState === false) menu.classList.add('hidden');
+            else menu.classList.toggle('hidden');
+        }
+
         document.addEventListener('click', (e) => {
-            const menu = document.getElementById('mobileNavDropdown');
-            if (!menu || menu.classList.contains('hidden')) return;
-            const wrapper = menu.parentElement;
-            if (wrapper && !wrapper.contains(e.target)) {
-                menu.classList.add('hidden');
-            }
+            ['mobileNavDropdown', 'desktopProfileDropdown'].forEach(id => {
+                const menu = document.getElementById(id);
+                if (!menu || menu.classList.contains('hidden')) return;
+                const wrapper = menu.parentElement;
+                if (wrapper && !wrapper.contains(e.target)) {
+                    menu.classList.add('hidden');
+                }
+            });
         });
 
         function updatePendingBadge() {
@@ -6432,6 +6732,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
             isDailyAssignEditing = false;
             isDailyAssignReadOnlyPopup = false;
             document.getElementById('dailyAssignModal').classList.add('hidden');
+            triggerPendingQuotaInsightIfReady();
         }
 
         function onDailyAssignDateChange() {
@@ -6672,6 +6973,35 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     </div>`;
                 }).join('');
 
+                // Mobile View (< 640px): รูปคนยืนเรียงแถวละ 4 คน + เรืองแสงเฉพาะของตัวเองพร้อมป้ายเลขคิว
+                let mobilePeopleHTML = '';
+                if (dayRequests.length > 0) {
+                    const maxMobileIcons = dayRequests.length > 8 ? 7 : dayRequests.length;
+                    const iconsHtml = dayRequests.slice(0, maxMobileIcons).map(req => {
+                        const isMyLeave = req.userId === currentUser.id;
+                        const isMyUpcoming = isMyLeave && dateStr >= todayStr;
+                        const colorCls = isMyUpcoming
+                            ? 'text-amber-500 my-leave-person-glow'
+                            : (isMyLeave
+                                ? 'text-amber-500'
+                                : (req.typeId === 't_annual' ? 'text-emerald-600' : 'text-blue-600'));
+                        return `<span class="flex items-center justify-center ${colorCls}" title="${escapeHTML(req.userName)}">
+                            <svg viewBox="0 0 16 20" class="w-2.5 h-3.5"><circle cx="8" cy="4.5" r="3.2" fill="currentColor"/><path d="M2.5 18.5c0-3.8 2.4-6.5 5.5-6.5s5.5 2.7 5.5 6.5" fill="currentColor"/></svg>
+                        </span>`;
+                    }).join('');
+
+                    const overflowHtml = dayRequests.length > 8
+                        ? `<span class="text-[9px] font-extrabold text-slate-600 leading-none flex items-center justify-center">+${dayRequests.length - 7}</span>`
+                        : '';
+
+                    const myQueueIdx = dayRequests.findIndex(req => req.userId === currentUser.id);
+                    const myQueueBadgeHtml = myQueueIdx !== -1
+                        ? `<div class="mt-1 text-center"><span class="inline-block px-1 py-0.5 rounded text-[9.5px] font-extrabold leading-none ${dateStr >= todayStr ? 'bg-amber-400 text-slate-950 my-leave-upcoming' : 'bg-amber-100 text-amber-800 border border-amber-300'}">คิว ${myQueueIdx + 1}</span></div>`
+                        : '';
+
+                    mobilePeopleHTML = `<div class="grid grid-cols-4 gap-x-0.5 gap-y-1 pt-0.5">${iconsHtml}${overflowHtml}</div>${myQueueBadgeHtml}`;
+                }
+
                 const isToday = todayStr === dateStr;
                 const borderClass = isToday
                     ? 'ring-2 ring-indigo-600 bg-indigo-50/40 border-indigo-300 shadow-sm'
@@ -6688,15 +7018,16 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                     ? `<span class="inline-flex items-center px-1 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-extrabold leading-none shrink-0" title="มีประวัติการแก้ไขหรือลบรายการลาในรอบ 30 วัน">📝</span>`
                     : '';
                 grid.innerHTML += `
-                    <div onclick="openDateModal('${dateStr}')" class="rounded-xl p-1.5 md:p-2 min-h-[95px] md:min-h-[125px] cursor-pointer transition active:scale-95 flex flex-col ${borderClass}">
-                        <div class="mb-1.5 flex justify-between items-center gap-1">
+                    <div onclick="openDateModal('${dateStr}')" class="rounded-xl p-1 sm:p-1.5 md:p-2 min-h-[82px] sm:min-h-[95px] md:min-h-[125px] cursor-pointer transition active:scale-95 flex flex-col ${borderClass}">
+                        <div class="mb-1 sm:mb-1.5 flex justify-between items-center gap-1">
                             <div class="flex items-center gap-1 shrink-0">
                                 <span class="inline-block shrink-0 ${textClass}">${i}</span>
                                 ${modBadgeHtml}
                             </div>
                             ${holidayNameHtml}
                         </div>
-                        <div class="flex-1 overflow-y-auto space-y-1">${badgesHTML}</div>
+                        <div class="hidden sm:block flex-1 overflow-y-auto space-y-1">${badgesHTML}</div>
+                        <div class="sm:hidden flex-1 flex flex-col justify-between">${mobilePeopleHTML}</div>
                     </div>
                 `;
             }
@@ -7257,6 +7588,11 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
         }
 
         // --- ADMIN PANEL LOGIC --- //
+        function scrollAdminTabs(delta) {
+            const el = document.getElementById('adminTabsScroll');
+            if (el) el.scrollBy({ left: delta, behavior: 'smooth' });
+        }
+
         function switchAdminTab(tabName) {
             if (window.LMS_ACCESS && !LMS_ACCESS.canAccessTab(currentUser, tabName)) {
                 showToast('คุณไม่มีสิทธิ์เข้าถึงเมนูนี้', 'error');
@@ -7988,7 +8324,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
                 }
             }
 
-            if(!typeId || amount <= 0 || !memo) { showToast('กรุณากรอกข้อมูลให้ครบถ้วน รวมถึงบันทึกข้อความพิเศษ', 'error'); return; }
+            if(!typeId || !Number.isFinite(amount) || amount <= 0 || !memo) { showToast('กรุณากรอกข้อมูลให้ครบถ้วน รวมถึงบันทึกข้อความพิเศษ', 'error'); return; }
 
             const selectedTargetYear = typeId === 't_max_days' ? document.getElementById('transTargetYear').value : null;
             const selectedTargetMonth = typeId === 't_max_monthly_days' ? document.getElementById('transTargetMonth').value : null;
@@ -9257,7 +9593,7 @@ async function runWeeklyAutoBackupAndPM(isManual = false) {
 
         async function saveSettings() {
             const max = Number(document.getElementById('settingMaxDays').value);
-            if(max < 1) { showToast('ค่าต้องมากกว่า 0', 'error'); return; }
+            if(!Number.isFinite(max) || max < 1) { showToast('ค่าต้องมากกว่า 0', 'error'); return; }
             db.settings.maxAdvanceDays = max;
             try {
                 await fsSaveSettings();
@@ -10432,8 +10768,61 @@ ${pagesHtml.join('')}
 </html>`);
             printWin.document.close();
         }
+        // --- UX: กด ESC และคลิกพื้นหลังเพื่อปิด Modal (ฝั่ง Desktop) --- //
+        (function initModalKeyboardAndBackdropUX() {
+            // เรียงลำดับจาก z-index สูงสุดลงล่าง เพื่อปิดทีละชั้นเมื่อกด ESC
+            const escClosableModals = [
+                { id: 'confirmModal',        close: () => closeConfirmModal() },
+                { id: 'editLeaveModal',      close: () => closeEditLeaveModal() },
+                { id: 'editTransferModal',   close: () => closeEditTransferModal() },
+                { id: 'adminResetPassModal', close: () => closeAdminResetPassModal() },
+                { id: 'howToUseModal',       close: () => closeHowToUseModal() },
+                { id: 'quotaInsightModal',   close: () => closeQuotaInsightModal() },
+                { id: 'myLeaveHistoryModal', close: () => closeMyLeaveHistoryModal() },
+                { id: 'dailyAssignModal',    close: () => { if (!isDailyAssignEditing) closeDailyAssignModal(); } },
+                { id: 'userMessageModal',    close: () => closeUserMessageModal() },
+                { id: 'userAccountModal',    close: () => closeUserAccountModal() },
+                { id: 'historyModal',        close: () => closeHistoryModal() },
+                { id: 'transferModal',       close: () => closeTransferModal() },
+                { id: 'convertModal',        close: () => closeConvertModal() },
+                { id: 'userModal',           close: () => closeUserModal() },
+                { id: 'dateModal',           close: () => closeDateModal() },
+                { id: 'forgotModal',         close: () => closeForgotModal() },
+                { id: 'resetModal',          close: () => closeResetModal() },
+                { id: 'sandboxQaModal',      close: () => { if (typeof closeSandboxQaModal === 'function') closeSandboxQaModal(); } },
+                { id: 'xrayChallengeModal',  close: () => { if (window.XrayChallenge) XrayChallenge.closeModal(); } },
+                { id: 'xrayWorldModal',      close: () => { if (window.XrayWorld) XrayWorld.closeModal(); } },
+                { id: 'xrayPetModal',        close: () => { if (window.XrayAssistant) XrayAssistant.closePetModal(); } }
+            ];
+
+            // หน้าต่างโหมดดูข้อมูลที่อนุญาตให้คลิกพื้นหลังสีดำเพื่อปิดได้ (ไม่เสี่ยงพิมพ์ค้างหาย)
+            const backdropClosableIds = new Set([
+                'dateModal', 'myLeaveHistoryModal', 'howToUseModal',
+                'quotaInsightModal', 'historyModal', 'userMessageModal',
+                'dailyAssignModal', 'sandboxQaModal'
+            ]);
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                for (const m of escClosableModals) {
+                    const el = document.getElementById(m.id);
+                    if (el && !el.classList.contains('hidden')) {
+                        m.close();
+                        break;
+                    }
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                const targetId = e.target && e.target.id;
+                if (!targetId || !backdropClosableIds.has(targetId)) return;
+                const found = escClosableModals.find(m => m.id === targetId);
+                if (found) found.close();
+            });
+        })();
+
         // Sync APP_VERSION to Title & UI
-        document.title = `ระบบบันทึกการลางาน - Advanced LMS (Firebase Real-time v${APP_VERSION} Dual-Cloud & Drive Vault)`;
+        document.title = `ระบบบันทึกการลางาน - Advanced LMS (Clarity & Smart UX v${APP_VERSION})`;
         document.querySelectorAll('.app-version-text').forEach(el => el.textContent = APP_VERSION);
 
         // Start Real-time Cloud Connection
@@ -10636,9 +11025,12 @@ ${pagesHtml.join('')}
                     <p class="text-[11px] text-slate-300">เช็กคิววันนี้ • ยอดวันลา • กติกา</p>
                 </div>
             </div>
-            <button type="button" onclick="XrayAssistant.toggle()" class="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-white/10 transition">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-            </button>
+            <div class="flex items-center gap-1">
+                <button type="button" onclick="XrayAssistant.setHiddenByUser(true)" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition" title="ซ่อนน้อง Xray ออกจากหน้าจอชั่วคราว">ซ่อนน้อง</button>
+                <button type="button" onclick="XrayAssistant.toggle()" class="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-white/10 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
         </div>
 
         <!-- Messages Area -->
@@ -10950,9 +11342,10 @@ ${pagesHtml.join('')}
         </div>
     </div>
 <script src="./xray-nlp.js?v=3"></script>
-<script src="./xray-pet.js?v=7"></script>
+<script src="./xray-pet.js?v=8"></script>
 <script src="./xray-brain.js?v=5"></script>
-<script src="./xray-world.js?v=5"></script>
+<script src="./xray-world.js?v=6"></script>
+<script src="./xray-challenge.js?v=2"></script>
 <script src="./lms-qa.js?v=5"></script>
 <script src="./lms-ebook.js?v=4"></script>
 <script src="./lms-analytics.js?v=4"></script>

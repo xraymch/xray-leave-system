@@ -56,6 +56,13 @@
     };
 
     // --- 3. อาชีพ 8 สายงาน & สูตรผลิตสินค้า 40 สูตร (5x) --- //
+    const PROF_ZONE_MAP = {
+        barista: 'cafe', chef: 'cafe',
+        pharmacist: 'garden', florist: 'garden',
+        tailor: 'tech', engineer: 'tech',
+        mystic: 'mystic', gamer: 'mystic'
+    };
+
     const PROFESSIONS = {
         barista: {
             id: 'barista', name: 'บาริสต้าเวรเช้า', icon: '☕',
@@ -65,7 +72,7 @@
                 { id: 'b_latte', name: 'ลาเต้นุ่มเวรเช้า',        icon: '🥛', req: { mat_coffee: 1, mat_milk: 2 }, effect: { mood: 30, exp: 30 }, desc: 'อารมณ์ +30%, +30 EXP' },
                 { id: 'b_matcha',name: 'มัทฉะเซนคลายเครียด',    icon: '🍵', req: { mat_tea: 2, mat_milk: 1 }, effect: { mood: 40, hp: 15, exp: 35 }, desc: 'อารมณ์ +40%, +15 HP, +35 EXP' },
                 { id: 'b_boba',  name: 'ชานมไข่มุกฮีลใจ',        icon: '🧋', req: { mat_tea: 2, mat_sugar: 2 }, effect: { mood: 55, exp: 45 }, desc: 'อารมณ์ +55%, +45 EXP' },
-                { id: 'b_gold',  name: 'กาแฟดริปทองคำ',          icon: '🏆', req: { mat_coffee: 2, mat_honey: 1, mat_stardust: 1 }, effect: { mood: 100, hp: 30, exp: 80 }, desc: 'อารมณ์เต็ม 100%, +30 HP, +80 EXP' }
+                { id: 'b_gold',  name: 'กาแฟดริปทองคำ',          icon: '🏆', req: { mat_coffee: 2, mat_honey: 1, mat_stardust: 1, f_rose: 1 }, effect: { mood: 100, hp: 30, exp: 95 }, desc: 'อารมณ์เต็ม 100%, +30 HP, +95 EXP' }
             ]
         },
         pharmacist: {
@@ -76,7 +83,7 @@
                 { id: 'p_elixir', name: 'น้ำสมุนไพรชูกำลัง',      icon: '🧪', req: { mat_herb: 2, mat_honey: 1 }, effect: { hp: 50, mood: 15, exp: 30 }, desc: 'ฟื้นฟู +50 HP, อารมณ์ +15%, +30 EXP' },
                 { id: 'p_aloe',   name: 'เจลว่านหางปลอบผิว',     icon: '🪴', req: { mat_aloe: 2, mat_mint: 1 }, effect: { hp: 65, exp: 40 }, desc: 'ฟื้นฟู +65 HP, +40 EXP' },
                 { id: 'p_vita',   name: 'วิตามินรวมเวรดึก',       icon: '💊', req: { mat_herb: 2, mat_aloe: 1, mat_crystal: 1 }, effect: { hp: 85, mood: 25, exp: 55 }, desc: 'ฟื้นฟู +85 HP, อารมณ์ +25%, +55 EXP' },
-                { id: 'p_panacea',name: 'โอสถทิพย์เต็มร้อย',      icon: '⚗️', req: { mat_herb: 2, mat_honey: 2, mat_moonstone: 1 }, effect: { hp: 100, mood: 40, exp: 85 }, desc: 'ฟื้นเต็ม 100 HP, อารมณ์ +40%, +85 EXP' }
+                { id: 'p_panacea',name: 'โอสถทิพย์เต็มร้อย',      icon: '⚗️', req: { mat_herb: 2, mat_honey: 2, mat_moonstone: 1, b_esp: 1 }, effect: { hp: 100, mood: 40, exp: 100 }, desc: 'ฟื้นเต็ม 100 HP, อารมณ์ +40%, +100 EXP' }
             ]
         },
         tailor: {
@@ -87,7 +94,7 @@
                 { id: 't_scarf', name: 'ผ้าพันคอกันหนาวแอร์',     icon: '🧣', req: { mat_silk: 2, mat_lead: 1 }, effect: { exp: 50, mood: 20 }, desc: '+50 EXP, อารมณ์ +20%' },
                 { id: 't_collar',name: 'ปลอกคอไทรอยด์พรีเมียม',  icon: '🛡️', req: { mat_lead: 2, mat_silk: 1 }, effect: { exp: 65, hp: 20 }, desc: '+65 EXP, +20 HP' },
                 { id: 't_coat',  name: 'เสื้อกาวน์ไหมทองคำ',      icon: '🥼', req: { mat_silk: 2, mat_goldthread: 2 }, effect: { exp: 95, mood: 25 }, desc: '+95 EXP, อารมณ์ +25%' },
-                { id: 't_cape',  name: 'ผ้าคลุมจักรพรรดิรังสี',   icon: '🦸', req: { mat_lead: 2, mat_goldthread: 2, mat_stardust: 1 }, effect: { exp: 140, mood: 30 }, desc: '+140 EXP, อารมณ์ +30%' }
+                { id: 't_cape',  name: 'ผ้าคลุมจักรพรรดิรังสี',   icon: '🦸', req: { mat_lead: 2, mat_goldthread: 2, mat_stardust: 1, e_pbank: 1 }, effect: { exp: 165, mood: 30 }, desc: '+165 EXP, อารมณ์ +30%' }
             ]
         },
         mystic: {
@@ -98,7 +105,7 @@
                 { id: 'm_jade',   name: 'กำไลหยกใจเย็น',          icon: '🟢', req: { mat_jade: 2, mat_crystal: 1 }, effect: { coins: 6, mood: 25, exp: 30 }, desc: 'รับ +6 🪙, อารมณ์ +25%, +30 EXP' },
                 { id: 'm_moon',   name: 'จี้พระจันทร์เวรดึก',     icon: '🌙', req: { mat_moonstone: 2, mat_stardust: 1 }, effect: { coins: 8, exp: 45 }, desc: 'รับ +8 🪙, +45 EXP' },
                 { id: 'm_orb',    name: 'ลูกแก้วพยากรณ์',         icon: '🔮', req: { mat_crystal: 2, mat_lens: 1, mat_stardust: 1 }, effect: { coins: 10, mood: 30, exp: 55 }, desc: 'รับ +10 🪙, อารมณ์ +30%, +55 EXP' },
-                { id: 'm_relic',  name: 'ยันต์มหาเศรษฐีแผนก',     icon: '🧧', req: { mat_jade: 2, mat_goldthread: 1, mat_moonstone: 1 }, effect: { coins: 15, exp: 75 }, desc: 'รับ +15 🪙, +75 EXP' }
+                { id: 'm_relic',  name: 'ยันต์มหาเศรษฐีแผนก',     icon: '🧧', req: { mat_jade: 2, mat_goldthread: 1, mat_moonstone: 1, g_dice: 1 }, effect: { coins: 16, exp: 95 }, desc: 'รับ +16 🪙, +95 EXP' }
             ]
         },
         chef: {
@@ -109,7 +116,7 @@
                 { id: 'c_spicy', name: 'กะเพราไฟลุกเวรบ่าย',      icon: '🌶️', req: { mat_rice: 1, mat_spice: 2 }, effect: { hp: 35, mood: 35, exp: 35 }, desc: '+35 HP, อารมณ์ +35%, +35 EXP' },
                 { id: 'c_toast', name: 'ฮันนี่โทสต์เยียวยา',      icon: '🍞', req: { mat_sugar: 2, mat_honey: 1, mat_milk: 1 }, effect: { hp: 30, mood: 55, exp: 45 }, desc: '+30 HP, อารมณ์ +55%, +45 EXP' },
                 { id: 'c_curry', name: 'แกงกะหรี่สูตรลับ',        icon: '🍛', req: { mat_rice: 2, mat_spice: 2, mat_herb: 1 }, effect: { hp: 60, mood: 45, exp: 60 }, desc: '+60 HP, อารมณ์ +45%, +60 EXP' },
-                { id: 'c_bento', name: 'เบนโตะจักรพรรดิ',         icon: '🍱', req: { mat_rice: 2, mat_spice: 1, mat_honey: 1, mat_jade: 1 }, effect: { hp: 90, mood: 80, exp: 90 }, desc: '+90 HP, อารมณ์ +80%, +90 EXP' }
+                { id: 'c_bento', name: 'เบนโตะจักรพรรดิ',         icon: '🍱', req: { mat_rice: 2, mat_spice: 1, mat_honey: 1, mat_jade: 1, p_balm: 1 }, effect: { hp: 90, mood: 80, exp: 110 }, desc: '+90 HP, อารมณ์ +80%, +110 EXP' }
             ]
         },
         engineer: {
@@ -120,7 +127,7 @@
                 { id: 'e_glass', name: 'แว่นกรองแสงจอ PACS',      icon: '👓', req: { mat_lens: 2, mat_chip: 1 }, effect: { mood: 30, exp: 50 }, desc: 'อารมณ์ +30%, +50 EXP' },
                 { id: 'e_chip',  name: 'ชิปเร่งสปีดคอมตรวจ',      icon: '💻', req: { mat_chip: 2, mat_battery: 1 }, effect: { exp: 75, coins: 3 }, desc: '+75 EXP, +3 🪙' },
                 { id: 'e_drone', name: 'โดรนส่งฟิล์มอัตโนมัติ',   icon: '🛸', req: { mat_chip: 2, mat_battery: 2, mat_lens: 1 }, effect: { exp: 110, mood: 20 }, desc: '+110 EXP, อารมณ์ +20%' },
-                { id: 'e_ai',    name: 'แกนพลังงาน AI ควอนตัม',   icon: '⚛️', req: { mat_chip: 2, mat_crystal: 2, mat_battery: 1 }, effect: { exp: 160, hp: 50 }, desc: '+160 EXP, +50 HP' }
+                { id: 'e_ai',    name: 'แกนพลังงาน AI ควอนตัม',   icon: '⚛️', req: { mat_chip: 2, mat_crystal: 2, mat_battery: 1, m_charm: 1 }, effect: { exp: 185, hp: 50 }, desc: '+185 EXP, +50 HP' }
             ]
         },
         florist: {
@@ -131,7 +138,7 @@
                 { id: 'f_aroma', name: 'น้ำมันหอมลาเวนเดอร์',     icon: '🪻', req: { mat_lavender: 2, mat_mint: 1 }, effect: { mood: 50, hp: 20, exp: 35 }, desc: 'อารมณ์ +50%, +20 HP, +35 EXP' },
                 { id: 'f_bouq',  name: 'ช่อดอกไม้ประจำแผนก',      icon: '💐', req: { mat_rose: 2, mat_lavender: 1, mat_silk: 1 }, effect: { mood: 70, exp: 55 }, desc: 'อารมณ์ +70%, +55 EXP' },
                 { id: 'f_diff',  name: 'เครื่องพ่นอโรมาห้องพัก',  icon: '🕯️', req: { mat_lavender: 2, mat_aloe: 1, mat_lens: 1 }, effect: { mood: 80, hp: 35, exp: 65 }, desc: 'อารมณ์ +80%, +35 HP, +65 EXP' },
-                { id: 'f_crown', name: 'มงกุฎดอกไม้แห่งความสุข',  icon: '🌺', req: { mat_rose: 2, mat_lavender: 2, mat_stardust: 1 }, effect: { mood: 100, hp: 50, exp: 95 }, desc: 'อารมณ์เต็ม 100%, +50 HP, +95 EXP' }
+                { id: 'f_crown', name: 'มงกุฎดอกไม้แห่งความสุข',  icon: '🌺', req: { mat_rose: 2, mat_lavender: 2, mat_stardust: 1, t_glove: 1 }, effect: { mood: 100, hp: 50, exp: 115 }, desc: 'อารมณ์เต็ม 100%, +50 HP, +115 EXP' }
             ]
         },
         gamer: {
@@ -142,7 +149,7 @@
                 { id: 'g_pixel', name: 'พวงกุญแจพิกเซล',         icon: '👾', req: { mat_pixel: 2, mat_battery: 1 }, effect: { mood: 35, exp: 45 }, desc: 'อารมณ์ +35%, +45 EXP' },
                 { id: 'g_card',  name: 'การ์ดแรร์สะสม',           icon: '🃏', req: { mat_dice: 1, mat_pixel: 2, mat_goldthread: 1 }, effect: { coins: 8, exp: 60 }, desc: '+8 🪙, +60 EXP' },
                 { id: 'g_cons',  name: 'เครื่องเกมพกพาย้อนยุค',   icon: '🎮', req: { mat_pixel: 2, mat_chip: 1, mat_battery: 1 }, effect: { mood: 65, exp: 85 }, desc: 'อารมณ์ +65%, +85 EXP' },
-                { id: 'g_vr',    name: 'แว่น VR โลกแห่งฝัน',      icon: '🥽', req: { mat_pixel: 2, mat_lens: 2, mat_stardust: 1 }, effect: { mood: 100, coins: 10, exp: 110 }, desc: 'อารมณ์เต็ม 100%, +10 🪙, +110 EXP' }
+                { id: 'g_vr',    name: 'แว่น VR โลกแห่งฝัน',      icon: '🥽', req: { mat_pixel: 2, mat_lens: 2, mat_stardust: 1, c_rice: 1 }, effect: { mood: 100, coins: 10, exp: 130 }, desc: 'อารมณ์เต็ม 100%, +10 🪙, +130 EXP' }
             ]
         }
     };
@@ -196,18 +203,9 @@
 
     async function fetchPetNameMap() {
         const petNameMap = {};
-        try {
-            const petsSnap = await withFsTimeout(fs.collection(COL.PETS).get(), 8000);
-            if (petsSnap && !petsSnap.empty) {
-                petsSnap.docs.forEach(d => {
-                    const p = d.data();
-                    if (p && p.userId) {
-                        const nick = String(p.nickname || p.petData?.nickname || '').trim();
-                        if (nick) petNameMap[p.userId] = nick;
-                    }
-                });
-            }
-        } catch (_) {}
+        if (window.XrayAssistant && XrayAssistant._friendsCache) {
+            Object.assign(petNameMap, XrayAssistant._friendsCache);
+        }
         if (typeof currentUser !== 'undefined' && currentUser) {
             petNameMap[currentUser.id] = getPetDisplayName();
         }
@@ -258,6 +256,8 @@
     async function reclaimExpiredMarketOrders() {
         if (!navigator.onLine || typeof currentUser === 'undefined' || !currentUser) return;
         const today = getLocalDateStr();
+        const reclaimKey = `lms_world_reclaim_date_${currentUser.id}`;
+        if (localStorage.getItem(reclaimKey) === today) return;
         try {
             const snap = await withFsTimeout(
                 fs.collection(WORLD_COL.MARKET)
@@ -268,6 +268,7 @@
             if (snap.empty) return;
             let returnedItems = 0, refundedCoins = 0;
 
+            const { st, w } = getWorldState();
             for (const doc of snap.docs) {
                 const d = doc.data();
                 if (d.status === 'open' && d.tradingDate && d.tradingDate < today) {
@@ -280,7 +281,6 @@
                     }), 6000);
 
                     if (!reclaimed) continue;
-                    const { st, w } = getWorldState();
                     if (d.orderType === 'bid') {
                         st.coins = (st.coins || 0) + Number(d.price || 0);
                         refundedCoins += Number(d.price || 0);
@@ -288,10 +288,11 @@
                         addOwnedQty(w, d.itemId, 1);
                         returnedItems += 1;
                     }
-                    saveWorldState(st);
                 }
             }
+            localStorage.setItem(reclaimKey, today);
             if (returnedItems > 0 || refundedCoins > 0) {
+                saveWorldState(st);
                 const parts = [];
                 if (returnedItems > 0) parts.push(`คืนสินค้า ${returnedItems} ชิ้น`);
                 if (refundedCoins > 0) parts.push(`คืนเหรียญ ${refundedCoins} 🪙`);
@@ -478,12 +479,13 @@
         if (curProf) {
             const recipeCards = curProf.recipes.map((r, idx) => {
                 const reqText = Object.entries(r.req).map(([mId, qty]) => {
-                    const m = MATERIALS[mId];
-                    const have = w.materials[mId] || 0;
+                    const m = getMarketItemMeta(mId) || { icon: '📦', name: mId };
+                    const have = getOwnedQty(w, mId);
                     const ok = have >= qty;
-                    return `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${ok ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">${m.icon} ${m.name} ${have}/${qty}</span>`;
+                    const isCrossItem = !isMaterialItem(mId);
+                    return `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${ok ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (isCrossItem ? 'bg-amber-50 text-amber-800 border border-amber-300' : 'bg-rose-50 text-rose-700 border border-rose-200')}">${isCrossItem ? '🤝 ' : ''}${m.icon} ${m.name} ${have}/${qty}</span>`;
                 }).join(' ');
-                const canCraft = Object.entries(r.req).every(([mId, qty]) => (w.materials[mId] || 0) >= qty);
+                const canCraft = Object.entries(r.req).every(([mId, qty]) => getOwnedQty(w, mId) >= qty);
                 const tierBadge = idx === 4 ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-extrabold">★ ตำนาน</span>' : '';
 
                 return `<div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -514,10 +516,15 @@
         const body = document.getElementById('worldModalBody');
         const remainGather = Math.max(0, 3 - (w.dailyGatherCount || 0));
 
+        const myProfZone = w.profession ? PROF_ZONE_MAP[w.profession] : null;
         const zoneBtns = GATHER_ZONES.map(z => {
             const active = w.selectedZone === z.id;
+            const isAffinity = myProfZone === z.id;
             return `<button type="button" onclick="XrayWorld.selectZone('${z.id}')" class="p-2 rounded-xl border text-left transition ${active ? 'bg-cyan-600 text-white border-cyan-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-cyan-50'}">
-                <div class="text-xs font-bold">${z.icon} ${z.name}</div>
+                <div class="text-xs font-bold flex items-center justify-between gap-1">
+                    <span class="truncate">${z.icon} ${z.name}</span>
+                    ${isAffinity ? `<span class="text-[9px] px-1.5 py-0.5 rounded-full shrink-0 ${active ? 'bg-amber-400 text-slate-900' : 'bg-amber-100 text-amber-800'}">★ +1 ชิ้น</span>` : ''}
+                </div>
                 <div class="text-[10px] ${active ? 'text-cyan-100' : 'text-slate-400'} truncate mt-0.5">${z.mats.map(m => MATERIALS[m].icon).join(' ')}</div>
             </button>`;
         }).join('');
@@ -573,28 +580,37 @@
         `;
     }
 
+    let marketCache = { ts: 0, date: '', list: [] };
+    let marketLastManualRefresh = 0;
+
     // TAB 3: ตลาดซื้อขายแบบกระดานหุ้น (Bid / Ask / Last Trade • เปิด 05:00 - 22:00 น.)
-    async function loadMarketTab() {
+    async function loadMarketTab(forceRefresh = false) {
         const body = document.getElementById('worldModalBody');
-        body.innerHTML = `<div class="text-center text-xs text-slate-400 py-8 animate-pulse">กำลังโหลดกระดานซื้อขายประจำวัน...</div>`;
+        const today = getLocalDateStr();
+        const nowMs = Date.now();
+        const MARKET_TTL_MS = 30 * 1000;
+
         if (!navigator.onLine) {
             body.innerHTML = `<div class="text-center text-xs text-rose-600 py-8">ไม่มีสัญญาณอินเทอร์เน็ต ไม่สามารถเปิดตลาดได้</div>`;
             return;
         }
         try {
             await reclaimExpiredMarketOrders();
-            const today = getLocalDateStr();
             const marketOpen = isMarketOpenNow();
+            const petNameMap = await fetchPetNameMap();
+            let allToday = [];
 
-            const [snap, petNameMap] = await Promise.all([
-                withFsTimeout(
+            if (!forceRefresh && marketCache.date === today && (nowMs - marketCache.ts) < MARKET_TTL_MS) {
+                allToday = marketCache.list;
+            } else {
+                body.innerHTML = `<div class="text-center text-xs text-slate-400 py-8 animate-pulse">กำลังโหลดกระดานซื้อขายประจำวัน...</div>`;
+                const snap = await withFsTimeout(
                     fs.collection(WORLD_COL.MARKET).where('tradingDate', '==', today).limit(80).get(),
                     8000
-                ),
-                fetchPetNameMap()
-            ]);
-
-            const allToday = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                );
+                allToday = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                marketCache = { ts: Date.now(), date: today, list: allToday };
+            }
             const openOrders = allToday.filter(o => o.status === 'open');
             const filledOrders = allToday.filter(o => o.status === 'filled')
                 .sort((a, b) => toMillis(b.soldAt || b.timestamp) - toMillis(a.soldAt || a.timestamp));
@@ -627,7 +643,7 @@
                 ? `<div class="text-center text-[11px] text-slate-400 py-3">ยังไม่มีรายการซื้อขายในวันนี้</div>`
                 : `<div class="overflow-x-auto"><table class="w-full text-left text-[11px]">
                     <thead class="text-slate-500 border-b border-slate-200">
-                        <tr><th class="py-1.5">สินค้า</th><th class="py-1.5 text-right text-emerald-700">เสนอซื้อ (Bid)</th><th class="py-1.5 text-right text-rose-700">เสนอขาย (Ask)</th><th class="py-1.5 text-right text-indigo-700">ล่าสุด (Last)</th></tr>
+                        <tr><th class="py-1.5">สินค้า</th><th class="py-1.5 text-right text-emerald-700">ราคารับซื้อสูงสุด</th><th class="py-1.5 text-right text-rose-700">ราคาขายต่ำสุด</th><th class="py-1.5 text-right text-indigo-700">ซื้อขายล่าสุด</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         ${tickers.map(t => `<tr>
@@ -645,7 +661,7 @@
 
             const renderOrderRow = (o) => {
                 const isMine = currentUser && (o.ownerId === currentUser.id || o.sellerId === currentUser.id);
-                const ownerPet = petNameMap[o.ownerId || o.sellerId] || 'น้อง Xray';
+                const ownerPet = petNameMap[o.ownerId || o.sellerId] || o.sellerName || 'น้อง Xray';
                 const isBid = o.orderType === 'bid';
                 const haveItem = getOwnedQty(w, o.itemId) > 0;
                 const actionBtn = isMine
@@ -681,7 +697,7 @@
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3 p-3 rounded-2xl border ${marketOpen ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/80 border-rose-200'}">
                     <div class="text-xs">
-                        <div class="font-extrabold ${marketOpen ? 'text-emerald-950' : 'text-rose-900'}">${marketOpen ? '🟢 ตลาดเปิดทำการ (05:00 – 22:00 น.)' : '🔴 ตลาดปิดทำการ (เปิด 05:00 – 22:00 น.)'}</div>
+                        <div class="font-extrabold ${marketOpen ? 'text-emerald-950' : 'text-rose-900'}">${marketOpen ? '🟢 ตลาดเปิดทำการ (05:00 – 22:00 น.)' : '🔴 ตลาดพักช่วงดึก (เปิดอีกครั้ง 05:00 น.) — สำรวจ/คราฟของ/ล่าบอสได้ตามปกติ'}</div>
                         <div class="text-[11px] text-slate-600">เคลียร์กระดานทุกวันอัตโนมัติ (ออเดอร์ค้างจะคืนของ/เหรียญให้วันถัดไป)</div>
                     </div>
                     <button type="button" onclick="XrayWorld.refreshMarket()" class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold shrink-0">🔄 รีเฟรช</button>
@@ -725,7 +741,7 @@
 
         const rareBadges = rares.length === 0
             ? `<span class="text-xs text-slate-400">ยังไม่มีของสะสมเทศกาล</span>`
-            : rares.map(r => `<span class="px-2.5 py-1 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold">${r.icon} ${escapeHTML(r.name)}</span>`).join('');
+            : rares.map(r => `<span class="px-2.5 py-1 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold">${r.icon} ${escapeHTML(r.name)}${(r.count && r.count > 1) ? ` <span class="text-amber-600">★${r.count}</span>` : ''}</span>`).join('');
 
         body.innerHTML = `
             <div class="p-5 rounded-3xl bg-gradient-to-br from-purple-900 via-indigo-900 to-slate-900 text-white text-center space-y-3 shadow-lg">
@@ -738,7 +754,10 @@
                 <div class="text-[11px] text-slate-300">เหรียญของ ${petName} ตอนนี้: <strong>${st.coins || 0} 🪙</strong></div>
             </div>
             <div class="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                <div class="text-xs font-bold text-slate-800 mb-2">🏆 ตู้โชว์ของสะสมเทศกาลของ ${petName} (${rares.length} ชิ้น)</div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <div class="text-xs font-bold text-slate-800">🏆 ตู้โชว์ของสะสมเทศกาลของ ${petName} (${rares.length} ชิ้น)</div>
+                    <button type="button" onclick="XrayWorld.closeModal(); XrayAssistant._currentMyHomeRoom='showcase'; XrayAssistant.openPetModal(); XrayAssistant.switchPetTab('home');" class="px-2.5 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-[11px] font-bold transition">🏠 ดูในห้องโชว์</button>
+                </div>
                 <div class="flex flex-wrap gap-1.5">${rareBadges}</div>
             </div>
         `;
@@ -768,10 +787,18 @@
             renderCurrentTab();
         },
         async refreshMarket() {
+            const nowMs = Date.now();
+            const COOLDOWN_MS = 15 * 1000;
+            if ((nowMs - marketLastManualRefresh) < COOLDOWN_MS) {
+                const waitSec = Math.ceil((COOLDOWN_MS - (nowMs - marketLastManualRefresh)) / 1000);
+                showToast(`เพิ่งรีเฟรชตลาดไปครับ รออีก ${waitSec} วินาทีนะ (ประหยัดโควต้า Cloud)`, 'warning');
+                return;
+            }
+            marketLastManualRefresh = nowMs;
             await withActionLock('worldRefreshMarket', async () => {
-                await XrayAssistant.claimPendingGifts();
+                await XrayAssistant.claimPendingGifts(true);
                 updateWorldHeader();
-                await loadMarketTab();
+                await loadMarketTab(true);
             });
         },
         selectZone(zoneId) {
@@ -812,7 +839,8 @@
                 return;
             }
             const zone = GATHER_ZONES.find(z => z.id === w.selectedZone) || GATHER_ZONES[0];
-            const count = 2 + Math.floor(Math.random() * 3);
+            const isAffinity = w.profession && PROF_ZONE_MAP[w.profession] === zone.id;
+            const count = 2 + Math.floor(Math.random() * 3) + (isAffinity ? 1 : 0);
             const found = [];
             for (let i = 0; i < count; i++) {
                 const k = zone.mats[Math.floor(Math.random() * zone.mats.length)];
@@ -822,7 +850,8 @@
             w.dailyGatherCount = (w.dailyGatherCount || 0) + 1;
             awardWorldExp(st, 12);
             saveWorldState(st);
-            showToast(`🧭 ${petName} สำรวจ${zone.name} พบ: ${found.join(', ')} (+12 EXP)!`, 'success');
+            const bonusTag = isAffinity ? ' (โบนัสโซนอาชีพ +1 ชิ้น!)' : '';
+            showToast(`🧭 ${petName} สำรวจ${zone.name} พบ: ${found.join(', ')} (+12 EXP)${bonusTag}`, 'success');
             renderGatherTab();
             updateWorldHeader();
         },
@@ -836,13 +865,13 @@
                 return;
             }
             for (const [mId, qty] of Object.entries(recipe.req)) {
-                if ((w.materials[mId] || 0) < qty) {
-                    showToast('วัตถุดิบไม่เพียงพอครับ', 'warning');
+                if (getOwnedQty(w, mId) < qty) {
+                    showToast('วัตถุดิบหรือสินค้าตั้งต้นไม่เพียงพอครับ', 'warning');
                     return;
                 }
             }
             for (const [mId, qty] of Object.entries(recipe.req)) {
-                w.materials[mId] -= qty;
+                addOwnedQty(w, mId, -qty);
             }
             w.inventory[recipeId] = (w.inventory[recipeId] || 0) + 1;
             awardWorldExp(st, 18);
@@ -914,6 +943,7 @@
                 });
                 addOwnedQty(w, itemId, -1);
                 saveWorldState(st);
+                marketCache.ts = 0; // ล้างแคชตลาดเพื่อให้เห็นของที่เพิ่งลงขายทันทีเมื่อสลับแท็บ
                 showToast(`🏪 ${petName} ตั้งเสนอขาย "${item.name}" ราคา ${price} 🪙 ในตลาดเรียบร้อย!`, 'success');
                 renderGatherTab();
             });
@@ -944,7 +974,7 @@
                     }
                 }
                 updateWorldHeader();
-                loadMarketTab();
+                loadMarketTab(true);
             });
         },
         async buyListing(listingId) {
@@ -981,7 +1011,7 @@
                     if (err.message === 'SOLD_OUT') showToast('เสียดายจัง! สินค้าชิ้นนี้มีเพื่อนซื้อไปแล้วครับ', 'warning');
                     else if (err.message === 'NO_COINS') showToast('เหรียญไม่พอซื้อสินค้าชิ้นนี้ครับ', 'warning');
                     else handleFsError(err, 'ซื้อสินค้า');
-                    loadMarketTab();
+                    loadMarketTab(true);
                     return;
                 }
 
@@ -992,7 +1022,7 @@
 
                 showToast(`🛍️ ${buyerPetName} ซื้อ "${boughtData.itemName}" สำเร็จ! เก็บเข้ากระเป๋าแล้ว`, 'success');
                 updateWorldHeader();
-                loadMarketTab();
+                loadMarketTab(true);
             });
         },
         async placeBidOrder() {
@@ -1030,7 +1060,7 @@
                 saveWorldState(st);
                 showToast(`📈 ${petName} ตั้งรับซื้อ "${item.name}" ราคา ${price} 🪙 สำเร็จ!`, 'success');
                 updateWorldHeader();
-                loadMarketTab();
+                loadMarketTab(true);
             });
         },
         async fillBidOrder(orderId) {
@@ -1069,7 +1099,7 @@
                     if (err.message === 'NOT_OPEN') showToast('ออเดอร์รับซื้อนี้ถูกปิดไปแล้วครับ', 'warning');
                     else if (err.message === 'NO_ITEM') showToast('คุณไม่มีสินค้านี้ในกระเป๋าครับ', 'warning');
                     else handleFsError(err, 'ขายสินค้า');
-                    loadMarketTab();
+                    loadMarketTab(true);
                     return;
                 }
 
@@ -1080,7 +1110,7 @@
                 const sellerPetName = getPetDisplayName(st);
                 showToast(`💰 ${sellerPetName} ขาย "${bidData.itemName}" รับ +${bidData.price} 🪙 สำเร็จ!`, 'success');
                 updateWorldHeader();
-                loadMarketTab();
+                loadMarketTab(true);
             });
         },
         
@@ -1102,12 +1132,17 @@
 
             if (roll < 0.22) {
                 if (!w.rareCollection) w.rareCollection = [];
-                if (!w.rareCollection.some(r => r.id === theme.rare.id)) {
-                    w.rareCollection.push({ id: theme.rare.id, name: theme.rare.name, icon: theme.rare.icon });
+                const existing = w.rareCollection.find(r => r.id === theme.rare.id);
+                if (!existing) {
+                    w.rareCollection.push({ id: theme.rare.id, name: theme.rare.name, icon: theme.rare.icon, count: 1 });
+                    msg = `🎉 แจ็กพอต! ${petName} ได้รับของสะสมเทศกาล "${theme.rare.icon} ${theme.rare.name}" (+${theme.rare.exp} EXP) จัดวางในห้องโชว์แล้ว!`;
+                } else {
+                    existing.count = (existing.count || 1) + 1;
+                    st.coins = (st.coins || 0) + 3;
+                    msg = `🌟 แจ็กพอตซ้ำ! อัปเกรด "${theme.rare.icon} ${theme.rare.name}" เป็น ★${existing.count} (+${theme.rare.exp} EXP และคืน +3 🪙)!`;
                 }
                 awardWorldExp(st, theme.rare.exp);
                 st.mood = Math.min(100, (st.mood || 80) + theme.rare.mood);
-                msg = `🎉 แจ็กพอต! ${petName} ได้รับของสะสมเทศกาล "${theme.rare.icon} ${theme.rare.name}" (+${theme.rare.exp} EXP)!`;
             } else if (roll < 0.68) {
                 const matKeys = Object.keys(MATERIALS);
                 const got = [];

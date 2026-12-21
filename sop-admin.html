@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>SOP คู่มือรับมือเหตุฉุกเฉินและแก้ปัญหา (ฉบับ Admin)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans Thai', sans-serif;
+            padding-bottom: env(safe-area-inset-bottom);
+            -webkit-tap-highlight-color: transparent;
+        }
+        html { scroll-behavior: smooth; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .sop-body {
+            transition: all 0.2s ease-out;
+        }
+        .chevron-icon {
+            transition: transform 0.2s ease;
+        }
+        .is-open .chevron-icon {
+            transform: rotate(180deg);
+        }
+        @media (max-width: 768px) {
+            input[type="search"], input[type="text"] {
+                font-size: 16px !important;
+            }
+        }
+        @media print {
+            @page { size: A4 portrait; margin: 12mm; }
+            body { background: #fff !important; color: #0f172a !important; font-size: 11.5px !important; }
+            .no-print { display: none !important; }
+            .sop-card { break-inside: avoid; box-shadow: none !important; border: 1px solid #cbd5e1 !important; margin-bottom: 12px !important; }
+            .sop-body { display: block !important; }
+            #mainLayout { display: block !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-20">
+
+    <!-- Top Sticky Header -->
+    <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-lg border-b border-slate-800 no-print">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-extrabold text-base sm:text-lg shadow-inner shrink-0">
+                    👑
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="font-extrabold text-sm sm:text-base md:text-lg leading-tight truncate">SOP คู่มือรับมือเหตุฉุกเฉินและแก้ปัญหา (ฉบับ Admin)</h1>
+                        <span class="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200">👑 เฉพาะผู้ดูแลระบบ (Admin)</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300 truncate">คู่มือฉบับเต็มครบทั้ง 30 เคส สำหรับผู้ดูแลระบบ (Admin) และหัวหน้าแผนก • ระบบบริหารจัดการวันลา v1.7</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button type="button" id="toggleAllBtn" onclick="toggleAllCards()" class="px-2.5 sm:px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded-xl text-xs font-bold transition border border-slate-700 whitespace-nowrap">
+                    📂 ขยายทั้งหมด
+                </button>
+                <button type="button" onclick="window.print()" class="px-3 sm:px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center gap-1 whitespace-nowrap">
+                    <span>🖨️</span><span class="hidden sm:inline">พิมพ์ / PDF</span>
+                </button>
+		<button type="button" onclick="closeGuideWindow()" class="px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition shadow whitespace-nowrap">
+                    ✕ ปิด
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile / iPad Search & Filter Bar (hidden on Desktop lg+) -->
+        <div class="lg:hidden bg-slate-800/95 border-t border-slate-700/80 px-3 sm:px-6 py-2.5 space-y-2">
+            <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+                <input type="search" id="mobileSearchInput" oninput="syncSearch(this.value)" placeholder="ค้นหาปัญหา เช่น ลืมรหัส, 12:00, เน็ตหลุด, พักร้อน..." class="w-full pl-9 pr-9 py-2 rounded-xl bg-slate-900 text-white placeholder-slate-400 border border-slate-700 focus:border-indigo-400 outline-none text-sm">
+                <button type="button" id="mobileClearBtn" onclick="syncSearch('')" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white px-1.5 py-0.5 text-xs font-bold">✕</button>
+            </div>
+            <div id="mobileCategoryPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div id="mainLayout" class="max-w-7xl mx-auto px-3 sm:px-6 mt-4 sm:mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Desktop Sticky Left Sidebar (PC Only: lg+) -->
+        <aside class="hidden lg:flex lg:col-span-4 xl:col-span-3 flex-col gap-4 sticky top-20 max-h-[calc(100vh-6rem)] no-print">
+            <!-- Search & Filter Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3 shrink-0">
+                <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+                    <input type="search" id="desktopSearchInput" oninput="syncSearch(this.value)" placeholder="ค้นหาปัญหาหรือคำสำคัญ..." class="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 focus:bg-white text-slate-900 border border-slate-300 focus:border-indigo-500 outline-none text-sm transition">
+                    <button type="button" id="desktopClearBtn" onclick="syncSearch('')" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 px-1 text-xs font-bold">✕</button>
+                </div>
+                <div>
+                    <div class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wide mb-1.5">หมวดหมู่ปัญหา</div>
+                    <div id="desktopCategoryPills" class="flex flex-col gap-1"></div>
+                </div>
+            </div>
+
+            <!-- Quick Jump List -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col min-h-0 flex-1">
+                <div class="flex items-center justify-between mb-2 shrink-0">
+                    <span class="text-xs font-extrabold text-slate-700">📌 สารบัญด่วน</span>
+                    <span id="sidebarCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">0 เคส</span>
+                </div>
+                <div id="sidebarQuickList" class="overflow-y-auto space-y-1 pr-1 flex-1 text-xs"></div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="lg:col-span-8 xl:col-span-9 space-y-4 sm:space-y-5 min-w-0">
+
+            <!-- Document Control Banner -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 sop-card">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap mb-1.5">
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-indigo-100 text-indigo-800 border border-indigo-200">👑 เฉพาะผู้ดูแลระบบ (Admin)</span>
+                            <span class="text-[11px] font-bold text-slate-500">รหัสเอกสาร: SOP-LMS-ADMIN-v1.7</span>
+                        </div>
+                        <h2 class="text-lg sm:text-xl md:text-2xl font-extrabold text-slate-900">SOP คู่มือรับมือเหตุฉุกเฉินและแก้ปัญหา (ฉบับ Admin)</h2>
+                        <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">คู่มือฉบับเต็มครบทั้ง 30 เคส สำหรับผู้ดูแลระบบ (Admin) และหัวหน้าแผนก • ระบบบริหารจัดการวันลา v1.7</p>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1 md:min-w-[200px] shrink-0">
+                        <div class="flex justify-between gap-4"><span class="text-slate-500">เวอร์ชันระบบ:</span><strong class="text-indigo-700">v1.7 Dual-Cloud</strong></div>
+                        <div class="flex justify-between gap-4"><span class="text-slate-500">จำนวนกรณีทั้งหมด:</span><strong class="text-slate-900" id="totalCasesStat">30 เคส</strong></div>
+                        <div class="flex justify-between gap-4"><span class="text-slate-500">หน่วยงาน:</span><strong class="text-slate-800">แผนกรังสีวิทยา</strong></div>
+                    </div>
+                </div>
+            </section>
+
+            
+        <section id="summary" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 sop-card">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm sm:text-base md:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                    <span>📊</span> ตารางสรุปภาพรวมเมื่อระบบเครือข่าย/คลาวด์ขัดข้อง
+                </h2>
+                <span class="text-[11px] text-slate-500 hidden sm:inline">อ้างอิงเคสที่ 1–4</span>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 -mx-1 sm:mx-0">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm min-w-[580px]">
+                    <thead class="bg-slate-800 text-white">
+                        <tr>
+                            <th class="p-2.5 sm:p-3 font-bold">สถานการณ์</th>
+                            <th class="p-2.5 sm:p-3 font-bold text-center">ดูข้อมูลเดิม</th>
+                            <th class="p-2.5 sm:p-3 font-bold text-center">บันทึก/แก้ไข</th>
+                            <th class="p-2.5 sm:p-3 font-bold">สิ่งที่ระบบทำให้อัตโนมัติ</th>
+                            <th class="p-2.5 sm:p-3 font-bold text-center">ระดับ</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        <tr class="bg-amber-50/40">
+                            <td class="p-2.5 sm:p-3 font-bold text-slate-900">1. เน็ตอ่อน / เน็ตหลุด 100%</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้ (ในเครื่อง)</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-rose-600">ไม่ได้</td>
+                            <td class="p-2.5 sm:p-3 text-slate-700">ขึ้นแถบแดงเตือนด้านบน, หยุดการบันทึกกันข้อมูลเบิ้ล, ล็อกอินดูข้อมูลเดิมได้</td>
+                            <td class="p-2.5 sm:p-3 text-center"><span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">ปานกลาง</span></td>
+                        </tr>
+                        <tr class="bg-indigo-50/40">
+                            <td class="p-2.5 sm:p-3 font-bold text-slate-900">2. ระบบคลาวด์หลักล่ม</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้ (โหมดสำรอง)</td>
+                            <td class="p-2.5 sm:p-3 text-slate-700">สลับไปเก็บข้อมูลที่เซิร์ฟเวอร์สำรองอัตโนมัติ และคอยซิงก์กลับทุก 20 วินาที</td>
+                            <td class="p-2.5 sm:p-3 text-center"><span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold text-[11px]">ต่ำ (อัตโนมัติ)</span></td>
+                        </tr>
+                        <tr class="bg-sky-50/40">
+                            <td class="p-2.5 sm:p-3 font-bold text-slate-900">3. ระบบคลาวด์สำรองล่ม</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้ปกติ</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้ปกติ</td>
+                            <td class="p-2.5 sm:p-3 text-slate-700">ใช้งานระบบหลักได้ 100% (งดแค่การส่งสำรองเข้า Google Sheets/Gmail ชั่วคราว)</td>
+                            <td class="p-2.5 sm:p-3 text-center"><span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold text-[11px]">ต่ำมาก</span></td>
+                        </tr>
+                        <tr class="bg-rose-50/40">
+                            <td class="p-2.5 sm:p-3 font-bold text-slate-900">4. คลาวด์ล่มทั้งหมด (มีเน็ต)</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้ (ในเครื่อง)</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-rose-600">ไม่ได้</td>
+                            <td class="p-2.5 sm:p-3 text-slate-700">แจ้งเตือนสีแดงว่าบันทึกไม่ได้ และคอยตรวจสอบสัญญาณรอระบบฟื้นทุก 20 วินาที</td>
+                            <td class="p-2.5 sm:p-3 text-center"><span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[11px]">สูง (วิกฤต)</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <!-- ==================== ADMIN PLAYBOOK (3 COLLAPSIBLE SECTIONS) ==================== -->
+        <section id="admin-playbook" class="bg-white rounded-2xl shadow-sm border-2 border-indigo-200 p-4 sm:p-6 space-y-3 sop-card">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                <div>
+                    <span class="inline-block px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-extrabold mb-1">ADMIN PLAYBOOK • v1.7</span>
+                    <h2 class="text-sm sm:text-base md:text-lg font-extrabold text-slate-900">🧭 คู่มือปฏิบัติงานเชิงรุกสำหรับผู้ดูแลระบบ (แตะเพื่อเปิด-ปิดแต่ละหัวข้อ)</h2>
+                </div>
+                <span class="text-[11px] text-slate-500">อ้างอิง Logic ระบบหลัก 100%</span>
+            </div>
+
+            <!-- 1. ข้อควรทราบสำหรับ Admin -->
+            <details class="group rounded-xl border border-indigo-200 bg-indigo-50/40 overflow-hidden">
+                <summary class="px-4 py-3 bg-indigo-50 hover:bg-indigo-100/80 cursor-pointer flex items-center justify-between gap-2 select-none transition">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-base shrink-0">📌</span>
+                        <span class="font-extrabold text-indigo-950 text-xs sm:text-sm truncate">1. ข้อควรทราบสำหรับ Admin (กลไกเบื้องหลัง &amp; กติกาสิทธิ์ระบบหลัก)</span>
+                    </div>
+                    <span class="w-6 h-6 rounded-full bg-white border border-indigo-200 flex items-center justify-center text-indigo-700 text-[10px] shrink-0 transition-transform group-open:rotate-180">▼</span>
+                </summary>
+                <div class="p-4 bg-white border-t border-indigo-100 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                        <div class="font-extrabold text-slate-900">🧹 งานเคลียร์ฐานข้อมูลอัตโนมัติ (รันเมื่อ Admin ล็อกอิน)</div>
+                        <ul class="list-disc list-inside space-y-1 text-xs">
+                            <li>ทำงานอัตโนมัติ <strong>1 ครั้ง/เซสชัน</strong> เพื่อคุมขนาดฐานข้อมูลให้เร็วเสมอ</li>
+                            <li>ลบตาราง Assign เก่า <strong>&gt; 7 วัน</strong> และลบแชทกลุ่มเก่า <strong>&gt; 15 วัน</strong></li>
+                            <li>เคลียร์ประวัติเพดาน MQL (<strong>&gt; 3 เดือน</strong>) และตัดรอบ AQL ปีเก่าทุกวันที่ <strong>16 ม.ค.</strong></li>
+                            <li>รวบยอดใบลาเก่า <strong>&gt; 3 ปี</strong> เก็บในประวัติโควต้า (ยอดคงเหลือไม่เพี้ยน) แล้วลบใบลาเก่าออก</li>
+                            <li>ล้างข้อมูลที่ถูก Soft Delete เกิน <strong>30 วัน</strong> และลบ Logs เก่าตามรอบอายุ</li>
+                        </ul>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                        <div class="font-extrabold text-slate-900">⚖️ ลำดับศักดิ์โควต้า &amp; จังหวะการตัดยอด</div>
+                        <ul class="list-disc list-inside space-y-1 text-xs">
+                            <li><strong>ลำดับการคำนวณเพดาน (MQL/AQL):</strong> <code>รายบุคคล &gt; เฉพาะเดือน/ปี &gt; ค่าเริ่มต้นระบบ</code> (หากไม่ตั้งค่าเลย = โหมดไม่จำกัด จะเพิ่ม/หักเพดานเดือนไม่ได้)</li>
+                            <li><strong>จังหวะตัดยอด 2 ระบบ:</strong> การ์ดวันบวก (D-) / พักร้อน (V-) หักเมื่อ <strong>อนุมัติแล้ว</strong> เท่านั้น ส่วนเพดาน MQL/AQL นับทันทีที่ <strong>กดจอง</strong></li>
+                            <li><strong>รอบวันลาพักร้อน (1 พ.ค. – 30 เม.ย.):</strong> เริ่มรอบใหม่ที่ 0 วันเสมอ และรายการที่ตั้ง <em>วันที่มีผล (Effective Date)</em> ในอนาคตจะยังไม่บวกเข้าการ์ดจนกว่าจะถึงวันนั้น</li>
+                        </ul>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                        <div class="font-extrabold text-slate-900">👑 ขอบเขตสิทธิ์ Admin vs หัวหน้าแผนก</div>
+                        <ul class="list-disc list-inside space-y-1 text-xs">
+                            <li><strong>ห้ามอนุมัติล่วงหน้า:</strong> ระบบอนุมัติได้เฉพาะ <strong>วันนี้หรือย้อนหลัง</strong> เท่านั้น</li>
+                            <li><strong>โหมดหัวหน้าแผนก:</strong> อนุมัติ/ดูรายงานได้ แต่เพิ่ม–แก้–ลบ และอนุมัติใบลาตัวเองไม่ได้</li>
+                            <li><strong>สิทธิ์ยกเว้นเฉพาะ Admin:</strong> ไม่ติดล็อค 12:00 น., ไม่ถูกล็อคหน้าจออัปเดตเวอร์ชัน และดูปฏิทินย้อนหลังได้ 3 ปี</li>
+                        </ul>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                        <div class="font-extrabold text-slate-900">☁️ Dual-Cloud, แคช และการจัดการบัญชี</div>
+                        <ul class="list-disc list-inside space-y-1 text-xs">
+                            <li><strong>Failover อัตโนมัติ:</strong> หากคลาวด์หลักล่ม ระบบสลับไปคลาวด์สำรองและซิงก์คืนให้เองทุก 20 วินาทีเมื่อฟื้น</li>
+                            <li><strong>Import JSON:</strong> จะเปลี่ยนรหัสรอบแคชใหม่ บังคับทุกเครื่องล้างแคชและโหลดข้อมูลชุดล่าสุดอัตโนมัติ</li>
+                            <li><strong>ระงับ vs ลบ:</strong> <em>ระงับ</em> ยังดูประวัติเดิมได้แต่จองไม่ได้/ไม่ขึ้นรายงาน ส่วน <em>ลบ</em> ตัดสิทธิ์ล็อกอินถาวรแต่ใบลาอดีตยังอยู่ครบ</li>
+			    <li><strong>กล่องข้อความถึง Admin (Message Box):</strong> ข้อความจากพนักงานจะถูกลบอัตโนมัติเมื่อครบ <strong>7 วันหลังกดรับทราบ</strong> หากเป็นหลักฐานสำคัญควรแคปหรือจดบันทึกเก็บไว้ก่อน</li>
+                            <li><strong>โหมดปิดปรับปรุง (Maintenance Mode) &amp; Sandbox:</strong> โหมดปิดปรับปรุงจะล็อคเฉพาะฝั่ง User (Admin เข้าทำงานได้ปกติ) ส่วนโหมด <strong>Sandbox</strong> ใช้เปิดตรวจไฟล์ Backup เก่าแบบออฟไลน์โดยไม่กระทบข้อมูลจริง</li>
+                        </ul>
+                    </div>
+                </div>
+            </details>
+
+            <!-- 2. สิ่งที่ต้องทำตามรอบเวลา -->
+            <details class="group rounded-xl border border-emerald-200 bg-emerald-50/40 overflow-hidden">
+                <summary class="px-4 py-3 bg-emerald-50 hover:bg-emerald-100/80 cursor-pointer flex items-center justify-between gap-2 select-none transition">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-base shrink-0">✅</span>
+                        <span class="font-extrabold text-emerald-950 text-xs sm:text-sm truncate">2. สิ่งที่ต้องทำตามรอบเวลา (Admin Routine Checklist)</span>
+                    </div>
+                    <span class="w-6 h-6 rounded-full bg-white border border-emerald-200 flex items-center justify-center text-emerald-700 text-[10px] shrink-0 transition-transform group-open:rotate-180">▼</span>
+                </summary>
+                <div class="p-4 bg-white border-t border-emerald-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div class="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-1.5">
+                        <div class="font-extrabold text-emerald-900">📅 รายวัน (Daily)</div>
+                        <ol class="list-decimal list-inside space-y-1 text-slate-700">
+                            <li>เช็กตัวเลขแจ้งเตือนสีแดงที่ปุ่ม <strong>แผงควบคุม</strong> (บัญชีใหม่ Pending Activation โควต้า 0 → กำหนดโควต้าแล้วกด <strong>✅ Activate</strong>, คำขอรีเซ็ตรหัสผ่าน, แจ้งเตือนความปลอดภัย)</li>
+                            <li>อนุมัติใบลาของ <strong>วันนี้และวันที่ผ่านมาแล้ว</strong> ในแท็บสถานะการลา (รวมใบลาของหัวหน้าแผนก)</li>
+                            <li>ดำเนินการใบลา/Assign ที่ติดล็อคหลัง 12:00 น. หรือรายการลาแบบหักผสม (พักร้อน 0.5 + วันบวก 0.5)</li>
+                        </ol>
+                    </div>
+                    <div class="p-3 rounded-xl bg-sky-50/50 border border-sky-200 space-y-1.5">
+                        <div class="font-extrabold text-sky-900">🗓️ รายสัปดาห์ (Weekly)</div>
+                        <ol class="list-decimal list-inside space-y-1 text-slate-700">
+                            <li>ตรวจอีเมล <strong>Auto-Backup (.json) + Logs (.txt) + รายงาน PM</strong> ใน Gmail (หรือกดส่งเองจากหน้าตั้งค่าระบบ)</li>
+                            <li>เข้าแท็บ <strong>🩺 QA &amp; สุขภาพระบบ</strong> ตรวจเช็กใบลาค้างอนุมัติย้อนหลังและพนักงานที่ยอดติดลบ</li>
+                            <li>ตรวจการตั้งค่า <strong>อนุญาตโอนเพดาน (MQL/AQL)</strong> ว่าปิดกลับเป็นค่าเริ่มต้นแล้วหลังใช้งาน</li>
+                        </ol>
+                    </div>
+                    <div class="p-3 rounded-xl bg-amber-50/50 border border-amber-200 space-y-1.5">
+                        <div class="font-extrabold text-amber-900">📊 รายเดือน (Monthly)</div>
+                        <ol class="list-decimal list-inside space-y-1 text-slate-700">
+                            <li>ตรวจและพิมพ์ <strong>รายงานสรุป D &amp; V ประจำเดือน</strong> และ <strong>ตารางบันทึกการลา (Matrix A4 แนวนอน)</strong></li>
+                            <li>พนักงานลาออก/ย้ายแผนก: กด <strong>⏸️ ระงับ</strong> ไว้จนปิดรายงานเดือนเสร็จ แล้วค่อยกด <strong>🗑️ ลบผู้ใช้งาน</strong></li>
+                            <li>ตั้งค่าเพดาน MQL เฉพาะเดือนล่วงหน้า และตรวจวันหยุดพิเศษที่เพิ่มใหม่ว่าไม่ทับคิวลาค้างไว้</li>
+                        </ol>
+                    </div>
+                    <div class="p-3 rounded-xl bg-purple-50/50 border border-purple-200 space-y-1.5">
+                        <div class="font-extrabold text-purple-900">🚀 รายปี &amp; ทุกครั้งที่อัปเดตระบบ</div>
+                        <ol class="list-decimal list-inside space-y-1 text-slate-700">
+                            <li><strong>ก่อน 16 ม.ค.:</strong> สำรองไฟล์และตรวจประวัติ AQL ปีเก่าก่อนระบบเคลียร์อัตโนมัติ</li>
+                            <li><strong>ก่อน 1 พ.ค.:</strong> เพิ่มสิทธิ์วันลาพักร้อนรอบใหม่ให้พนักงานทุกคน (ตั้งวันที่มีผลเป็น <code>1 พ.ค.</code>)</li>
+                            <li><strong>หลังอัปโหลดไฟล์ใหม่:</strong> กด <strong>ประกาศเวอร์ชัน</strong> ให้ตรงกับ <em>"เวอร์ชันไฟล์ปัจจุบัน"</em> เป๊ะๆ (ห้ามพิมพ์สูงกว่าไฟล์จริง)</li>
+                            <li><strong>เมื่อเปลี่ยนเครื่อง Admin ใหม่:</strong> เข้าแท็บ Logs กดปุ่ม <strong>🔄 อัปเกรด Log เก่า (ทำครั้งเดียว)</strong></li>
+			    <li><strong>ก่อนปรับฐานข้อมูลใหญ่ / Import JSON:</strong> เปิด <strong>โหมดปิดปรับปรุง</strong> → โหลด Backup (<code>.json</code>) + Export Logs (<code>.txt</code>) → ดำเนินการและตรวจแท็บ <strong>🩺 QA &amp; สุขภาพระบบ</strong> → ปิดโหมดปรับปรุงกลับเป็นปกติ</li>
+                            <li><strong>หลังอัปเดตประกาศที่มีไฟล์แนบ (Drive Vault):</strong> กดทดสอบเปิดลิงก์ PDF ทุกครั้ง เพื่อยืนยันว่าตั้งสิทธิ์ใน Google Drive เป็น <em>"ทุกคนที่มีลิงก์สามารถอ่านได้"</em> แล้ว</li>
+                        </ol>
+                    </div>
+                </div>
+            </details>
+
+            <!-- 3. เทคนิคสังเกตสิ่งผิดปกติและการแก้ไข -->
+            <details class="group rounded-xl border border-rose-200 bg-rose-50/40 overflow-hidden">
+                <summary class="px-4 py-3 bg-rose-50 hover:bg-rose-100/80 cursor-pointer flex items-center justify-between gap-2 select-none transition">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-base shrink-0">🔍</span>
+                        <span class="font-extrabold text-rose-950 text-xs sm:text-sm truncate">3. เทคนิคสังเกตสิ่งผิดปกติและการแก้ไข (Anomaly Detection)</span>
+                    </div>
+                    <span class="w-6 h-6 rounded-full bg-white border border-rose-200 flex items-center justify-center text-rose-700 text-[10px] shrink-0 transition-transform group-open:rotate-180">▼</span>
+                </summary>
+                <div class="p-3 sm:p-4 bg-white border-t border-rose-100">
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-left border-collapse text-xs min-w-[600px]">
+                            <thead class="bg-slate-800 text-white">
+                                <tr>
+                                    <th class="p-2.5 font-bold w-[28%]">สัญญาณผิดปกติที่สังเกตเห็น</th>
+                                    <th class="p-2.5 font-bold w-[32%]">สาเหตุตาม Logic ระบบ</th>
+                                    <th class="p-2.5 font-bold w-[40%]">วิธีตรวจสอบและแก้ไขทันที</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 text-slate-700">
+                                <tr class="bg-slate-50/60">
+                                    <td class="p-2.5 font-bold text-slate-900">สัญลักษณ์ 📝 บนช่องวันที่ในปฏิทิน</td>
+                                    <td class="p-2.5">มีการแก้ไขหรือลบใบลาในวันนั้น (รอบ 30 วันล่าสุด)</td>
+                                    <td class="p-2.5">คลิกวันที่นั้น → ดูกล่อง <strong>📜 ประวัติการเปลี่ยนแปลงของวันนี้</strong> (เก่ากว่า 30 วันกด <strong>☁️ ดึงประวัติเก่า</strong>)</td>
+                                </tr>
+                                <tr>
+                                    <td class="p-2.5 font-bold text-rose-700">แจ้งเตือน 🚨 [UNTRUSTED-LINK]</td>
+                                    <td class="p-2.5">User ทำรายการผ่านลิงก์ LINE/เบราว์เซอร์ (ไม่ได้เข้าจากแอปหน้าจอโฮม)</td>
+                                    <td class="p-2.5">ยืนยันกับเจ้าตัวว่าเป็นผู้ทำจริง → กด <strong>✓ รับทราบ</strong> และแนะนำให้ติดตั้งแอปลงหน้าจอโฮม</td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="p-2.5 font-bold text-rose-700">🔒 ล็อค Login (ผิด 5 ครั้ง) / รหัสชั้น 2 ผิด</td>
+                                    <td class="p-2.5">มีการกรอกรหัสผิดซ้ำๆ หรือผู้อื่นพยายามเดารหัสผ่าน</td>
+                                    <td class="p-2.5">ตรวจชื่อบัญชีและเวลาในแท็บ <strong>แจ้งเตือนความปลอดภัย</strong> / <strong>Logs</strong> และรีเซ็ตรหัสหากจำเป็น</td>
+                                </tr>
+                                <tr>
+                                    <td class="p-2.5 font-bold text-amber-700">จุดข้างนาฬิกาเป็น 🟡 สีเหลืองกระพริบ</td>
+                                    <td class="p-2.5">ยังซิงก์เวลาเซิร์ฟเวอร์ไทยไม่สำเร็จ (ใช้เวลาสำรองชั่วคราว)</td>
+                                    <td class="p-2.5">เช็กสัญญาณเน็ตแล้วรีเฟรชหน้าจอ 1 ครั้งให้จุดกลับมาเป็น <strong>🟢 สีเขียว</strong></td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="p-2.5 font-bold text-indigo-700">ป้ายเหลืองโหมดสำรอง / [AUTO-RESYNC]</td>
+                                    <td class="p-2.5">คลาวด์หลักขัดข้องชั่วคราวและระบบสลับไปคลาวด์สำรองแล้วซิงก์กลับ</td>
+                                    <td class="p-2.5">เช็กข้อความ <code>[AUTO-RESYNC] ...สำเร็จ</code> ใน Logs และตรวจยอดใน <strong>🩺 QA &amp; สุขภาพระบบ</strong></td>
+                                </tr>
+                                <tr>
+                                    <td class="p-2.5 font-bold text-rose-700">ยอดติดลบสีแดง / ค้างรออนุมัติ / พักร้อนไม่ขึ้น</td>
+                                    <td class="p-2.5">จองเกินยอดสะสม, ลืมอนุมัติย้อนหลัง, หรือตั้งวันที่มีผลเป็นอนาคต</td>
+                                    <td class="p-2.5">ตรวจใน <strong>🩺 QA &amp; สุขภาพระบบ</strong> และดู <strong>📊 ประวัติโควต้า</strong> รายบุคคลเพื่อแก้ไขวันที่มีผลหรืออนุมัติ</td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="p-2.5 font-bold text-cyan-800">ข้อมูลหน้าจอ Admin ไม่ตรงกับเครื่องอื่น</td>
+                                    <td class="p-2.5">แคชในเครื่อง (IndexedDB) ค้างจากจังหวะเน็ตหลุด</td>
+                                    <td class="p-2.5">ไปที่ <strong>ตั้งค่าระบบ</strong> → กด <strong>🔄 ล้างแคชในเครื่องนี้และรีซิงก์จาก Cloud ใหม่ทั้งหมด</strong> (ห้ามกด Factory Reset)</td>
+                                </tr>
+                                <tr>
+                                    <td class="p-2.5 font-bold text-rose-700">User ทุกคนค้างหน้า "พบเวอร์ชันใหม่" วนลูป</td>
+                                    <td class="p-2.5">เผลอประกาศเลขเวอร์ชันบนคลาวด์สูงกว่าไฟล์จริง</td>
+                                    <td class="p-2.5">Admin เข้า <strong>ตั้งค่าระบบ → ควบคุมเวอร์ชัน</strong> พิมพ์เลขให้ตรงช่อง <em>"เวอร์ชันไฟล์ปัจจุบัน"</em> แล้วกดประกาศใหม่</td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="p-2.5 font-bold text-amber-700">กด Backup ขึ้นป้ายเหลือง / ส่ง Gmail ไม่ผ่าน</td>
+                                    <td class="p-2.5">เน็ตสะดุดตอนดึงข้อมูลน้อง Xray หรือโควต้าฝั่ง Google เต็ม</td>
+                                    <td class="p-2.5">รอเน็ตนิ่งแล้วกด <strong>ดาวน์โหลดสำรองข้อมูล (.json)</strong> เก็บลงคอมพิวเตอร์ไว้ก่อน แล้วค่อยทดสอบส่ง Gmail ในวันถัดไป</td>
+                                </tr>
+				<tr>
+                                    <td class="p-2.5 font-bold text-rose-700">User แจ้งว่าค้างหน้า "ปิดปรับปรุงระบบ" นานผิดปกติ</td>
+                                    <td class="p-2.5">Admin ลืมเอาติ๊กถูกโหมดปิดปรับปรุงออกหลังเคลียร์งานเสร็จ</td>
+                                    <td class="p-2.5">เข้า <strong>ตั้งค่าระบบ</strong> → เอาติ๊กถูก <strong>โหมดปิดปรับปรุงระบบชั่วคราว</strong> ออกแล้วกดบันทึก</td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="p-2.5 font-bold text-amber-700">User เปิดไฟล์ PDF ในประกาศไม่ได้ (ขึ้นขอสิทธิ์)</td>
+                                    <td class="p-2.5">ไฟล์ใน Google Drive (Drive Vault) ยังไม่ได้เปิดสิทธิ์แชร์สาธารณะ</td>
+                                    <td class="p-2.5">เข้า Google Drive → เปลี่ยนสิทธิ์แชร์ไฟล์นั้นเป็น <strong>ทุกคนที่มีลิงก์ (ผู้มีสิทธิ์อ่าน)</strong></td>
+                                </tr>
+                                <tr>
+                                    <td class="p-2.5 font-bold text-indigo-700">กดพิมพ์ตาราง Matrix แล้วหน้าต่างไม่เด้ง</td>
+                                    <td class="p-2.5">เบราว์เซอร์บล็อกหน้าต่าง Pop-up สำหรับจัดหน้ากระดาษ A4</td>
+                                    <td class="p-2.5">คลิกไอคอนหน้าต่างมีกากบาทมุมขวาบนแถบ URL → เลือก <strong>อนุญาต Pop-up จากเว็บนี้เสมอ</strong></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+        </section>
+
+            <!-- Active Filter Status Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1 no-print">
+                <p id="resultStatusText" class="text-xs sm:text-sm font-bold text-slate-600">กำลังแสดงทั้งหมด 30 เคส</p>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="resetFilterBtn" onclick="resetAllFilters()" class="hidden px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
+                        ✕ ล้างตัวกรอง
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cases Accordion Container -->
+            <div id="casesContainer" class="space-y-3 sm:space-y-4"></div>
+
+            <!-- Empty State -->
+            <div id="emptyStateBox" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-2">
+                <div class="text-3xl">🔎</div>
+                <h3 class="font-extrabold text-slate-800 text-base">ไม่พบกรณีที่ตรงกับคำค้นหา</h3>
+                <p class="text-xs sm:text-sm text-slate-500">ลองค้นหาด้วยคำสั้นๆ เช่น <strong>เน็ต</strong>, <strong>12:00</strong>, <strong>รหัสผ่าน</strong>, <strong>พักร้อน</strong> หรือกดล้างตัวกรอง</p>
+                <button type="button" onclick="resetAllFilters()" class="mt-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm">
+                    แสดงทุกเคสทั้งหมด
+                </button>
+            </div>
+
+            <!-- Footer -->
+            <footer class="text-center text-xs text-slate-500 pt-6 border-t border-slate-200">
+                <p class="font-bold text-slate-700">เอกสารควบคุมการปฏิบัติงาน (SOP) • ระบบบริหารจัดการวันลา Advanced LMS v1.7</p>
+                <p class="mt-0.5">จัดทำขึ้นเพื่อผู้ดูแลระบบ (Admin) และหัวหน้าแผนก แผนกรังสีวิทยา</p>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Floating Back to Top Button -->
+    <button type="button" id="backToTopBtn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" class="hidden fixed bottom-5 right-4 sm:right-6 z-40 w-11 h-11 rounded-full bg-slate-900/90 hover:bg-indigo-600 text-white shadow-xl border border-white/20 flex items-center justify-center text-lg font-bold transition active:scale-95 no-print" title="กลับด้านบนสุด">
+        ↑
+    </button>
+
+    <script>
+        const IS_ADMIN_DOC = true;
+        const CATEGORIES = [{"id": "ALL", "icon": "📚", "short": "ทั้งหมด", "label": "แสดงทุกหมวดหมู่"}, {"id": "cloud", "icon": "🌐", "short": "เน็ต/คลาวด์", "label": "เน็ตและระบบคลาวด์"}, {"id": "admin", "icon": "👑", "short": "เฉพาะ Admin", "label": "จัดการเฉพาะ Admin"}, {"id": "account", "icon": "🔐", "short": "บัญชี/อุปกรณ์", "label": "บัญชีและอุปกรณ์"}, {"id": "leave", "icon": "📅", "short": "วันลา/โควต้า", "label": "วันลาและโควต้า"}, {"id": "features", "icon": "✨", "short": "Assign/แชท/Xray", "label": "Assign แชท น้อง Xray"}];
+        const CASES = [{"id": "case-1", "num": 1, "cat": "cloud", "color": "amber", "icon": "📶", "badge": "ไม่มีสัญญาณเน็ต", "adminOnly": false, "shortTitle": "อินเทอร์เน็ตอ่อน / หลุด 100%", "title": "สัญญาณอินเทอร์เน็ตอ่อน ขาดหายเป็นช่วง หรือหลุด 100%", "keywords": "wifi 4g 5g ออฟไลน์ offline ช้า ค้าง แถบสีแดง 12 วินาที", "system": ["<strong>แจ้งเตือนทันทีที่เน็ตหลุด:</strong> ด้านบนสุดของหน้าจอจะขึ้นแถบสีแดงแจ้งว่า <em>\"ไม่มีสัญญาณอินเทอร์เน็ต\"</em>", "<strong>ป้องกันข้อมูลซ้ำหรือค้าง:</strong> ระบบจะไม่อนุญาตให้บันทึกหรือลบข้อมูลตอนไม่มีเน็ต และหากเน็ตช้าจนรอนานเกิน <strong>12 วินาที</strong> ระบบจะหยุดการบันทึกอัตโนมัติพร้อมขึ้นป้ายเตือนสีเหลือง เพื่อไม่ให้เกิดรายการจองเบิ้ล", "<strong>ยังเปิดดูข้อมูลเดิมได้:</strong> สำหรับผู้ที่เคยล็อกอินบนเครื่องนั้นมาก่อน สามารถเข้าสู่ระบบเพื่อดูปฏิทินและยอดวันลาล่าสุดที่เก็บสำรองไว้ในเครื่องได้ (ดูได้อย่างเดียว)", "<strong>นาฬิกาสำรอง:</strong> จุดสีข้างนาฬิกาด้านบนจะเปลี่ยนเป็น <strong>สีเหลืองกระพริบ</strong> โดยระบบจะใช้เวลาสำรองที่เคยเทียบกับเซิร์ฟเวอร์ไว้ล่าสุด"], "adminSteps": ["<strong>ตรวจสอบเบื้องต้น:</strong> เช็กว่าเน็ตหลุดเฉพาะ Wi-Fi โรงพยาบาล หรือหลุดทั้งเน็ตมือถือ (4G/5G)", "<strong>กรณีเน็ตหลุดทั้งแผนก 100%:</strong> แจ้งทีมให้งดทำรายการในเว็บชั่วคราว และรับแจ้งคิวลาฉุกเฉินจดลงสมุดไว้ก่อน (จดเวลาแจ้งไว้ด้วยเพื่อเรียงคิว)", "<strong>ห้ามกดออกจากระบบหรือล้างข้อมูลเบราว์เซอร์:</strong> เพื่อให้ยังเปิดดูตารางวันลาและตาราง Assignment เดิมบนหน้าจอได้", "<strong>กรณี User ติดล็อค 12:00 น. เพราะเน็ตล่ม:</strong> รับเรื่องไว้แล้วค่อยใช้สิทธิ์ Admin เข้าไปบันทึกหรือแก้ไขย้อนหลังให้เมื่อเน็ตกลับมา"], "userSteps": ["<strong>หากเห็นแถบสีแดงด้านบน:</strong> หยุดกดบันทึก แล้วสลับไปใช้เน็ตมือถือ (4G/5G) หรือย้ายจุดที่มีสัญญาณ", "<strong>หากขึ้นป้ายสีเหลือง \"สัญญาณเน็ตล่าช้า\":</strong> อย่าเพิ่งกดจองซ้ำ ให้รอสัญญาณนิ่งแล้วเปิดดูในปฏิทินก่อนว่ารายการเข้าหรือยัง", "<strong>หากต้องการแค่ดูคิวหรือตาราง Assignment:</strong> สามารถเปิดดูข้อมูลล่าสุดในเครื่องได้ตามปกติ", "<strong>หากใกล้ 12:00 น. แล้วเน็ตยังใช้ไม่ได้:</strong> รีบแจ้ง Admin โดยตรงเพื่อช่วยดำเนินการให้"], "tip": "ลองปิด-เปิดโหมดเครื่องบิน หรือสลับระหว่าง Wi-Fi กับ 4G/5G ก่อนกดทำรายการ", "recovery": ["แถบสีแดงจะหายไปและจุดข้างนาฬิกาจะกลับมาเป็น <strong>สีเขียว</strong> พร้อมอัปเดตข้อมูลล่าสุดให้อัตโนมัติ", "<strong>Admin:</strong> คีย์รายการที่รับแจ้งไว้ระหว่างเน็ตล่มลงระบบให้ครบถ้วน"]}, {"id": "case-2", "num": 2, "cat": "cloud", "color": "indigo", "icon": "🔥", "badge": "โหมดสำรองอัตโนมัติ", "adminOnly": false, "shortTitle": "ระบบคลาวด์หลักไม่ทำงาน", "title": "ระบบคลาวด์หลัก (Firebase) ไม่ทำงาน", "keywords": "firebase ล่ม โควต้าเต็ม โหมดสำรอง 20 วินาที", "system": ["<strong>สลับไปใช้ระบบสำรองทันที:</strong> เมื่อระบบหลักขัดข้องหรือโควต้าเต็ม โปรแกรมจะขึ้นป้ายเตือนสีเหลืองว่า <em>\"สลับไปใช้ Cloud สำรองอัตโนมัติ ใช้งานต่อได้ทันที\"</em>", "<strong>บันทึกข้อมูลได้ต่อเนื่อง:</strong> รายการจอง แก้ไข หรือลบวันลา จะถูกส่งไปเก็บพักไว้ที่เซิร์ฟเวอร์สำรองของ Google แทนทันที และแสดงผลบนหน้าจอให้เห็น", "<strong>อัปเดตข้อมูลทุก 20 วินาที:</strong> ระบบจะคอยดึงข้อมูลจากเซิร์ฟเวอร์สำรองมาอัปเดตให้ทุกเครื่องเห็นตรงกันทุกๆ 20 วินาที และคอยเช็กว่าระบบหลักกลับมาหรือยัง", "<strong>สำรองไฟล์ฉุกเฉินได้:</strong> หาก Admin กดปุ่มดาวน์โหลดสำรองข้อมูลในช่วงนี้ ระบบจะดึงไฟล์สำรองจากเซิร์ฟเวอร์สำรองมาให้แทนอัตโนมัติ"], "adminSteps": ["<strong>ใช้งานต่อได้ตามปกติ:</strong> อนุมัติ จอง แก้ไข ลบวันลา และจัดการโควต้าได้เหมือนเดิม", "<strong>แจ้งทีมเรื่องความเร็ว:</strong> บอกเพื่อนร่วมงานว่าระบบกำลังใช้โหมดสำรอง ข้อมูลระหว่างเครื่องจะอัปเดตช้าลงเล็กน้อย (ทุก 20 วินาที)", "<strong>งดทำรายการบางอย่างชั่วคราว:</strong> งดการสมัครสมาชิกใหม่, รีเซ็ตรหัสผ่าน และการนำเข้าไฟล์สำรอง (Import JSON) จนกว่าระบบหลักจะกลับมา", "<strong>โหลดไฟล์สำรองเก็บไว้:</strong> หากระบบหลักล่มนานเกิน 2 ชั่วโมง แนะนำให้กดปุ่ม <strong>ดาวน์โหลดสำรองข้อมูล</strong> เก็บไว้ในคอมพิวเตอร์"], "userSteps": ["<strong>กดปุ่มรับทราบป้ายสีเหลือง</strong> แล้วใช้งานจอง/แก้ไข/ลบวันลา และตาราง Assignment ได้ตามปกติ", "<strong>ห้ามกดปุ่มบันทึกซ้ำรัวๆ:</strong> รอให้ระบบบันทึกเสร็จ (อาจใช้เวลา 2–5 วินาที)", "<strong>งดเปลี่ยนรหัสผ่านหรือชื่อผู้ใช้งาน</strong> ชั่วคราวจนกว่าระบบหลักจะกลับมาปกติ"], "tip": "หากเกิดจากโควต้าฟรีของระบบหลักเต็ม ระบบจะรีเซ็ตโควต้าให้กลับมาใช้งานได้ใหม่ในช่วงเวลาประมาณ <strong>14:00–15:00 น.</strong> ของวันถัดไป", "recovery": ["เมื่อระบบหลักกลับมา ระบบจะดึงข้อมูลที่ทำไว้ช่วงฉุกเฉินกลับเข้าฐานข้อมูลหลักให้อัตโนมัติ พร้อมขึ้นป้ายสีเขียวแจ้งจำนวนรายการที่ซิงก์คืน", "<strong>Admin ตรวจสอบ:</strong> เปิดแท็บ <strong>บันทึกระบบ (Logs)</strong> เช็กข้อความ <em>\"[AUTO-RESYNC] ซิงก์ข้อมูลช่วงฉุกเฉิน...สำเร็จ\"</em> แล้วเปิดแท็บ <strong>🩺 QA & สุขภาพระบบ</strong> เพื่อตรวจยอดวันลาทั้งหมด", "หากเครื่องใดข้อมูลยังไม่ตรง ให้กดปุ่ม <strong>🔄 ล้างแคชในเครื่องนี้และรีซิงก์จาก Cloud ใหม่ทั้งหมด</strong> ในหน้าตั้งค่าระบบ"]}, {"id": "case-3", "num": 3, "cat": "cloud", "color": "sky", "icon": "☁️", "badge": "ระบบหลักปกติ 100%", "adminOnly": false, "shortTitle": "ระบบคลาวด์สำรองไม่ทำงาน", "title": "ระบบคลาวด์สำรอง (Google Sheets / Gmail) ไม่ทำงาน", "keywords": "google sheets gmail ส่งเมลไม่ผ่าน backup สำรอง", "system": ["<strong>ไม่กระทบการใช้งานประจำวันเลย:</strong> ระบบจะบันทึกทุกอย่างลงคลาวด์หลักตามปกติ 100% โดยข้ามการส่งข้อมูลไปฝั่งสำรองแบบเงียบๆ ไม่ทำให้หน้าจอค้าง", "<strong>ส่วนที่ได้รับผลกระทบชั่วคราว:</strong> ตารางสำรองใน Google Sheets จะยังไม่อัปเดต และปุ่มกด <strong>ส่งไฟล์สำรองเข้า Gmail ทันที</strong> จะขึ้นป้ายสีแดงแจ้งว่าส่งอีเมลไม่สำเร็จ"], "adminSteps": ["<strong>ปล่อยให้ทุกคนใช้งานได้ตามปกติ</strong> ไม่ต้องปิดระบบ", "<strong>สำรองข้อมูลเก็บลงเครื่องเองชั่วคราว:</strong> เข้าเมนู <strong>ตั้งค่าระบบ → ดาวน์โหลดสำรองข้อมูล (.json)</strong> และเข้าแท็บ <strong>Logs → Export (.txt)</strong> เก็บไว้ในคอมพิวเตอร์", "<strong>รอระบบฝั่ง Google ฟื้นตัว:</strong> ส่วนใหญ่มักเกิดจากโควต้าส่งอีเมล/สคริปต์รายวันของ Google เต็ม ซึ่งจะรีเซ็ตใหม่ภายใน 24 ชั่วโมง"], "userSteps": ["<strong>ใช้งานได้ตามปกติทุกฟังก์ชัน 100%</strong> (จองลา, แก้ไข, ลบ, แชทกลุ่ม, ตาราง Assignment, น้อง Xray)", "ไม่ต้องดำเนินการใดๆ เพิ่มเติม"], "tip": "ห้ามนำไฟล์สำรองเก่ามา Import ทับระบบหลัก เพราะข้อมูลบนระบบหลักในตอนนี้คือข้อมูลล่าสุดที่ถูกต้องอยู่แล้ว", "recovery": ["<strong>Admin:</strong> กดปุ่ม <strong>📧 ส่ง Backup (JSON) + Logs + รายงาน PM เข้า Gmail ทันที</strong> ในหน้าตั้งค่าระบบ 1 ครั้ง เพื่อทดสอบว่าระบบสำรองกลับมาทำงานปกติแล้ว"]}, {"id": "case-4", "num": 4, "cat": "cloud", "color": "rose", "icon": "🚨", "badge": "เหตุวิกฤต • แผนสำรอง", "adminOnly": false, "shortTitle": "คลาวด์ล่มทั้งหมด (แต่มีเน็ต)", "title": "ระบบคลาวด์ไม่ทำงานทั้งหมด (แต่มีสัญญาณอินเทอร์เน็ต)", "keywords": "ล่มทั้งหมด บันทึกไม่ได้ ไลน์ line sandbox", "system": ["<strong>แจ้งเตือนชัดเจนว่าบันทึกไม่สำเร็จ:</strong> แม้มือถือจะมีเน็ต (ไม่ขึ้นแถบแดงเน็ตหลุด) แต่เมื่อกดบันทึก ระบบจะลองส่งทั้งคลาวด์หลักและคลาวด์สำรองแล้วไม่ผ่าน จึงขึ้นป้ายเตือนสีแดงแจ้งว่า <em>\"ไม่สามารถบันทึกข้อมูลลงระบบสำรองได้\"</em> เพื่อให้รู้ว่าข้อมูลยังไม่เข้า", "<strong>ยังเปิดดูข้อมูลเดิมในเครื่องได้:</strong> สามารถเปิดดูปฏิทิน คิวลาเดิม และยอดวันลาล่าสุดจากข้อมูลที่เก็บแคชไว้ในเครื่องได้", "<strong>คอยตรวจสอบสัญญาณอัตโนมัติ:</strong> ระบบจะคอยเช็กทุก 20 วินาทีเพื่อรอให้เซิร์ฟเวอร์กลับมาทำงาน"], "adminSteps": ["<strong>ประกาศหยุดใช้เว็บชั่วคราว:</strong> แจ้งในกลุ่ม LINE แผนกทันทีว่า <em>\"ระบบคลาวด์ขัดข้องชั่วคราว ให้งดทำรายการในเว็บ\"</em>", "<strong>รับคิวลาชั่วคราวผ่านกลุ่ม LINE แผนก:</strong> ให้ทุกคนพิมพ์แจ้ง วันที่ + ประเภท (วันบวก/พักร้อน) + จำนวนวัน โดยยึดเวลาที่ส่งข้อความใน LINE เป็นลำดับคิว", "<strong>เช็กยอดคงเหลือผ่าน Sandbox:</strong> หากจำเป็นต้องเช็กยอดวันลาของพนักงาน ให้นำไฟล์ Backup ล่าสุดจาก Gmail/PC ไปเปิดดูใน <strong>โปรแกรมโหมด Sandbox</strong> (ทำงานออฟไลน์บนคอมพิวเตอร์ได้ 100%)"], "userSteps": ["<strong>หยุดกดบันทึกซ้ำ</strong> เมื่อเห็นป้ายแจ้งเตือนสีแดงว่าบันทึกไม่สำเร็จ", "<strong>แจ้งจอง/แก้ไข/ลบวันลาผ่านกลุ่ม LINE แผนก</strong> โดยระบุวันที่ ประเภท และจำนวนวันให้ชัดเจน", "<strong>ห้ามลบแอปหรือล้างแคชเบราว์เซอร์</strong> เพื่อให้ยังเปิดดูคิวลาเดิมในเครื่องได้"], "tip": "การเปิดไฟล์ Backup ล่าสุดใน Sandbox ช่วยให้ Admin ตรวจสอบยอดวันลาและคิวงานได้ทันทีโดยไม่กระทบข้อมูลจริง", "recovery": ["<strong>Admin เปิดโหมดปิดปรับปรุงชั่วคราว (Maintenance Mode)</strong> ในหน้าตั้งค่าระบบ เพื่อกัน User เข้ามาจองแทรกก่อนเคลียร์คิว", "<strong>คีย์รายการย้อนหลัง:</strong> บันทึกคิวลาที่รับแจ้งทาง LINE ลงในปฏิทินตามลำดับเวลาจริง", "<strong>ตรวจสุขภาพระบบ:</strong> กดเข้าแท็บ <strong>🩺 QA & สุขภาพระบบ</strong> ตรวจสอบความถูกต้อง แล้วกด <strong>ส่ง Backup เข้า Gmail ทันที</strong>", "<strong>ปิดโหมดปรับปรุงระบบ</strong> และแจ้งกลุ่ม LINE แผนกให้กลับมาใช้งานได้ตามปกติ"]}, {"id": "case-5", "num": 5, "cat": "account", "color": "purple", "icon": "🔐", "badge": "การเข้าสู่ระบบ", "adminOnly": false, "shortTitle": "ลืมรหัส / โดนล็อค 3 นาที / เด้งออกเอง", "title": "ลืมรหัสผ่าน / กรอกผิดครบ 5 ครั้ง (ถูกล็อค) / ระบบเด้งออกเอง", "keywords": "รหัสผ่าน ล็อค 3 นาที 10 นาที เด้งออก ลืมรหัส", "system": ["<strong>ป้องกันการเดารหัสผ่าน:</strong> หากกรอกรหัสผ่านผิดครบ <strong>5 ครั้ง</strong> ระบบจะระงับการเข้าสู่ระบบชั่วคราว <strong>3 นาที</strong> (มีเวลานับถอยหลัง) และส่งแจ้งเตือนไปยังแผงควบคุมของ Admin อัตโนมัติ", "<strong>ป้องกันผู้อื่นแอบใช้เครื่อง:</strong> หากเปิดหน้าจอทิ้งไว้โดยไม่แตะต้องเกิน <strong>10 นาที</strong> ระบบจะออกจากระบบอัตโนมัติเพื่อความปลอดภัย"], "adminSteps": ["เปิด <strong>แผงควบคุม → แท็บแจ้งเตือนความปลอดภัย</strong>", "กดปุ่ม <strong>🔑 รีเซ็ตรหัสผ่าน</strong> ที่รายการคำขอของพนักงานคนนั้น ตั้งรหัสใหม่ (6–8 ตัวอักษร) แล้วแจ้งรหัสใหม่ให้เจ้าตัว", "เมื่อเจ้าตัวล็อกอินได้แล้ว แนะนำให้ไปเปลี่ยนรหัสผ่านเองที่เมนู <strong>ตั้งค่าการเข้าสู่ระบบ</strong>"], "userSteps": ["<strong>กรณีถูกล็อค 3 นาที:</strong> รอจนเวลานับถอยหลังหมดแล้วค่อยกรอกใหม่ (ตรวจแป้นพิมพ์ภาษาอังกฤษ/ตัวพิมพ์เล็ก-ใหญ่ให้ดี)", "<strong>กรณีลืมรหัสผ่านหรือ Username:</strong> กดปุ่ม <strong>\"ลืมการเข้าใช้งาน? (แจ้ง Admin รีเซ็ต)\"</strong> ที่หน้าล็อกอิน → พิมพ์ <strong>ชื่อ-สกุลจริง</strong> ที่ลงทะเบียนไว้แล้วกดส่ง", "<strong>กรณีระบบเด้งออกเอง:</strong> เป็นการทำงานปกติเมื่อพักหน้าจอเกิน 10 นาที ให้ล็อกอินกลับเข้ามาใหม่ได้เลย"]}, {"id": "case-6", "num": 6, "cat": "leave", "color": "teal", "icon": "📅", "badge": "กติกาและโควต้า", "adminOnly": false, "shortTitle": "จอง-แก้-ลบไม่ได้ / ติดล็อค 12:00 น.", "title": "จอง-แก้ไข-ลบวันลาไม่ได้ / ติดล็อค 12:00 น. / พักร้อนไม่พอ", "keywords": "12:00 ล็อค จองไม่ได้ ลบไม่ได้ วันเสาร์ วันอาทิตย์ วันหยุด พักร้อน Activate", "systemTitle": "⚙️ สาเหตุที่ระบบบล็อกอัตโนมัติ (ตามกติกาแผนก)", "system": ["<strong>บัญชีสมัครใหม่ยังไม่ได้เปิดใช้งาน:</strong> จะมีแถบสีเหลืองด้านบนเตือนว่า <em>รอการเปิดใช้งาน (Pending Activation)</em> และซ่อนฟอร์มจองลาไว้", "<strong>เลยเวลาตัดรอบ 12:00 น. ของวันที่ลา:</strong> ระบบจะล็อคการจอง แก้ไข และลบโดยอัตโนมัติ (อิงเวลาประเทศไทยจากเซิร์ฟเวอร์ การปรับเวลามือถือถอยหลังไม่สามารถปลดล็อคได้)", "<strong>เงื่อนไขวันและโควต้า:</strong> ห้ามจองตรงวันอาทิตย์/วันหยุดนักขัตฤกษ์, ห้ามจองซ้ำวันเดิม, วันเสาร์ลาได้เฉพาะ 0.5 วัน, ห้ามเกินโควต้ารายเดือน/รายปี และหากวันลาพักร้อนหมด ระบบจะเตือนและสลับเป็น <strong>หักวันบวกสะสม</strong> ให้แทน"], "adminSteps": ["<strong>กรณีบัญชีใหม่:</strong> เข้าแท็บ <strong>จัดการผู้ใช้งาน</strong> กำหนดโควต้าส่วนตัว แล้วกดปุ่ม <strong>✅ Activate</strong>", "<strong>กรณีเลย 12:00 น. หรืออนุมัติแล้ว:</strong> Admin สามารถเข้าไปแก้ไข ยกเลิก หรือบันทึกเหตุผล (Note) ให้ได้ตลอดเวลาโดยไม่ติดล็อค 12:00 น.", "<strong>กรณีจำเป็นต้องลาเกินเพดานเดือน:</strong> ใช้เมนู <strong>🔄 ชดเชยเพดานโควต้า (Convert)</strong> ยืมจากเดือนอนาคตหรือหักจากโควต้ารายปีแทน"], "userSteps": ["<strong>หากสมัครใหม่:</strong> กดปุ่มแจ้ง Admin หรือทักในกลุ่มเพื่อให้ Admin กำหนดโควต้าและกดเปิดใช้งาน (Activate)", "<strong>หากต้องการเปลี่ยนจำนวนวัน/ประเภท (ก่อน 12:00 น.):</strong> ให้กดปุ่ม <strong>✏️ แก้ไข</strong> แทนการกดลบ เพื่อไม่ให้ลำดับคิวเดิมหลุด", "<strong>หากติดล็อค 12:00 น. หรือรายการอนุมัติแล้ว:</strong> แจ้ง Admin โดยระบุให้ครบ 3 อย่าง (วันที่, ประเภท+จำนวนวัน, สิ่งที่ต้องการให้แก้)"]}, {"id": "case-7", "num": 7, "cat": "account", "color": "orange", "icon": "📱", "badge": "อุปกรณ์และแคช", "adminOnly": false, "shortTitle": "ถามรหัส 4 หลักตลอด / ขึ้นให้อัปเดต", "title": "ระบบถามรหัสสุ่ม 4 หลักทุกครั้ง / ขึ้นหน้าจอให้ \"อัปเดตเวอร์ชันใหม่\"", "keywords": "4 หลัก หน้าจอโฮม ติดตั้งแอป iphone android อัปเดตเวอร์ชัน", "system": ["<strong>ระบบความปลอดภัยอุปกรณ์:</strong> หากเปิดเว็บผ่านลิงก์ใน LINE หรือเบราว์เซอร์ทั่วไป ระบบจะถือเป็น <em>โหมดชั่วคราว (ไม่จดจำเครื่อง)</em> จึงให้กดรหัสสุ่ม 4 หลักยืนยันตัวตนทุกครั้งก่อนบันทึก เพื่อป้องกันคนอื่นแอบใช้บัญชี", "<strong>ระบบบังคับอัปเดตเวอร์ชัน:</strong> เมื่อ Admin อัปเดตระบบใหม่ หน้าจอมือถือที่ยังจำหน้าเว็บเก่าอยู่จะขึ้นป๊อปอัป <em>\"พบเวอร์ชันใหม่ของระบบ\"</em> เพื่อให้ทุกคนใช้กติกาและยอดวันลาเวอร์ชันเดียวกัน"], "adminSteps": ["แนะนำวิธีติดตั้งแอปบนหน้าจอโฮมให้พนักงานใหม่ (ดูขั้นตอนละเอียดได้ในเมนู <strong>วิธีใช้งาน → เงื่อนไข & ข้อมูลระบบ</strong>)", "หากมีแจ้งเตือน <em>\"ทำรายการผ่านลิงก์/ไม่จำเครื่อง\"</em> เข้ามาในแท็บความปลอดภัย ให้ตรวจสอบว่าเป็นเจ้าตัวทำจริงแล้วกด <strong>✓ รับทราบ</strong>"], "userSteps": ["<strong>แก้ปัญหาถามรหัส 4 หลักบ่อย:</strong> ติดตั้งเว็บไว้ที่หน้าจอหลักของมือถือ (<strong>iPhone:</strong> กดแชร์ → เพิ่มไปยังหน้าจอโฮม / <strong>Android:</strong> กดจุด 3 จุด → ติดตั้งแอป) แล้วเปิดจากไอคอนนั้น ยืนยันรหัส 4 หลักเพียงครั้งเดียวจบ", "<strong>แก้ปัญหาขึ้นหน้าจออัปเดตเวอร์ชัน:</strong> กดปุ่มสีน้ำเงิน <strong>\"อัปเดตและรีเฟรชหน้าเว็บตอนนี้\"</strong> ระบบจะโหลดเวอร์ชันล่าสุดให้ทันที"]}, {"id": "case-8", "num": 8, "cat": "leave", "color": "blue", "icon": "🧮", "badge": "การคำนวณยอดวันลา", "adminOnly": false, "shortTitle": "ยอดไม่ลด / ติดลบ / พักร้อนเป็น 0", "title": "จองแล้วทำไมยอดในการ์ดไม่ลด / ยอดติดลบสีแดง / พักร้อนกลายเป็น 0", "keywords": "ยอดไม่ลด ติดลบ สีแดง พักร้อน 0 วันที่มีผล 1 พ.ค. 30 เม.ย.", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม (ไม่ใช่บั๊ก)", "system": ["<strong>จองแล้วการ์ดด้านบนยังไม่ลด:</strong> การ์ดวันบวกสะสมและวันลาพักร้อนจะหักยอดออกก็ต่อเมื่อ Admin กด <strong>อนุมัติแล้ว</strong> เท่านั้น แต่แถบ <em>สิทธิการลาต่อเดือน/ต่อปี</em> ใต้ชื่อเดือนจะนับรวมทันทีที่จอง", "<strong>ยอดคงเหลือติดลบ (ตัวเลขสีแดง):</strong> เกิดจากการจองวันบวกสะสมล่วงหน้าเกินยอดที่มีอยู่จริง (แต่ยังไม่เกินเพดานเดือน/ปี) ซึ่งระบบอนุญาตให้จองได้พร้อมป้ายเตือนสีเหลือง พอถึงวันจริงและ Admin อนุมัติ ยอดจึงติดลบ", "<strong>วันลาพักร้อนขึ้น 0 วัน หรือเพิ่มแล้วยังไม่ขึ้น:</strong> วันลาพักร้อนตัดรอบทุกวันที่ <strong>1 พ.ค. – 30 เม.ย.</strong> เมื่อขึ้นรอบใหม่จะเริ่มที่ 0 เสมอ และหาก Admin เพิ่มสิทธิ์โดยตั้ง <em>วันที่มีผล (Effective Date)</em> เป็นวันในอนาคต ยอดจะยังไม่บวกเข้าการ์ดจนกว่าจะถึงวันนั้น"], "adminSteps": ["ตรวจสอบประวัติโควต้าของพนักงานคนนั้นในแท็บ <strong>จัดการผู้ใช้งาน → 📊 ประวัติ</strong>", "เช็กว่ามีการตั้ง <em>วันที่มีผล</em> เป็นวันในอนาคตหรือไม่ (หากตั้งผิดวัน สามารถกดปุ่ม <strong>✏️ แก้ไข</strong> ที่รายการนั้นได้เลย)"], "userSteps": ["กดเมนู <strong>ประวัติการลา → ประวัติความเคลื่อนไหวโควต้า</strong> เพื่อดูรายการเพิ่ม–หัก–รอมีผล (Statement รายเดือน) ได้ด้วยตนเอง", "หากยอดติดลบ สามารถรอรับวันบวกสะสมเพิ่มในอนาคตมาหักกลบ หรือแจ้ง Admin ช่วยปรับรายการได้"]}, {"id": "case-9", "num": 9, "cat": "features", "color": "pink", "icon": "👀", "badge": "สิทธิ์การมองเห็น", "adminOnly": false, "shortTitle": "ไม่เห็นคิวเพื่อน / ไม่มีปุ่มแชทกลุ่ม", "title": "มองไม่เห็นคิวลาเพื่อนบางคน / ไม่มีปุ่ม \"แชทกลุ่ม\" / ไม่เห็นหมายเหตุ", "keywords": "ไม่เห็นเพื่อน แชทกลุ่ม หมายเหตุ ตำแหน่ง นักรังสี ผู้ช่วย ธุรการ", "systemTitle": "⚙️ กติกาการแบ่งสิทธิ์ของระบบ", "system": ["<strong>แยกการมองเห็นตามตำแหน่งงาน:</strong> บนปฏิทินจะแสดงเฉพาะคิวลาของเพื่อนที่อยู่ <strong>กลุ่มตำแหน่งงานเดียวกัน</strong> (เช่น นักรังสีการแพทย์เห็นเฉพาะนักรังสีฯ, ผู้ช่วย/ธุรการเห็นเฉพาะผู้ช่วย/ธุรการ)", "<strong>ห้องแชทกลุ่ม:</strong> สงวนสิทธิ์เฉพาะตำแหน่ง <strong>นักรังสีการแพทย์และ Admin</strong> เท่านั้น ตำแหน่งผู้ช่วย/ธุรการจะไม่เห็นปุ่มนี้", "<strong>หมายเหตุจาก Admin (📝):</strong> จะแสดงให้เห็นเฉพาะ <strong>Admin และเจ้าของรายการลานั้น</strong> เท่านั้น เพื่อความเป็นส่วนตัว"], "adminSteps": ["เข้าแท็บ <strong>จัดการผู้ใช้งาน → กดปุ่มแก้ไข (✏️)</strong> ที่ชื่อพนักงานคนนั้น", "เปลี่ยน <strong>ตำแหน่งงาน</strong> ให้ถูกต้องแล้วกดบันทึก สิทธิ์การมองเห็นปฏิทินและปุ่มแชทกลุ่มจะอัปเดตให้ทันที"], "userSteps": ["ตรวจสอบตำแหน่งงานของตนเองได้ที่เมนู <strong>ตั้งค่าการเข้าสู่ระบบ → ข้อมูลบัญชีปัจจุบัน</strong>", "หากพบว่าลงทะเบียนเลือกตำแหน่งงานผิดตั้งแต่แรก ให้แจ้ง Admin ช่วยแก้ไขให้ (ผู้ใช้ไม่สามารถแก้ตำแหน่งเองได้)"]}, {"id": "case-10", "num": 10, "cat": "features", "color": "slate", "icon": "📋", "badge": "Assign & ปิดปรับปรุง", "adminOnly": false, "shortTitle": "Assign แก้ไม่ได้ / หน้าจอปิดปรับปรุง", "title": "ตาราง Assignment กดแก้ไขไม่ได้ / หน้าจอขึ้น \"ปิดปรับปรุงระบบชั่วคราว\"", "keywords": "assign assignment ตารางงาน ปิดปรับปรุง maintenance 7 วัน", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม", "system": ["<strong>ตาราง Assignment ที่เด้งขึ้นตอนล็อกอิน:</strong> ระบบตั้งใจให้เป็นโหมด <strong>ดูอย่างเดียว</strong> (ซ่อนปุ่มแก้ไขและช่องเลือกวันที่) เพื่อแจ้งตารางงานของวันนี้โดยไม่ให้เผลอกดโดนข้อมูล", "<strong>เงื่อนไขการแก้ไขตาราง Assignment:</strong> แก้ไขได้เฉพาะช่วง <strong>ย้อนหลัง 7 วัน ถึงล่วงหน้า 7 วัน</strong> และติดล็อคเวลา <strong>12:00 น.</strong> ของวันนั้นเช่นเดียวกับวันลา", "<strong>หน้าจอ \"ปิดปรับปรุงระบบชั่วคราว\":</strong> เกิดจาก Admin เปิดโหมดบำรุงรักษาเพื่อปรับฐานข้อมูลหรือเคลียร์คิว ผู้ใช้ทั่วไปจะยังเข้าใช้งานไม่ได้จนกว่า Admin จะปิดโหมดนี้"], "adminSteps": ["หากมีคนแจ้งว่าแก้ Assignment ไม่ได้หลัง 12:00 น. Admin สามารถเปิดเมนู <strong>Assign</strong> เข้าไปแก้ไขให้ได้ตลอดเวลา", "หลังปรับปรุงฐานข้อมูลเสร็จ อย่าลืมกลับไปเอาติ๊กถูก <strong>โหมดปิดปรับปรุงระบบชั่วคราว</strong> ออกในหน้าตั้งค่าระบบและกดบันทึก"], "userSteps": ["<strong>หากต้องการลงชื่อในตาราง Assignment:</strong> ให้กด <strong>ปิด</strong> หน้าต่างที่เด้งตอนล็อกอินก่อน แล้วกดปุ่ม <strong>Assign</strong> บนแถบเมนู (ด้านบนหรือด้านล่างมือถือ) → กด <strong>✏️ แก้ไข → พิมพ์ → 💾 บันทึก</strong>", "<strong>หากขึ้นหน้าจอปิดปรับปรุงระบบ:</strong> ให้รอสักครู่ เมื่อ Admin ปิดโหมดปรับปรุง หน้าจอจะปลดล็อคให้ใช้งานต่อได้ทันทีโดยไม่ต้องล็อกอินใหม่"]}, {"id": "case-11", "num": 11, "cat": "cloud", "color": "cyan", "icon": "🔄", "badge": "แคชในเครื่องค้าง", "adminOnly": false, "shortTitle": "ข้อมูลไม่ตรงกับเพื่อน (แคชค้าง)", "title": "ข้อมูลในเครื่องไม่ตรงกับเพื่อน / ยอดหรือคิวไม่อัปเดต", "keywords": "แคช cache ไม่อัปเดต ไม่ตรงเพื่อน รีเฟรช", "systemTitle": "⚙️ สาเหตุที่เกิดขึ้นได้", "system": ["<strong>ระบบเก็บข้อมูลบางส่วนไว้ในเครื่อง (Cache):</strong> เพื่อช่วยให้เปิดเว็บได้เร็วและประหยัดเน็ต แต่หากสัญญาณเน็ตหลุดระหว่างซิงก์ หรือเครื่องพักหน้าจอนานๆ อาจทำให้ข้อมูลที่แสดงค้างอยู่ที่ข้อมูลชุดเก่า"], "adminSteps": ["หากเป็นเฉพาะเครื่อง Admin ให้ไปที่ <strong>ตั้งค่าระบบ</strong> แล้วกดปุ่ม <strong>🔄 ล้างแคชในเครื่องนี้และรีซิงก์จาก Cloud ใหม่ทั้งหมด</strong>", "หากพบว่าหลายเครื่องค้างพร้อมกัน ให้ลองตรวจเน็ตและเช็กในแท็บ <strong>🩺 QA & สุขภาพระบบ</strong>"], "userSteps": ["ลองปิดแอปแล้วเปิดใหม่ หรือกดรีเฟรชหน้าเว็บ 1 ครั้ง", "หากยังไม่ตรง ให้กด <strong>ออกจากระบบ (Logout)</strong> แล้วล็อกอินเข้ามาใหม่ ระบบจะดึงข้อมูลล่าสุดจากคลาวด์ให้ทันที"]}, {"id": "case-12", "num": 12, "cat": "admin", "color": "violet", "icon": "⚖️", "badge": "กติกาการอนุมัติ", "adminOnly": true, "shortTitle": "อนุมัติล่วงหน้าไม่ได้ / สิทธิ์หัวหน้าแผนก", "title": "กดอนุมัติวันลาล่วงหน้าไม่ได้ / หัวหน้าแผนกแก้-ลบ หรืออนุมัติใบลาตัวเองไม่ได้", "keywords": "อนุมัติล่วงหน้า หัวหน้าแผนก dept head ใบลาตัวเอง", "systemTitle": "⚙️ กติกาการควบคุมภายในของระบบ", "system": ["<strong>ห้ามอนุมัติวันลาล่วงหน้า:</strong> ระบบอนุญาตให้กดอนุมัติได้เฉพาะ <strong>วันนี้หรือวันที่ผ่านมาแล้ว</strong> เท่านั้น เพื่อป้องกันการหักยอดวันลาผิดพลาดหากพนักงานเปลี่ยนใจยกเลิกก่อนถึงวันจริง", "<strong>ขอบเขตสิทธิ์โหมดหัวหน้าแผนก:</strong> หัวหน้าแผนกสามารถอนุมัติ/ยกเลิกอนุมัติ และดูรายงานได้ แต่ <strong>ไม่สามารถเพิ่ม แก้ไข ลบรายการลา</strong> และ <strong>ไม่สามารถอนุมัติใบลาของตนเองได้</strong>"], "adminSteps": ["ตรวจสอบและกดอนุมัติใบลาของหัวหน้าแผนกในแท็บ <strong>สถานะการลา</strong> เมื่อถึงวันลาจริง", "เป็นผู้ดำเนินการเพิ่ม แก้ไข หรือลบใบลาที่มีความจำเป็นต้องปรับเปลี่ยนแทนหัวหน้าแผนก"], "userTitle": "สิ่งที่หัวหน้าแผนกต้องทำ", "userSteps": ["<strong>กรณีอนุมัติล่วงหน้า:</strong> ให้รอจนถึงเช้าของวันที่ลาจริง แล้วค่อยกดอนุมัติ", "<strong>กรณีใบลาของตนเอง หรือต้องการแก้/ลบใบลา:</strong> แจ้งให้ผู้ดูแลระบบ (Admin) เป็นผู้ดำเนินการแทน"]}, {"id": "case-13", "num": 13, "cat": "features", "color": "lime", "icon": "🧹", "badge": "เคลียร์ข้อมูลตามรอบ", "adminOnly": false, "shortTitle": "ประวัติโควต้า / แชท / Assign เก่าหายไป", "title": "ประวัติโควต้าเก่า / ข้อความแชทเก่า / ตาราง Assign เก่าหายไป", "keywords": "หาย 7 วัน 15 วัน 3 เดือน 16 มกราคม 3 ปี เคลียร์อัตโนมัติ", "systemTitle": "⚙️ ระยะเวลาการเก็บข้อมูลอัตโนมัติ (ไม่ได้ข้อมูลสูญหาย)", "system": ["<strong>ตาราง Assignment ประจำวัน:</strong> เก็บย้อนหลัง <strong>7 วัน</strong> (เก่ากว่า 7 วันระบบจะลบออกอัตโนมัติ)", "<strong>ห้องแชทกลุ่ม:</strong> เก็บข้อความย้อนหลัง <strong>15 วัน</strong> (เก่ากว่า 15 วันระบบจะลบออกอัตโนมัติ)", "<strong>ประวัติเพดานโควต้ารายเดือน / รายปี:</strong> รายเดือนดูย้อนหลังได้ <strong>3 เดือน</strong> ส่วนรายปีจะตัดรอบและเคลียร์ปีเก่าทุกวันที่ <strong>16 มกราคม</strong> ของทุกปี", "<strong>ใบลาที่เก่าเกิน 3 ปี:</strong> ระบบจะรวบยอดหักสะสมเก็บไว้ในประวัติโควต้า (ยอดคงเหลือไม่เพี้ยน) แล้วลบใบลาเก่าเกิน 3 ปีออก"], "adminSteps": ["หากต้องการตรวจสอบประวัติย้อนหลังไกลๆ ให้เปิดไฟล์สำรอง <strong>Backup (.json)</strong> หรือ <strong>Logs (.txt)</strong> ที่ระบบส่งเข้า Gmail ไว้เป็นประจำ", "สามารถนำไฟล์ Backup เก่ามาเปิดดูในโหมด <strong>Sandbox</strong> ได้ตลอดเวลา"], "userSteps": ["หากมีข้อความสำคัญในแชทกลุ่ม ควรจดบันทึกหรือแคปหน้าจอเก็บไว้ก่อนครบ 15 วัน", "ไม่ต้องกังวลเรื่องยอดวันบวกสะสม เพราะระบบคำนวณทบยอดสุทธิให้ถูกต้องเสมอ"]}, {"id": "case-14", "num": 14, "cat": "admin", "color": "fuchsia", "icon": "🖨️", "badge": "การพิมพ์รายงาน", "adminOnly": true, "shortTitle": "กดพิมพ์ตารางแล้วหน้าต่างไม่เด้ง", "title": "กดปุ่ม \"พิมพ์\" ตารางบันทึกการลาประจำเดือนแล้วหน้าต่างไม่เด้ง", "keywords": "พิมพ์ print popup ป๊อปอัป บล็อก A4 matrix", "system": ["การพิมพ์ตารางบันทึกการลาแบบแนวนอน (Matrix) ต้องเปิดหน้าต่างใหม่สำหรับจัดหน้ากระดาษ A4 หากเบราว์เซอร์บล็อกไว้ ระบบจะขึ้นป้ายเตือนสีเหลืองว่า <em>\"เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต Pop-up แล้วกดใหม่อีกครั้ง\"</em>"], "adminTitle": "วิธีแก้ไขสำหรับ Admin / หัวหน้าแผนก", "adminSteps": ["สังเกตที่มุมขวาบนของแถบที่อยู่เว็บไซต์ (URL Bar) จะมีไอคอนรูปหน้าต่างที่มีกากบาทสีแดง", "คลิกที่ไอคอนนั้นแล้วเลือก <strong>\"อนุญาตป๊อปอัปและการเปลี่ยนเส้นทางจากเว็บนี้เสมอ (Always allow pop-ups)\"</strong> → กด <strong>เสร็จสิ้น (Done)</strong>", "กดปุ่ม <strong>🖨️ พิมพ์</strong> ใหม่อีกครั้ง หน้าต่างพิมพ์ A4 แนวนอนจะเปิดขึ้นทันที (ทำครั้งเดียวจบ)"]}, {"id": "case-15", "num": 15, "cat": "admin", "color": "yellow", "icon": "🔁", "badge": "กติกาโควต้าขั้นสูง", "adminOnly": true, "shortTitle": "โอน/ชดเชยเพดานไม่ได้ / ประวัติถูกล็อค", "title": "โอนเพดานโควต้า / ชดเชยเพดาน (Convert) ไม่ได้ หรือประวัติขึ้น \"🔒 ล็อค\"", "keywords": "โอนเพดาน convert ชดเชย mql aql ล็อค ประวัติโควต้า", "systemTitle": "⚙️ กติกาป้องกันความผิดพลาดของระบบ", "system": ["<strong>การโอนเพดานรายเดือน/รายปีระหว่างบุคคล:</strong> ตามค่าเริ่มต้นระบบจะ <strong>ปิดไว้</strong> เพื่อความเป็นธรรม และถึงแม้จะเปิดใช้งาน ก็จะโอนได้เฉพาะคนใน <strong>กลุ่มตำแหน่งงานเดียวกัน</strong> เท่านั้น", "<strong>การชดเชยเพดาน (Convert):</strong> ยืมเพดานรายเดือนได้เฉพาะจาก <strong>เดือนอนาคตในปีปฏิทินเดียวกัน</strong> (ห้ามยืมจากอดีต, เดือนปัจจุบัน หรือข้ามปี) และต้องมีจำนวนวันว่างเหลือพอ", "<strong>ประวัติโควต้าขึ้น \"🔒 ล็อค\":</strong> รายการที่เกิดจากการชดเชยเพดาน (Convert) หรือการสรุปยอดอัตโนมัติ (Archive > 3 ปี) จะถูกล็อคไม่ให้แก้ไขหรือลบรายบรรทัด เพื่อป้องกันยอดต้นทาง–ปลายทางไม่สมดุลกัน"], "adminSteps": ["<strong>กรณีจำเป็นต้องโอนเพดานระหว่างบุคคล:</strong> ไปที่ <strong>ตั้งค่าระบบ</strong> → เปิดสวิตช์ <strong>อนุญาตโอนเพดานโควต้า (MQL / AQL) ระหว่างบุคคล</strong> ทำรายการให้เสร็จแล้วกดปิดกลับไว้ตามเดิม", "<strong>กรณีชดเชยเพดาน (Convert) ผิดพลาด:</strong> ห้ามพยายามลบบรรทัดที่ล็อค ให้ใช้เมนู <strong>จัดการสิทธิโควต้า</strong> เพิ่ม/หักคืนยอดให้ตรงตามจริงพร้อมระบุเหตุผล (Memo) ไว้เป็นหลักฐาน"]}, {"id": "case-16", "num": 16, "cat": "account", "color": "rose", "icon": "🪪", "badge": "การสมัครและบัญชี", "adminOnly": false, "shortTitle": "สมัครใหม่ไม่ผ่าน / บัญชีถูกยกเลิก", "title": "ลงทะเบียนใหม่ไม่ผ่าน (ชื่อซ้ำ/รหัสไม่ผ่าน) หรือขึ้นว่า \"บัญชีถูกยกเลิกแล้ว\"", "keywords": "ลงทะเบียน สมัครสมาชิก ชื่อซ้ำ username บัญชีถูกยกเลิก", "systemTitle": "⚙️ กติกาการตรวจสอบบัญชีของระบบ", "system": ["<strong>เกณฑ์การตั้งชื่อผู้ใช้และรหัสผ่าน:</strong> Username ต้องเป็นภาษาอังกฤษหรือตัวเลขเท่านั้น (ห้ามเว้นวรรค/ภาษาไทย) และรหัสผ่านใหม่ต้องยาว <strong>6–8 ตัวอักษร</strong>", "<strong>ป้องกันบัญชีซ้ำซ้อน:</strong> ระบบไม่อนุญาตให้มี Username หรือชื่อ-สกุลซ้ำกันในระบบ", "<strong>บัญชีที่ถูกลบไปแล้ว:</strong> หาก Admin ลบชื่อผู้ใช้งานออกจากระบบ (เช่น ลาออก/ย้ายแผนก) เมื่อนำ Username เดิมมาล็อกอิน ระบบจะแจ้งว่า <em>\"บัญชีผู้ใช้งานนี้ถูกยกเลิกออกจากระบบแล้ว\"</em>"], "adminSteps": ["ตรวจสอบในแท็บ <strong>จัดการผู้ใช้งาน</strong> ว่ามีชื่อพนักงานคนนี้อยู่แล้วหรือไม่", "กรณีพนักงานเก่ากลับมาทำงานใหม่ ให้สร้างบัญชีใหม่ด้วย Username ใหม่ (หรือให้ Admin กด <strong>+ เพิ่มผู้ใช้งาน</strong> ให้โดยตรง)"], "userSteps": ["ตรวจสอบว่าไม่ได้เผลอใส่ช่องว่างหรือภาษาไทยในช่อง Username และตั้งรหัสผ่านให้ครบ 6–8 ตัวอักษร", "หากเคยสมัครไว้แล้วแต่จำรหัสไม่ได้ <strong>ห้ามสมัครซ้ำ</strong> ให้กดปุ่ม <strong>ลืมการเข้าใช้งาน?</strong> แจ้ง Admin รีเซ็ตให้แทน"]}, {"id": "case-17", "num": 17, "cat": "leave", "color": "emerald", "icon": "🗓️", "badge": "ขอบเขตปฏิทิน", "adminOnly": false, "shortTitle": "เลื่อนปฏิทินย้อนหลัง/ล่วงหน้าไม่ได้", "title": "เลื่อนปฏิทินดูย้อนหลังหรือจองล่วงหน้าไม่ได้", "keywords": "ปฏิทิน เลื่อนไม่ได้ ย้อนหลัง ล่วงหน้า ปี วันนี้", "systemTitle": "⚙️ ขอบเขตการแสดงผลปฏิทินของระบบ", "system": ["<strong>ย้อนหลัง:</strong> ผู้ใช้งานทั่วไปเลื่อนดูปฏิทินย้อนหลังได้สูงสุด <strong>1 ปี</strong> (Admin ดูย้อนหลังได้ 3 ปี)", "<strong>ล่วงหน้า:</strong> เลื่อนดูและจองล่วงหน้าได้ตามจำนวนปีที่ Admin กำหนดไว้ในหน้าตั้งค่าระบบ (ค่าเริ่มต้น <strong>2 ปี</strong> ปรับได้สูงสุด 5 ปี) หากกดเกินขอบเขตจะขึ้นป้ายเตือนสีเหลือง"], "adminSteps": ["หากต้องการขยายระยะเวลาให้จองล่วงหน้าได้นานขึ้น ไปที่ <strong>ตั้งค่าระบบ → แสดงปฏิทินล่วงหน้าได้สูงสุด (ปี)</strong> เลือก 1–5 ปีแล้วกดบันทึก"], "userSteps": ["หากต้องการกลับมาเดือนปัจจุบันอย่างรวดเร็ว ให้กดปุ่ม <strong>\"วันนี้\"</strong> ข้างลูกศรเปลี่ยนเดือน", "หากต้องการดูประวัติการลาย้อนหลังหรือวางแผนล่วงหน้าเกินขอบเขต ให้ติดต่อ Admin"]}, {"id": "case-18", "num": 18, "cat": "admin", "color": "indigo", "icon": "🔑", "badge": "ความปลอดภัย Admin", "adminOnly": true, "shortTitle": "ลืมรหัส Admin ชั้นที่ 2 (6 หลัก)", "title": "Admin ลืมรหัสผ่านชั้นที่ 2 (6 หลัก) หรือต้องการเปลี่ยนผู้ดูแล", "keywords": "admin ชั้นที่ 2 6 หลัก ลืมรหัส ผู้ดูแล", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม", "system": ["เมื่อเปิดใช้งานรหัสผ่านชั้นที่ 2 (จำกัดสูงสุด 2 คน) หลังล็อกอินบัญชี Admin ระบบจะล็อคหน้าจอให้เลือกชื่อและกรอกรหัส 6 หลักก่อนเสมอ เพื่อระบุตัวตนผู้ทำรายการลงในบันทึกระบบ (Logs) และใช้ยืนยันก่อนรีเซ็ตระบบ", "หากกรอกผิด ระบบจะไม่อนุญาตให้ผ่านและจะบันทึกเหตุการณ์ลงใน System Logs อัตโนมัติ"], "adminTitle": "วิธีแก้ไขสำหรับ Admin", "adminSteps": ["<strong>กรณีมีผู้ดูแล 2 คน และลืมรหัสไป 1 คน:</strong> ให้ผู้ดูแลอีกคนที่จำรหัสได้ล็อกอินเข้าไปที่ <strong>ตั้งค่าระบบ → ตั้งค่ารหัสผ่านชั้นที่ 2 สำหรับ Admin</strong> แล้วตั้งรหัส 6 หลักใหม่ให้ หรือลบชื่อออกเพื่อปิดใช้งานสล็อตนั้น", "<strong>กรณีต้องการเปลี่ยนชื่อหรือปิดรหัสชั้นที่ 2:</strong> ลบข้อความในช่องชื่อผู้ดูแลออกให้ว่างทั้ง 2 ช่องแล้วกดบันทึก ระบบจะปิดการถามรหัสชั้นที่ 2 ทันที"]}, {"id": "case-19", "num": 19, "cat": "admin", "color": "amber", "icon": "💾", "badge": "การสำรองและกู้คืน", "adminOnly": true, "shortTitle": "นำเข้า/สำรองไฟล์ JSON ไม่สมบูรณ์", "title": "นำเข้าไฟล์สำรอง (Import JSON) ไม่ผ่าน หรือสำรองข้อมูลแล้วขึ้นเตือนสีเหลือง", "keywords": "import export json backup สำรองข้อมูล กู้คืน น้อง xray ไม่ครบ", "system": ["<strong>ป้องกันไฟล์ผิดประเภท:</strong> ก่อนนำเข้า ระบบจะตรวจโครงสร้างไฟล์ก่อนเสมอ หากเลือกไฟล์ผิด (เช่น ไฟล์ Logs .txt หรือไฟล์ที่เสียหาย) ระบบจะบล็อกและแจ้งว่า <em>\"รูปแบบไฟล์ JSON ไม่ถูกต้อง\"</em> โดยไม่กระทบข้อมูลจริง", "<strong>แจ้งเตือนเมื่อดึงข้อมูลบางส่วนไม่ครบ:</strong> ตอนกดดาวน์โหลดสำรองข้อมูล หากเน็ตสะดุดจนดึงข้อมูลน้อง Xray ไม่สำเร็จ ระบบจะยังเซฟข้อมูลวันลาหลักให้พร้อมขึ้นป้ายเตือนสีเหลืองให้รู้ตัว"], "adminSteps": ["<strong>หากนำเข้าไม่ผ่าน:</strong> ตรวจสอบว่าเลือกไฟล์ที่ชื่อขึ้นต้นด้วย <code>LMS_Cloud_Backup_...</code> หรือ <code>LMS_BackupCloud_...</code> ที่ลงท้ายด้วย <code>.json</code> เท่านั้น", "<strong>หากตอนสำรองข้อมูลขึ้นป้ายเหลือง (ดึงน้อง Xray ไม่ได้):</strong> รอให้สัญญาณเน็ตนิ่งแล้วกด <strong>ดาวน์โหลดสำรองข้อมูล</strong> ใหม่อีกครั้งเพื่อให้ได้ไฟล์ที่สมบูรณ์ 100%", "<strong>ข้อควรระวังก่อน Import:</strong> ตรวจสอบวันที่ของไฟล์ให้แน่ใจว่าเป็นไฟล์ล่าสุด เพราะการนำเข้าจะเขียนทับข้อมูลที่มีรหัสตรงกันบนคลาวด์ทันที"]}, {"id": "case-20", "num": 20, "cat": "features", "color": "pink", "icon": "🐾", "badge": "ผู้ช่วยน้อง Xray", "adminOnly": false, "shortTitle": "ปัญหาผู้ช่วยน้อง Xray (เหรียญ/HP)", "title": "ปัญหาผู้ช่วยน้อง Xray (กดดูแลไม่ได้อีก / เหรียญไม่เพิ่ม / ตัวน้องหายไป)", "keywords": "น้อง xray สัตว์เลี้ยง เหรียญ hp หาย ลาก บังหน้าจอ", "systemTitle": "⚙️ กติกาการทำงานของน้อง Xray", "system": ["<strong>จำกัดรอบการดูแลต่อวัน:</strong> ทำกิจกรรมดูแลน้องได้ <strong>อย่างละ 1 ครั้ง/วัน</strong> และรับเหรียญสะสมได้สูงสุด <strong>10 เหรียญ/วัน</strong> (จะรีเซ็ตใหม่ในวันถัดไป)", "<strong>โหมดวันลาทำงาน:</strong> วันไหนที่พนักงานมีคิวลางาน ระบบจะแช่แข็งสุขภาพ (HP) ของน้องให้ไม่ลดลงโดยอัตโนมัติ", "<strong>ตัวน้องหายไปจากหน้าจอ:</strong> ระบบจะซ่อนตัวน้องอัตโนมัติเมื่อเข้าหน้าแผงควบคุมเพื่อไม่ให้บังตาราง และจะกลับมาแสดงเมื่อกดกลับหน้าปฏิทิน"], "userSteps": ["หากตัวน้องลอยไปบังปุ่มหรือข้อมูลบนปฏิทิน สามารถ <strong>แตะค้างที่ตัวน้องแล้วลากย้าย</strong> ไปไว้มุมอื่นของหน้าจอได้ทันที", "หากน้องมีป้ายแจ้งเตือนค้างอยู่ สามารถกดปุ่ม <strong>✕</strong> ที่มุมป้ายเพื่อซ่อนชั่วคราวได้"]}, {"id": "case-21", "num": 21, "cat": "account", "color": "teal", "icon": "✏️", "badge": "ข้อมูลส่วนตัว", "adminOnly": false, "shortTitle": "เตือนรหัสสั้นกว่า 6 ตัว / ขอเปลี่ยนชื่อ", "title": "ระบบขึ้นเตือน \"รหัสผ่านสั้นกว่า 6 ตัวอักษร\" / ต้องการเปลี่ยนชื่อ-สกุล", "keywords": "รหัสสั้น 4 ตัว 5 ตัว เปลี่ยนชื่อ เปลี่ยนนามสกุล ตำแหน่ง", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม", "system": ["<strong>รหัสผ่านเก่า (4–5 ตัวอักษร):</strong> บัญชีที่สมัครไว้ตั้งแต่เวอร์ชันเก่ายังล็อกอินได้ตามปกติ แต่ระบบจะขึ้นป้ายสีเหลืองแนะนำให้เปลี่ยนเป็น <strong>6–8 ตัวอักษร</strong> เพื่อความปลอดภัย", "<strong>การเปลี่ยนชื่อ-สกุล หรือตำแหน่งงาน:</strong> ผู้ใช้งานเปลี่ยนเองไม่ได้เพื่อป้องกันชื่อไม่ตรงกับรายงาน แต่เมื่อ Admin แก้ไขชื่อให้ ระบบจะอัปเดตชื่อใหม่ทับลงในประวัติการลาทั้งหมดให้อัตโนมัติ"], "adminSteps": ["เข้าแท็บ <strong>จัดการผู้ใช้งาน → กดปุ่มแก้ไข (✏️)</strong> เปลี่ยนชื่อ-สกุลหรือตำแหน่งให้ถูกต้องแล้วกดบันทึก (ระบบจะไล่เปลี่ยนชื่อในใบลาเดิมทั้งหมดให้เอง)"], "userSteps": ["<strong>หากขึ้นเตือนรหัสสั้น:</strong> ไปที่เมนู <strong>ตั้งค่าการเข้าสู่ระบบ</strong> กรอกรหัสผ่านใหม่ (6–8 ตัวอักษร) + รหัสปัจจุบัน แล้วกดบันทึก", "<strong>หากต้องการเปลี่ยนชื่อ-สกุล (เช่น เปลี่ยนนามสกุล) หรือย้ายตำแหน่ง:</strong> แจ้งให้ Admin เป็นผู้แก้ไขให้"]}, {"id": "case-22", "num": 22, "cat": "admin", "color": "sky", "icon": "📜", "badge": "ประวัติตรวจสอบ (Audit)", "adminOnly": true, "shortTitle": "ดึงประวัติวันลาเก่า (>30 วัน) / ย้ายเครื่อง", "title": "ต้องการดูประวัติการแก้ไข–ลบวันลาย้อนหลังเกิน 30 วัน / เปลี่ยนเครื่อง Admin ใหม่", "keywords": "ประวัติเก่า 30 วัน log ย้ายเครื่อง อัปเกรด log สัญลักษณ์ 📝", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม", "system": ["บนหน้าปฏิทินของ Admin จะมีสัญลักษณ์ <strong>📝</strong> แสดงในวันที่มีการแก้ไขหรือลบวันลา (รอบ 30 วันล่าสุด) เพื่อช่วยตรวจสอบความผิดปกติ", "หากต้องการดูประวัติที่เก่ากว่า 30 วัน ระบบจะค้นหาจากคลังประวัติที่เก็บไว้ในเครื่องก่อน (ประหยัดโควต้าคลาวด์และดูตอนไม่มีเน็ตได้) หากเพิ่งย้ายเครื่องใหม่จึงจะดึงจากคลาวด์ให้แทน"], "adminSteps": ["คลิกที่วันที่บนปฏิทิน → เลื่อนลงมาที่หัวข้อ <strong>📜 ประวัติการเปลี่ยนแปลงของวันนี้</strong> แล้วกดปุ่ม <strong>☁️ ดึงประวัติเก่า (&gt;30 วัน)</strong>", "<strong>กรณีเปลี่ยนเครื่องคอมพิวเตอร์ใหม่:</strong> แนะนำให้เข้าแท็บ <strong>บันทึกระบบ (Logs)</strong> แล้วกดปุ่ม <strong>🔄 อัปเกรด Log เก่า (ทำครั้งเดียว)</strong> เพื่อให้เครื่องใหม่เก็บคลังประวัติไว้ใช้งานได้รวดเร็ว"]}, {"id": "case-23", "num": 23, "cat": "admin", "color": "rose", "icon": "⚠️", "badge": "ห้ามกดโดยไม่สำรองข้อมูล", "adminOnly": true, "shortTitle": "ข้อควรระวังปุ่ม \"รีเซ็ตระบบทั้งหมด\"", "title": "ข้อควรระวังสูงสุดสำหรับปุ่ม \"รีเซ็ตระบบทั้งหมด (Factory Reset)\"", "keywords": "factory reset รีเซ็ตระบบ ล้างข้อมูลทั้งหมด อันตราย", "systemTitle": "⚙️ ผลกระทบและระบบป้องกันของโปรแกรม", "system": ["<strong>ล้างข้อมูลทั้งหมดบนคลาวด์ถาวร:</strong> รายชื่อผู้ใช้, ใบลา, โควต้า, วันหยุด, แชท, ตาราง Assign และข้อมูลน้อง Xray จะถูกลบจนหมด (แถบสถานะจะวิ่งถอยหลัง 100% → 0%) และไม่สามารถกดย้อนกลับได้", "<strong>ระบบป้องกัน 2 ชั้น:</strong> ก่อนลบระบบจะบังคับให้พิมพ์คำว่า <strong>RESET</strong> (ตัวพิมพ์ใหญ่) พร้อมกรอก <strong>รหัสผ่านผู้ดูแลระบบ</strong> เพื่อยืนยันตัวตน"], "adminTitle": "ขั้นตอนปฏิบัติที่ถูกต้องสำหรับ Admin", "adminSteps": ["<strong>ห้ามกดรีเซ็ตเพื่อแก้ปัญหาจุกจิก:</strong> หากต้องการแค่ล้างแคช ให้ใช้ปุ่ม <strong>🔄 ล้างแคชในเครื่องนี้และรีซิงก์จาก Cloud ใหม่ทั้งหมด</strong> แทน", "<strong>หากจำเป็นต้องรีเซ็ตระบบจริงๆ:</strong> ต้องกด <strong>ดาวน์โหลดสำรองข้อมูล (.json)</strong> และ <strong>Export Logs (.txt)</strong> เก็บไว้ในคอมพิวเตอร์ก่อนทุกครั้ง", "หากเผลอรีเซ็ตไปแล้ว ให้รีบนำไฟล์ Backup ล่าสุดจากคอมพิวเตอร์หรือ Gmail มากด <strong>นำเข้าข้อมูลขึ้น Cloud (Import JSON)</strong> เพื่อกู้คืนทันที"]}, {"id": "case-24", "num": 24, "cat": "account", "color": "indigo", "icon": "📲", "badge": "ย้ายอุปกรณ์", "adminOnly": false, "shortTitle": "เปลี่ยนมือถือใหม่ (ออฟไลน์ไม่ได้/ยืนยันเครื่อง)", "title": "เปลี่ยนมือถือเครื่องใหม่ (เข้าโหมดออฟไลน์ไม่ได้ / ต้องยืนยันเครื่องใหม่)", "keywords": "มือถือใหม่ เครื่องใหม่ ย้ายเครื่อง ขายเครื่อง ออฟไลน์", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม", "system": ["<strong>การล็อกอินตอนไม่มีเน็ต (Offline):</strong> ระบบจะอนุญาตให้เข้าดูข้อมูลแบบออฟไลน์ได้เฉพาะเครื่องที่ <strong>เคยล็อกอินบัญชีนั้นขณะมีอินเทอร์เน็ตแล้วอย่างน้อย 1 ครั้ง</strong> เท่านั้น", "<strong>การจดจำอุปกรณ์ (Trusted Device):</strong> สิทธิ์การจดจำเครื่องจะผูกติดกับมือถือเครื่องเดิม เมื่อเปลี่ยนเครื่องใหม่หรือล้างเครื่อง ระบบจะให้ติดตั้งแอปบนหน้าจอโฮมและยืนยันรหัส 4 หลักใหม่ 1 ครั้ง"], "userTitle": "สิ่งที่ User ต้องทำเมื่อเปลี่ยนมือถือใหม่", "userSteps": ["เชื่อมต่ออินเทอร์เน็ต แล้วติดตั้งเว็บลงหน้าจอโฮมของเครื่องใหม่ (<strong>iPhone:</strong> เพิ่มไปยังหน้าจอโฮม / <strong>Android:</strong> ติดตั้งแอป)", "เปิดจากไอคอนหน้าจอโฮมแล้วล็อกอินครั้งแรกขณะมีเน็ต → กดรหัสสุ่ม 4 หลักเพื่อจดจำเครื่องใหม่เพียงครั้งเดียวจบ", "<strong>กรณีส่งต่อ/ขายมือถือเครื่องเก่า:</strong> แนะนำให้กด <strong>ออกจากระบบ</strong> และไปที่ <strong>ตั้งค่าการเข้าสู่ระบบ → ข้อมูลบัญชีปัจจุบัน → ล้างการจดจำอุปกรณ์นี้</strong> ก่อนส่งมอบเครื่อง"]}, {"id": "case-25", "num": 25, "cat": "leave", "color": "emerald", "icon": "⚖️", "badge": "การลาแบบหักผสม", "adminOnly": false, "shortTitle": "ลาเต็มวันแบบหักผสม (พักร้อน 0.5 + วันบวก 0.5)", "title": "ต้องการลาเต็มวัน (1 วัน) แบบหักผสม 2 ประเภท (พักร้อน 0.5 + วันบวกสะสม 0.5)", "keywords": "หักผสม ครึ่งวัน 0.5 จองซ้ำ เต็มวัน", "systemTitle": "⚙️ กติกาการจองของระบบ", "system": ["ระบบกำหนดให้ <strong>1 คน จองได้ไม่เกิน 1 รายการต่อวัน</strong> (ห้ามจองซ้ำวันเดิม) เพื่อป้องกันคิวซ้ำซ้อนบนปฏิทิน ดังนั้นผู้ใช้จะไม่สามารถกดจองครึ่งวันเช้า + ครึ่งวันบ่ายแยกกัน 2 รายการในวันเดียวกันได้"], "adminSteps": ["อนุมัติใบลา 1 วัน (หักวันบวกสะสม) ตามปกติ", "เข้าเมนู <strong>จัดการผู้ใช้งาน → จัดการสิทธิโควต้า</strong> ทำรายการ <strong>เพิ่มวันบวกสะสม +0.5 วัน</strong> และ <strong>หักวันลาพักร้อน -0.5 วัน</strong> พร้อมระบุเหตุผล (Memo) อ้างอิงวันที่ลาไว้เป็นหลักฐาน"], "userSteps": ["กดจองลาเต็มวัน <strong>1 วัน</strong> โดยเลือกเป็น <strong>หักวันบวกสะสม</strong> ไปก่อนเพื่อจองคิวในวันนั้น", "แจ้ง Admin ผ่านแชทกลุ่มหรือโดยตรงว่า <em>\"วันที่ ... ขอหักผสมเป็น พักร้อน 0.5 + วันบวกสะสม 0.5\"</em>"]}, {"id": "case-26", "num": 26, "cat": "admin", "color": "rose", "icon": "🎌", "badge": "วันหยุดทับคิวลา", "adminOnly": true, "shortTitle": "เพิ่มวันหยุดทับวันที่มีคนจองลาไว้แล้ว", "title": "เพิ่มวันหยุดนักขัตฤกษ์ (หรือวันหยุดพิเศษ) ทับวันที่มีคนจองลาค้างไว้", "keywords": "วันหยุดพิเศษ นักขัตฤกษ์ ทับคิวลา ลบรายการ", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม", "system": ["เมื่อ Admin เพิ่มวันหยุดใหม่ ระบบจะขึ้นป้ายวันหยุดและปิดไม่ให้คนใหม่จองเพิ่มได้ทันที แต่ <strong>จะไม่ลบรายการที่พนักงานจองไว้ก่อนหน้าโดยอัตโนมัติ</strong> (เพื่อให้ Admin ตรวจสอบและแจ้งเจ้าตัวก่อน)"], "adminSteps": ["หลังเพิ่มวันหยุดพิเศษ ให้คลิกดูวันที่นั้นบนปฏิทินว่ามีคิวลาค้างอยู่หรือไม่", "หากมีคิวลาค้างอยู่ ให้กดปุ่ม <strong>🗑️ ลบ</strong> รายการนั้นออกเพื่อคืนเพดานโควต้ารายเดือน/รายปีให้พนักงาน และแจ้งเจ้าตัวให้ทราบ (ห้ามกดอนุมัติทับวันหยุด)"]}, {"id": "case-27", "num": 27, "cat": "admin", "color": "teal", "icon": "🚫", "badge": "ตั้งค่าเพดานเดือน", "adminOnly": true, "shortTitle": "เพิ่ม/หักโควต้าเดือนไม่ได้ (โหมดไม่จำกัด)", "title": "เพิ่มหรือหักโควต้ารายเดือนให้พนักงานไม่ได้ (ระบบแจ้งว่าเดือนนั้น \"ไม่จำกัด\")", "keywords": "โควต้ารายเดือน ไม่จำกัด เพิ่มไม่ได้ หักไม่ได้", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม", "system": ["หากเดือนนั้นไม่ได้กำหนดเพดานรายเดือนไว้ (ทั้งค่าเริ่มต้นระบบ, ค่าเฉพาะเดือน และค่ารายบุคคล) ระบบจะถือว่าเดือนนั้น <strong>ไม่จำกัดจำนวนวันลา</strong> จึงไม่อนุญาตให้เพิ่มหรือหักโควต้ารายเดือน เพราะไม่มีตัวเลขตั้งต้นให้บวกหรือลบ"], "adminSteps": ["ไปที่ <strong>ตั้งค่าระบบ</strong> → กำหนดค่าในช่อง <strong>โควต้าการลาสูงสุดต่อเดือน (ค่าเริ่มต้นระบบ)</strong> หรือกำหนดเฉพาะเดือนนั้นในกล่อง <strong>กำหนดโควต้าการลาสูงสุดแยกตามเดือน</strong> ก่อน", "เมื่อเดือนนั้นมีตัวเลขเพดานตั้งต้นแล้ว จึงค่อยกลับมาเพิ่มหรือหักโควต้ารายเดือนให้พนักงานรายบุคคล"]}, {"id": "case-28", "num": 28, "cat": "admin", "color": "slate", "icon": "🚪", "badge": "การจัดการบัญชีเดิม", "adminOnly": true, "shortTitle": "พนักงานลาออก: ควร \"ระงับ\" หรือ \"ลบ\"", "title": "พนักงานลาออกหรือย้ายแผนก ควรเลือกกด \"⏸️ ระงับ\" หรือ \"🗑️ ลบผู้ใช้งาน\"?", "keywords": "ลาออก ย้ายแผนก ระงับ deactivate ลบผู้ใช้", "systemTitle": "⚙️ ความแตกต่างของทั้ง 2 ปุ่ม", "system": ["<strong>⏸️ ระงับชั่วคราว (Deactivate):</strong> พนักงานยังล็อกอินมาดูประวัติเดิมได้ แต่ไม่สามารถจอง/แก้ไข/ลบวันลาได้ และชื่อจะไม่แสดงในรายงานประจำเดือน (เหมาะกับกรณีพักงาน, ลาคลอดยาว, หรือรอยืนยันการย้ายแผนก)", "<strong>🗑️ ลบผู้ใช้งาน (Delete):</strong> ตัดสิทธิ์การล็อกอินถาวรทันที (ล็อกอินใหม่จะขึ้นว่า <em>\"บัญชีถูกยกเลิกแล้ว\"</em>) แต่ประวัติการลาในอดีตบนปฏิทินจะยังคงอยู่ครบไม่หายไป"], "adminTitle": "แนวทางปฏิบัติสำหรับ Admin", "adminSteps": ["<strong>ก่อนลบหรือระงับ:</strong> ตรวจสอบในแท็บ <strong>สถานะการลา</strong> เพื่อเคลียร์รายการที่ค้าง <em>รออนุมัติ</em> หรือใบลาล่วงหน้าของพนักงานคนนั้นออกให้หมดก่อน", "<strong>กรณีลาออก/ย้ายแผนกถาวร:</strong> แนะนำให้กด <strong>⏸️ ระงับ</strong> ไว้จนกว่าจะสรุปรายงานประจำเดือนนั้นเสร็จเรียบร้อย จากนั้นค่อยกด <strong>🗑️ ลบผู้ใช้งาน</strong> ออกจากระบบ"]}, {"id": "case-29", "num": 29, "cat": "admin", "color": "rose", "icon": "🔁", "badge": "การควบคุมเวอร์ชัน", "adminOnly": true, "shortTitle": "ประกาศเวอร์ชันผิด (User ค้างหน้าอัปเดต)", "title": "ประกาศเลขเวอร์ชันผิด ทำให้ User ทุกคนค้างอยู่ที่หน้า \"พบเวอร์ชันใหม่\"", "keywords": "เวอร์ชันผิด force refresh ค้างหน้าอัปเดต วนลูป", "systemTitle": "⚙️ กลไกป้องกันของโปรแกรม", "system": ["หาก Admin เผลอพิมพ์เลขเวอร์ชันบนคลาวด์สูงกว่าไฟล์จริง (เช่น ไฟล์จริงเป็น 1.6.5 แต่เผลอประกาศเป็น 1.6.6) มือถือของ User ทุกคนจะถูกบังคับให้ขึ้นหน้าจอ <em>\"พบเวอร์ชันใหม่ของระบบ\"</em> วนซ้ำไม่หาย", "<strong>ระบบยกเว้นหน้าจอนี้ให้ Admin โดยเฉพาะ:</strong> บัญชี Admin จะไม่ถูกล็อคหน้าจอ เพื่อให้สามารถเข้าไปแก้ไขเลขเวอร์ชันกลับมาให้ตรงได้ทันที"], "adminTitle": "วิธีแก้ไขสำหรับ Admin", "adminSteps": ["เข้าไปที่ <strong>แผงควบคุม → ตั้งค่าระบบ → ควบคุมเวอร์ชันระบบ (Force Refresh)</strong>", "ดูเลขที่ช่อง <strong>\"เวอร์ชันไฟล์ปัจจุบัน\"</strong> แล้วพิมพ์เลขนั้นให้ตรงกันลงในช่องประกาศเวอร์ชัน จากนั้นกดปุ่ม <strong>ประกาศเวอร์ชัน</strong>", "หน้าจอของ User ทุกคนจะปลดล็อคกลับมาใช้งานได้ตามปกติทันที"]}, {"id": "case-30", "num": 30, "cat": "leave", "color": "amber", "icon": "⏱️", "badge": "นาฬิกาและเวลาตัดรอบ", "adminOnly": false, "shortTitle": "เวลามือถือไม่ตรงระบบ / จุดเหลืองกระพริบ", "title": "เวลาในมือถือยังไม่ถึง 12:00 น. แต่ระบบล็อคแล้ว / จุดข้างนาฬิกาเป็นสีเหลืองกระพริบ", "keywords": "นาฬิกา เวลาไม่ตรง จุดเหลือง จุดเขียว 12:00", "systemTitle": "⚙️ หลักการทำงานของนาฬิกาในระบบ", "system": ["<strong>ยึดเวลาประเทศไทยจากเซิร์ฟเวอร์เท่านั้น:</strong> ระบบไม่ได้ใช้เวลาจากเครื่องมือถือ (เพื่อกันการตั้งเวลาถอยหลัง) หากมือถือตั้งเวลาช้ากว่าความเป็นจริงหรืออยู่คนละเขตเวลา ระบบจะยังล็อคตามเวลา <strong>12:00 น. จริงของประเทศไทย</strong>", "<strong>ความหมายของจุดสีข้างนาฬิกาด้านบน:</strong> 🟢 <strong>สีเขียว</strong> = เวลาตรงกับเซิร์ฟเวอร์แล้ว | 🟡 <strong>สีเหลืองกระพริบ</strong> = กำลังใช้เวลาสำรองชั่วคราว (มักเกิดตอนเน็ตช้าหรือเพิ่งเปิดแอป)"], "userSteps": ["ยึดตัวเลขนาฬิกาที่แสดงอยู่ <strong>มุมซ้ายบนของแถบเมนูในระบบ</strong> เป็นหลักเสมอ", "หากจุดเป็นสีเหลืองกระพริบ ให้เช็กสัญญาณอินเทอร์เน็ตแล้วรอสักครู่ (หรือพับหน้าจอแล้วเปิดกลับมาใหม่) ระบบจะเทียบเวลาเซิร์ฟเวอร์ให้เป็นสีเขียวอัตโนมัติ"]}];
+
+        let activeCategory = 'ALL';
+        let searchQuery = '';
+        let openCaseIds = new Set(window.innerWidth >= 1024 ? [CASES[0]?.id] : []);
+        let allExpanded = false;
+
+        const COLOR_MAP = {
+            amber:   { border: 'border-amber-200',   head: 'bg-amber-50/90 hover:bg-amber-100/70',     badge: 'bg-amber-200 text-amber-950',     tag: 'text-amber-700' },
+            indigo:  { border: 'border-indigo-200',  head: 'bg-indigo-50/90 hover:bg-indigo-100/70',   badge: 'bg-indigo-200 text-indigo-950',   tag: 'text-indigo-700' },
+            sky:     { border: 'border-sky-200',     head: 'bg-sky-50/90 hover:bg-sky-100/70',         badge: 'bg-sky-200 text-sky-950',         tag: 'text-sky-700' },
+            rose:    { border: 'border-rose-300',    head: 'bg-rose-50/90 hover:bg-rose-100/70',       badge: 'bg-rose-600 text-white',          tag: 'text-rose-700' },
+            purple:  { border: 'border-purple-200',  head: 'bg-purple-50/90 hover:bg-purple-100/70',   badge: 'bg-purple-200 text-purple-950',   tag: 'text-purple-700' },
+            teal:    { border: 'border-teal-200',    head: 'bg-teal-50/90 hover:bg-teal-100/70',       badge: 'bg-teal-200 text-teal-950',       tag: 'text-teal-700' },
+            orange:  { border: 'border-orange-200',  head: 'bg-orange-50/90 hover:bg-orange-100/70',   badge: 'bg-orange-200 text-orange-950',   tag: 'text-orange-700' },
+            blue:    { border: 'border-blue-200',    head: 'bg-blue-50/90 hover:bg-blue-100/70',       badge: 'bg-blue-200 text-blue-950',       tag: 'text-blue-700' },
+            pink:    { border: 'border-pink-200',    head: 'bg-pink-50/90 hover:bg-pink-100/70',       badge: 'bg-pink-200 text-pink-950',       tag: 'text-pink-700' },
+            cyan:    { border: 'border-cyan-200',    head: 'bg-cyan-50/90 hover:bg-cyan-100/70',       badge: 'bg-cyan-200 text-cyan-950',       tag: 'text-cyan-700' },
+            violet:  { border: 'border-violet-200',  head: 'bg-violet-50/90 hover:bg-violet-100/70',   badge: 'bg-violet-200 text-violet-950',   tag: 'text-violet-700' },
+            lime:    { border: 'border-lime-200',    head: 'bg-lime-50/90 hover:bg-lime-100/70',       badge: 'bg-lime-200 text-lime-950',       tag: 'text-lime-700' },
+            fuchsia: { border: 'border-fuchsia-200', head: 'bg-fuchsia-50/90 hover:bg-fuchsia-100/70', badge: 'bg-fuchsia-200 text-fuchsia-950', tag: 'text-fuchsia-700' },
+            yellow:  { border: 'border-yellow-200',  head: 'bg-yellow-50/90 hover:bg-yellow-100/70',   badge: 'bg-yellow-200 text-yellow-950',   tag: 'text-yellow-800' },
+            emerald: { border: 'border-emerald-200', head: 'bg-emerald-50/90 hover:bg-emerald-100/70', badge: 'bg-emerald-200 text-emerald-950', tag: 'text-emerald-700' },
+            slate:   { border: 'border-slate-300',   head: 'bg-slate-100 hover:bg-slate-200/70',       badge: 'bg-slate-300 text-slate-900',     tag: 'text-slate-600' }
+        };
+
+        function getFilteredCases() {
+            const q = searchQuery.trim().toLowerCase();
+            return CASES.filter(c => {
+                if (activeCategory !== 'ALL' && c.cat !== activeCategory) return false;
+                if (!q) return true;
+                const hay = [
+                    'เคส ' + c.num,
+                    'เคสที่ ' + c.num,
+                    c.title,
+                    c.badge,
+                    c.keywords || '',
+                    ...(c.system || []),
+                    ...(c.userSteps || []),
+                    ...(c.adminSteps || []),
+                    c.tip || '',
+                    ...(c.recovery || [])
+                ].join(' ').toLowerCase();
+                return hay.includes(q);
+            });
+        }
+
+        function renderCategoryPills() {
+            const mobEl = document.getElementById('mobileCategoryPills');
+            const deskEl = document.getElementById('desktopCategoryPills');
+            const counts = { ALL: CASES.length };
+            CASES.forEach(c => { counts[c.cat] = (counts[c.cat] || 0) + 1; });
+
+            if (mobEl) {
+                mobEl.innerHTML = CATEGORIES.map(cat => {
+                    const active = activeCategory === cat.id;
+                    return `<button type="button" onclick="selectCategory('${cat.id}')" class="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition shrink-0 ${active ? 'bg-indigo-500 text-white shadow' : 'bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700'}">${cat.icon} ${cat.short} <span class="opacity-75">(${counts[cat.id] || 0})</span></button>`;
+                }).join('');
+            }
+            if (deskEl) {
+                deskEl.innerHTML = CATEGORIES.map(cat => {
+                    const active = activeCategory === cat.id;
+                    return `<button type="button" onclick="selectCategory('${cat.id}')" class="w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between gap-2 ${active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'}">
+                        <span class="truncate">${cat.icon} ${cat.label}</span>
+                        <span class="px-1.5 py-0.5 rounded-md text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}">${counts[cat.id] || 0}</span>
+                    </button>`;
+                }).join('');
+            }
+        }
+
+        function renderCases() {
+            const filtered = getFilteredCases();
+            const container = document.getElementById('casesContainer');
+            const emptyBox = document.getElementById('emptyStateBox');
+            const statusText = document.getElementById('resultStatusText');
+            const resetBtn = document.getElementById('resetFilterBtn');
+            const sidebarList = document.getElementById('sidebarQuickList');
+            const sidebarBadge = document.getElementById('sidebarCountBadge');
+
+            const hasFilter = activeCategory !== 'ALL' || searchQuery.trim() !== '';
+            resetBtn.classList.toggle('hidden', !hasFilter);
+            statusText.textContent = hasFilter
+                ? `พบ ${filtered.length} เคส จากทั้งหมด ${CASES.length} เคส`
+                : `แสดงทั้งหมด ${CASES.length} เคส (แตะที่หัวข้อเพื่อเปิด-ปิดอ่านรายละเอียด)`;
+
+            if (sidebarBadge) sidebarBadge.textContent = `${filtered.length} เคส`;
+            if (sidebarList) {
+                sidebarList.innerHTML = filtered.map(c => `
+                    <button type="button" onclick="jumpToCase('${c.id}')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-indigo-50 text-slate-700 hover:text-indigo-800 transition flex items-start gap-2 border border-transparent hover:border-indigo-100">
+                        <span class="font-extrabold text-indigo-600 shrink-0">#${c.num}</span>
+                        <span class="leading-snug line-clamp-2">${c.icon} ${c.shortTitle || c.title}</span>
+                    </button>
+                `).join('') || '<p class="text-slate-400 text-center py-4">ไม่พบรายการ</p>';
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyBox.classList.remove('hidden');
+                return;
+            }
+            emptyBox.classList.add('hidden');
+
+            // Auto-expand when user is searching
+            const forceOpen = allExpanded || searchQuery.trim().length > 0;
+
+            container.innerHTML = filtered.map(c => {
+                const col = COLOR_MAP[c.color] || COLOR_MAP.indigo;
+                const isOpen = forceOpen || openCaseIds.has(c.id);
+                const hasUser = Array.isArray(c.userSteps) && c.userSteps.length > 0;
+                const hasAdmin = IS_ADMIN_DOC && Array.isArray(c.adminSteps) && c.adminSteps.length > 0;
+                const gridCols = (hasUser && hasAdmin) ? 'md:grid-cols-2' : 'grid-cols-1';
+
+                const systemBlock = (c.system && c.system.length > 0) ? `
+                    <div class="bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-200">
+                        <h4 class="font-extrabold text-slate-900 mb-2 text-xs sm:text-sm">${c.systemTitle || '⚙️ วิธีรับมืออัตโนมัติของโปรแกรม'}</h4>
+                        <ul class="list-disc list-inside space-y-1.5 text-slate-700 text-xs sm:text-sm leading-relaxed">
+                            ${c.system.map(item => `<li>${item}</li>`).join('')}
+                        </ul>
+                    </div>
+                ` : '';
+
+                const adminBlock = hasAdmin ? `
+                    <div class="bg-indigo-50/60 p-3.5 sm:p-4 rounded-xl border border-indigo-200">
+                        <h4 class="font-extrabold text-indigo-950 mb-2 text-xs sm:text-sm">👑 ${c.adminTitle || 'สิ่งที่ Admin ต้องทำ'}</h4>
+                        <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                            ${c.adminSteps.map(item => `<li>${item}</li>`).join('')}
+                        </ol>
+                    </div>
+                ` : '';
+
+                const userBlock = hasUser ? `
+                    <div class="bg-emerald-50/60 p-3.5 sm:p-4 rounded-xl border border-emerald-200">
+                        <h4 class="font-extrabold text-emerald-950 mb-2 text-xs sm:text-sm">👤 ${c.userTitle || 'สิ่งที่คุณต้องทำ'}</h4>
+                        <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                            ${c.userSteps.map(item => `<li>${item}</li>`).join('')}
+                        </ol>
+                    </div>
+                ` : '';
+
+                const extraBlock = (c.tip || (c.recovery && c.recovery.length > 0)) ? `
+                    <div class="bg-amber-50/60 p-3.5 sm:p-4 rounded-xl border border-amber-200 space-y-2 text-xs sm:text-sm leading-relaxed">
+                        ${c.tip ? `<p><strong>💡 คำแนะนำเพิ่มเติม:</strong> ${c.tip}</p>` : ''}
+                        ${(c.recovery && c.recovery.length > 0) ? `
+                            <div>
+                                <p class="font-bold text-slate-900 mb-1">✅ หลังปัญหาคลี่คลาย:</p>
+                                <ol class="list-decimal list-inside space-y-1 text-slate-700 ml-1">
+                                    ${c.recovery.map(r => `<li>${r}</li>`).join('')}
+                                </ol>
+                            </div>
+                        ` : ''}
+                    </div>
+                ` : '';
+
+                const adminOnlyPill = (IS_ADMIN_DOC && c.adminOnly)
+                    ? `<span class="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-200 text-[10px] font-extrabold">🔒 เฉพาะ Admin</span>`
+                    : '';
+
+                return `
+                    <article id="${c.id}" class="bg-white rounded-2xl shadow-sm border-2 ${col.border} overflow-hidden sop-card ${isOpen ? 'is-open' : ''}">
+                        <button type="button" onclick="toggleCase('${c.id}')" class="w-full text-left ${col.head} px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 transition">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                                    <span class="text-[11px] font-extrabold ${col.tag} uppercase">เคสที่ ${c.num}</span>
+                                    <span class="px-2 py-0.5 rounded-full ${col.badge} text-[10px] font-extrabold">${c.badge}</span>
+                                    ${adminOnlyPill}
+                                </div>
+                                <h3 class="text-sm sm:text-base md:text-lg font-extrabold text-slate-900 leading-snug">${c.icon} ${c.title}</h3>
+                            </div>
+                            <span class="chevron-icon w-8 h-8 rounded-full bg-white/80 border border-slate-200 flex items-center justify-center text-slate-600 shrink-0 shadow-sm no-print">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path></svg>
+                            </span>
+                        </button>
+                        <div class="sop-body ${isOpen ? '' : 'hidden'} p-4 sm:p-6 border-t border-slate-200/80 space-y-4">
+                            ${systemBlock}
+                            ${(hasAdmin || hasUser) ? `<div class="grid grid-cols-1 ${gridCols} gap-3.5">${IS_ADMIN_DOC ? (adminBlock + userBlock) : userBlock}</div>` : ''}
+                            ${extraBlock}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function toggleCase(id) {
+            if (openCaseIds.has(id)) openCaseIds.delete(id);
+            else openCaseIds.add(id);
+            allExpanded = false;
+            updateToggleAllBtn();
+            renderCases();
+        }
+
+        function toggleAllCards() {
+            allExpanded = !allExpanded;
+            if (allExpanded) {
+                CASES.forEach(c => openCaseIds.add(c.id));
+            } else {
+                openCaseIds.clear();
+            }
+            updateToggleAllBtn();
+            renderCases();
+        }
+
+        function updateToggleAllBtn() {
+            const btn = document.getElementById('toggleAllBtn');
+            if (!btn) return;
+            btn.textContent = allExpanded ? '📁 ย่อทั้งหมด' : '📂 ขยายทั้งหมด';
+        }
+
+        function selectCategory(catId) {
+            activeCategory = catId;
+            renderCategoryPills();
+            renderCases();
+        }
+
+        function syncSearch(val) {
+            searchQuery = val || '';
+            const mInp = document.getElementById('mobileSearchInput');
+            const dInp = document.getElementById('desktopSearchInput');
+            if (mInp && mInp.value !== searchQuery) mInp.value = searchQuery;
+            if (dInp && dInp.value !== searchQuery) dInp.value = searchQuery;
+            document.getElementById('mobileClearBtn')?.classList.toggle('hidden', !searchQuery);
+            document.getElementById('desktopClearBtn')?.classList.toggle('hidden', !searchQuery);
+            renderCases();
+        }
+
+        function resetAllFilters() {
+            activeCategory = 'ALL';
+            syncSearch('');
+            renderCategoryPills();
+            renderCases();
+        }
+
+        function jumpToCase(id) {
+            openCaseIds.add(id);
+            renderCases();
+            requestAnimationFrame(() => {
+                const el = document.getElementById(id);
+                if (el) {
+                    const y = el.getBoundingClientRect().top + window.scrollY - 88;
+                    window.scrollTo({ top: y, behavior: 'smooth' });
+                }
+            });
+        }
+
+        window.addEventListener('scroll', () => {
+            const btn = document.getElementById('backToTopBtn');
+            if (btn) btn.classList.toggle('hidden', window.scrollY < 320);
+        }, { passive: true });
+
+        // Initial Render
+        renderCategoryPills();
+        renderCases();
+	function closeGuideWindow() {
+            window.close();
+            setTimeout(() => {
+                if (window.history.length > 1) {
+                    window.history.back();
+                } else {
+                    window.location.href = './index.html';
+                }
+            }, 150);
+        }
+    </script>
+</body>
+</html>

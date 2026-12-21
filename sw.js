@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lms-xray-cache-v1.6.5-5';
+const CACHE_NAME = 'lms-xray-cache-v1.7';
 
 // ไฟล์หลักของระบบในโปรเจกต์
 const CORE_ASSETS = [
@@ -10,11 +10,15 @@ const CORE_ASSETS = [
   './xray-pet.js',
   './xray-brain.js',
   './xray-world.js',
+  './xray-challenge.js',
   './lms-qa.js',
   './lms-ebook.js',
   './lms-analytics.js',
   './lms-access.js',
-  './lms-announcements.js'
+  './lms-announcements.js',
+  './advanced-lms-user-guide.html',
+  './sop-user.html',
+  './sop-admin.html',
 ];
 
 // โดเมนภายนอกที่อนุญาตให้ดักเก็บลงแคชอัตโนมัติ (UX/UI & Firebase SDK)

@@ -1,5 +1,5 @@
 // ============================================================
-// LMS eBook: คู่มือหลักเกณฑ์การจองลา เพดานโควต้า และระบบ Advanced LMS v1.6.5 (ฉบับสมบูรณ์ละเอียดสูงสุด 12 บท)
+// LMS eBook: คู่มือหลักเกณฑ์การจองลา เพดานโควต้า และระบบ Advanced LMS v1.7 (ฉบับสมบูรณ์ละเอียดสูงสุด 12 บท)
 // รูปแบบบทความกึ่งทางการ • อ่านสบายตาไม่ลดฟอนต์ • แสดงเหมือนกันทุกคน
 // รองรับ: สารบัญลัด, นิยามตัวย่อ, ปุ่มพลิกหน้า, ปัดซ้าย-ขวา, คีย์บอร์ด ← → และแผนภาพประกอบ
 // ============================================================
@@ -40,7 +40,7 @@
 
                     <div class="bg-indigo-50/70 p-4 rounded-2xl border border-indigo-200 space-y-2">
                         <div class="font-extrabold text-indigo-950">💡 วัตถุประสงค์และเจตนารมณ์ที่แท้จริง</div>
-                        <p>ปัญหาข้างต้นมักนำไปสู่ความเข้าใจคลาดเคลื่อนเกี่ยวกับความหมายของ <strong>“การจองลาล่วงหน้า”</strong> กับ <strong>“การลางานจริง”</strong> และอาจสะสมจนเกิดความรู้สึกไม่เป็นธรรมระหว่างบุคคล แผนกจึงจัดทำหลักเกณฑ์นี้ควบคู่กับการนำระบบ <strong>Advanced LMS v1.6.5</strong> เข้ามาใช้งาน โดยมีเป้าหมาย 4 ด้าน:</p>
+                        <p>ปัญหาข้างต้นมักนำไปสู่ความเข้าใจคลาดเคลื่อนเกี่ยวกับความหมายของ <strong>“การจองลาล่วงหน้า”</strong> กับ <strong>“การลางานจริง”</strong> และอาจสะสมจนเกิดความรู้สึกไม่เป็นธรรมระหว่างบุคคล แผนกจึงจัดทำหลักเกณฑ์นี้ควบคู่กับการนำระบบ <strong>Advanced LMS v1.7</strong> เข้ามาใช้งาน โดยมีเป้าหมาย 4 ด้าน:</p>
                         <ol class="list-decimal list-inside space-y-1.5 text-slate-700">
                             <li><strong>สร้างข้อตกลงร่วมกันที่ทุกคนยึดถือได้:</strong> มีตัวเลขและกติกาชัดเจน ไม่คลุมเครือ</li>
                             <li><strong>เปิดโอกาสให้ผู้มีความจำเป็นจริง:</strong> ลดการจองเผื่อโดยไม่จำเป็น เพื่อให้คนที่มีกำหนดการแน่นอนสามารถวางแผนลางานได้อย่างเท่าเทียม</li>
@@ -81,7 +81,7 @@
                 </div>`,
             body: `
                 <div class="space-y-4 text-sm md:text-base text-slate-700 leading-relaxed">
-                    <p>ทุกครั้งที่บุคลากรกดจองวันลาบนปฏิทิน ระบบ <strong>Advanced LMS v1.6.5</strong> จะตรวจสอบเงื่อนไข 3 เสาหลักและกติกาหน้างานให้อัตโนมัติทันที ดังนี้:</p>
+                    <p>ทุกครั้งที่บุคลากรกดจองวันลาบนปฏิทิน ระบบ <strong>Advanced LMS v1.7</strong> จะตรวจสอบเงื่อนไข 3 เสาหลักและกติกาหน้างานให้อัตโนมัติทันที ดังนี้:</p>
 
                     <div class="space-y-3">
                         <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-1">
@@ -101,7 +101,7 @@
                     </div>
 
                     <div class="bg-amber-50 p-4 rounded-2xl border-2 border-amber-300 text-amber-950 space-y-2.5">
-                        <div class="font-extrabold">⏰ กติกาหน้างานและระบบล็อคเวลา 12:00 น. ในโค้ดจริง v1.6.5</div>
+                        <div class="font-extrabold">⏰ กติกาหน้างานและระบบล็อคเวลา 12:00 น. ในโค้ดจริง v1.7</div>
                         <ul class="list-disc list-inside space-y-1.5 text-xs md:text-sm">
                             <li><strong>วันปิดรับจองอัตโนมัติ:</strong> ระบบบล็อกไม่ให้พนักงานทั่วไปกดจองใน <strong>วันอาทิตย์</strong> และ <strong>วันหยุดนักขัตฤกษ์</strong> (ช่องปฏิทินสีชมพู) และห้ามจองซ้ำในวันเดียวกัน (1 คนจองได้สูงสุด 1 รายการต่อวัน รวมไม่เกิน 1 วัน)</li>
                             <li><strong>กติกาวันลาครึ่งวัน (0.5 วัน):</strong>
@@ -136,7 +136,7 @@
                 </div>`,
             body: `
                 <div class="space-y-4 text-sm md:text-base text-slate-700 leading-relaxed">
-                    <p>จุดที่หลายคนมักสับสนมากที่สุดคือการนำ <strong>เพดานโควต้า (10 วัน/เดือน, 60 วัน/ปี)</strong> ไปปนกับ <strong>สิทธิวันลาส่วนตัว</strong> จึงขออธิบายเงื่อนไขสำคัญ 2 ข้อ ควบคู่กับจังหวะการหักยอดจริงในหน้าจอระบบ v1.6.5 ดังนี้:</p>
+                    <p>จุดที่หลายคนมักสับสนมากที่สุดคือการนำ <strong>เพดานโควต้า (10 วัน/เดือน, 60 วัน/ปี)</strong> ไปปนกับ <strong>สิทธิวันลาส่วนตัว</strong> จึงขออธิบายเงื่อนไขสำคัญ 2 ข้อ ควบคู่กับจังหวะการหักยอดจริงในหน้าจอระบบ v1.7 ดังนี้:</p>
 
                     <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                         <div class="font-extrabold text-slate-900">🔹 เงื่อนไขที่ 1: เพดานโควต้าคือ “สิทธิในการลงคิว” ไม่ใช่การการันตีวันหยุด</div>
@@ -157,7 +157,7 @@
                     </div>
 
                     <div class="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-2">
-                        <div class="font-extrabold text-emerald-950">🛡️ เกราะป้องกันวันลาพักร้อนเกินสิทธิ์ 2 ชั้น (v1.6.5)</div>
+                        <div class="font-extrabold text-emerald-950">🛡️ เกราะป้องกันวันลาพักร้อนเกินสิทธิ์ 2 ชั้น (v1.7)</div>
                         <p><strong>วันลาพักร้อน (V)</strong> คิดเป็นรอบปี <strong>1 พฤษภาคม – 30 เมษายน</strong> ของทุกปี โดยทุกรอบใหม่จะเริ่มต้นที่ <strong>0 วันเสมอ</strong> (ไม่ทบข้ามรอบ) และรอรับสิทธิ์ตามวันที่มีผล หากพนักงานกดจองหรือแก้ไขวันลาพักร้อนเกินสิทธิ์คงเหลือในรอบนั้น ระบบจะทำงาน 2 ชั้น:</p>
                         <ul class="list-disc list-inside space-y-1 text-xs md:text-sm text-emerald-950/90">
                             <li><strong>กรณีวันลาพักร้อนหมดแล้ว (เหลือ 0 วัน):</strong> ระบบจะขึ้นหน้าต่างเตือนและเมื่อกดยืนยันจะ <strong>ปิดตัวเลือกวันลาพักร้อน</strong> พร้อมสลับเป็น <strong>“หักวันบวกสะสม (D)”</strong> ให้แทนโดยอัตโนมัติ</li>
@@ -300,11 +300,11 @@
 
                         <div class="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-1">
                             <div class="font-extrabold text-rose-950">🔹 เงื่อนไขที่ 7: ข้อห้ามข้ามปีและข้ามบุคคล</div>
-                            <p>ไม่อนุญาตให้ดึงเพดานรายปีของปีถัดไปหรือปีก่อนหน้ามาใช้ทบสะสม และระบบ v1.6.5 <strong>ปิดสวิตช์การโอนเพดาน MQL / AQL ระหว่างบุคคลเป็นค่าเริ่มต้น (OFF)</strong> เพื่อความเป็นธรรมของทุกคน</p>
+                            <p>ไม่อนุญาตให้ดึงเพดานรายปีของปีถัดไปหรือปีก่อนหน้ามาใช้ทบสะสม และระบบ v1.7 <strong>ปิดสวิตช์การโอนเพดาน MQL / AQL ระหว่างบุคคลเป็นค่าเริ่มต้น (OFF)</strong> เพื่อความเป็นธรรมของทุกคน</p>
                         </div>
 
                         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                            <div class="font-extrabold text-slate-900">⚙️ กลไกความถูกต้องในโค้ดจริง v1.6.5 (Atomic Batch)</div>
+                            <div class="font-extrabold text-slate-900">⚙️ กลไกความถูกต้องในโค้ดจริง v1.7 (Atomic Batch)</div>
                             <p>หน้าต่าง Convert ของระบบจะคำนวณ <strong>Live Preview</strong> ตรวจสอบเงื่อนไขทุกข้อก่อนกดยืนยัน และเมื่อบันทึก ระบบจะสร้างเอกสาร 2 ใบพร้อมกันในคำสั่งเดียวคือ <strong>[หักต้นทาง]</strong> และ <strong>[เพิ่มปลายทาง]</strong> แบบ Atomic Batch ทำให้ไม่มีทางเกิดเหตุการณ์หักยอดแล้วปลายทางไม่ได้รับ พร้อมล็อคไม่ให้แก้ไขรายบรรทัดเพื่อความโปร่งใสในการตรวจสอบย้อนหลัง</p>
                         </div>
                     </div>
@@ -334,7 +334,7 @@
             body: `
                 <div class="space-y-4 text-sm md:text-base text-slate-700 leading-relaxed">
                     <div class="space-y-2">
-                        <div class="font-extrabold text-slate-900">1. หลักการให้สิทธิการลางานและลำดับคิวในระบบ v1.6.5</div>
+                        <div class="font-extrabold text-slate-900">1. หลักการให้สิทธิการลางานและลำดับคิวในระบบ v1.7</div>
                         <ul class="list-disc list-inside space-y-1.5">
                             <li><strong>มาก่อนได้ก่อน (First-Come, First-Served):</strong> ระบบเรียงคิว 1, 2, 3 แยกตามกลุ่มตำแหน่งงานโดยอ้างอิงเวลาเซิร์ฟเวอร์ การกดปุ่ม <strong>✏️ แก้ไข</strong> (เปลี่ยนเป็นครึ่งวัน หรือสลับประเภท D/V) จะ <strong>ไม่ทำให้คิวหลุด</strong> เพราะระบบรักษาเวลาจองเดิมไว้ แต่หากกด <strong>🗑️ ลบแล้วจองใหม่</strong> คิวจะไปต่อท้ายสุดทันที</li>
                             <li><strong>การเน้นวันลาของตนเองบนปฏิทิน:</strong> วันลาที่กำลังจะมาถึงของเจ้าตัวจะแสดงดาว ⭐ พร้อม <strong>เอฟเฟกต์กรอบสีทองเรืองแสง</strong> ให้มองเห็นได้ชัดเจนทันที</li>
@@ -432,7 +432,7 @@
                     <p>จากตารางจำลองด้านบน (สมมติวันนี้คือ <strong>1 พฤษภาคม 2570</strong>) จะเห็นการทำงานของเพดานทั้ง 2 ชั้นอย่างชัดเจน เมื่อขึ้นเดือนใหม่ MQL จะรีเซ็ตเป็น <strong>10 วัน/เดือน</strong> และเมื่อขึ้นปีปฏิทินใหม่ (1 ม.ค.) AQL จะรีเซ็ตเป็น <strong>60 วัน/ปี</strong> ทันที (เช่น หากปี 2570 ใช้ไป 59/60 วัน แล้วกดจองล่วงหน้าสำหรับเดือน ม.ค. 2571 จำนวน 10 วัน ระบบจะนับเป็น 10/60 ของปี 2571 แยกกันชัดเจน)</p>
 
                     <div class="bg-emerald-50/80 p-4 rounded-2xl border border-emerald-200 space-y-2">
-                        <div class="font-extrabold text-emerald-950">📊 การตรวจสอบประวัติและการตัดรอบข้อมูลอัตโนมัติใน v1.6.5</div>
+                        <div class="font-extrabold text-emerald-950">📊 การตรวจสอบประวัติและการตัดรอบข้อมูลอัตโนมัติใน v1.7</div>
                         <ul class="list-disc list-inside space-y-1.5 text-xs md:text-sm text-slate-700">
                             <li><strong>แท็บ “รายการจองลาของฉัน”:</strong> เลือกดูเป็นรายเดือนได้ในช่วง <strong>ย้อนหลัง 3 เดือน ถึงล่วงหน้า 1 ปี</strong> แบ่งหน้าครั้งละ 20 รายการ พร้อมปุ่มแก้ไข/ลบสำหรับรายการที่ยังรออนุมัติและยังไม่เลย 12:00 น.</li>
                             <li><strong>แท็บ “ประวัติความเคลื่อนไหวโควต้า” (แตะการ์ด 4 ใบ):</strong>
@@ -537,7 +537,7 @@
 
         // ==================== บทที่ 11 ====================
         {
-            title: 'ความปลอดภัยระดับอุปกรณ์, ประสิทธิภาพ & แผนสำรองฉุกเฉิน (v1.6.5)',
+            title: 'ความปลอดภัยระดับอุปกรณ์, ประสิทธิภาพ & แผนสำรองฉุกเฉิน (v1.7)',
             tag: 'ความมั่นใจในระบบ',
             color: 'teal',
             mockup: `
@@ -557,7 +557,7 @@
                 </div>`,
             body: `
                 <div class="space-y-4 text-sm md:text-base text-slate-700 leading-relaxed">
-                    <p>นอกเหนือจากกติกาโควต้าที่เป็นธรรม ระบบ <strong>Advanced LMS v1.6.5</strong> ยังถูกออกแบบตามมาตรฐานความปลอดภัยและความพร้อมใช้งานสูง (High-Availability) เพื่อปกป้องบัญชีและข้อมูลของแผนกครบทุกสถานการณ์:</p>
+                    <p>นอกเหนือจากกติกาโควต้าที่เป็นธรรม ระบบ <strong>Advanced LMS v1.7</strong> ยังถูกออกแบบตามมาตรฐานความปลอดภัยและความพร้อมใช้งานสูง (High-Availability) เพื่อปกป้องบัญชีและข้อมูลของแผนกครบทุกสถานการณ์:</p>
 
                     <div class="space-y-3">
                         <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
@@ -586,14 +586,14 @@
 
         // ==================== บทที่ 12 ====================
         {
-            title: 'ประวัติการพัฒนาและวิวัฒนาการระบบ (v1.0 – v1.6.5)',
+            title: 'ประวัติการพัฒนาและวิวัฒนาการระบบ (v1.0 – v1.7)',
             tag: 'History & Chronicle',
             color: 'purple',
             mockup: `
                 <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-4 text-white shadow-sm space-y-2">
                     <div class="flex items-center justify-between flex-wrap gap-2">
                         <span class="text-sm md:text-base font-extrabold text-amber-300">🚀 เส้นทางวิวัฒนาการ Advanced LMS</span>
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">v1.0 → v1.6.5</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">v1.0 → v1.7</span>
                     </div>
                     <p class="text-xs md:text-sm text-slate-300 leading-relaxed">
                         พัฒนาขึ้นจากปัญหาหน้างานจริงของแผนกรังสีวิทยา จาก “แฟ้มลางานกระดาษ” สู่โครงสร้างพื้นฐานดิจิทัลที่มีความพร้อมใช้งานสูง (High-Availability)
@@ -637,7 +637,7 @@
                     </div>
 
                     <div class="p-3.5 rounded-2xl bg-emerald-50/80 border-2 border-emerald-300">
-                        <div class="font-extrabold text-emerald-950">บทที่ 8 (v1.6.5 ปัจจุบัน) • คลังเอกสาร Drive, ตารางเวร 3 เดือน & อัปโหลดภาพตรงจากแอป</div>
+                        <div class="font-extrabold text-emerald-950">บทที่ 8 (v1.7 ปัจจุบัน) • คลังเอกสาร Drive, ตารางเวร 3 เดือน & อัปโหลดภาพตรงจากแอป</div>
                         <p class="mt-1 text-emerald-900">อัปเกรดระบบประกาศเป็นคลังเอกสาร Google Drive 4 หมวดพร้อมหน้าต่างเปิดดูในตัว, ปรับตารางเวร/Assign เป็นมุมมอง 3 เดือน, เพิ่มระบบถ่ายรูปอัปเดตตารางเวรทับไฟล์ใน Drive โดยตรงผ่าน Apps Script (Drive API v3), แยกสิทธิ์จัดการ 4 ระดับ และอัปเกรดจุดแดงแจ้งเตือนอัปเดตตารางเวรพร้อม PWA App Badge</p>
                     </div>
 
@@ -750,7 +750,7 @@
                     <!-- eBook Top Bar -->
                     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
                         <div class="flex items-center gap-2">
-                            <span class="px-3 py-1 rounded-full text-xs font-extrabold border bg-indigo-100 text-indigo-800 border-indigo-200">📘 หลักเกณฑ์ & คู่มือ v1.6.5</span>
+                            <span class="px-3 py-1 rounded-full text-xs font-extrabold border bg-indigo-100 text-indigo-800 border-indigo-200">📘 หลักเกณฑ์ & คู่มือ v1.7</span>
                             <span class="text-xs md:text-sm font-bold text-slate-500">บทที่ ${currentPage + 1} / ${chapters.length}</span>
                         </div>
                         <div class="flex items-center gap-1.5">

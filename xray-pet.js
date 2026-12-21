@@ -16,25 +16,64 @@ window.XrayAssistant = {
     _petDocUnsub: null,
     _pendingCloudSync: false,
     _cloudPushInFlight: false,
+    _cloudRetryCount: 0,
+    _cloudRetryTimer: null,
+    _lastGiftClaimMs: 0,
     _flushBound: false,
 
+    _isHiddenByUser() {
+        return currentUser ? localStorage.getItem(`lms_xray_hidden_${currentUser.id}`) === '1' : false;
+    },
+    setHiddenByUser(hidden) {
+        if (!currentUser) return;
+        localStorage.setItem(`lms_xray_hidden_${currentUser.id}`, hidden ? '1' : '0');
+        const el = document.getElementById('xrayFloatingContainer');
+        const win = document.getElementById('xrayChatWindow');
+        const bubble = document.getElementById('xraySpeechBubble');
+        if (hidden) {
+            this.stopRoaming();
+            this.stopChatter();
+            if (win) win.classList.add('hidden');
+            if (bubble) bubble.classList.add('hidden');
+            if (el) el.classList.add('hidden');
+            showToast('ซ่อนน้อง Xray ชั่วคราวแล้ว (กดปุ่ม "น้อง Xray" ในเมนูเพื่อเรียกกลับมาได้ตลอด)', 'success');
+        } else {
+            if (el) el.classList.remove('hidden');
+            this.startRoaming();
+            this.startChatter();
+            this.updateSpeechBubble();
+            showToast('เรียกน้อง Xray กลับมาแล้วครับ! 🐾', 'success');
+        }
+    },
+    toggleHiddenByUser() {
+        this.setHiddenByUser(!this._isHiddenByUser());
+    },
     show() {
         const el = document.getElementById('xrayFloatingContainer');
-        if (el) el.classList.remove('hidden');
         const petChip = document.getElementById('xrayPetChipBtn');
         if (petChip) petChip.classList.toggle('hidden', currentUser?.role === 'admin');
         this.bindCloudFlushEvents();
         this.initDrag();
+        this.initPet();
+        if (this._isHiddenByUser()) {
+            if (el) el.classList.add('hidden');
+            this.stopRoaming();
+            this.stopChatter();
+            return;
+        }
+        if (el) el.classList.remove('hidden');
         this.updateSpeechBubble();
         this.startRoaming();
         this.startChatter();
-        this.initPet();
     },
     hide() {
         this.closePetModal();
         this.stopPetDocListener();
         if (this._cloudSyncTimer) { clearTimeout(this._cloudSyncTimer); this._cloudSyncTimer = null; }
+        if (this._cloudRetryTimer) { clearTimeout(this._cloudRetryTimer); this._cloudRetryTimer = null; }
         this._pendingCloudSync = false;
+        this._cloudRetryCount = 0;
+        this._lastGiftClaimMs = 0;
         this.stopRoaming();
         this.stopChatter();
         const el = document.getElementById('xrayFloatingContainer');
@@ -180,6 +219,10 @@ window.XrayAssistant = {
         {
             id: 'work', name: 'ห้องทำงาน', icon: '💻',
             bgSvg: '<rect x="0" y="0" width="320" height="122" fill="#f1f5f9"/><rect x="0" y="114" width="320" height="8" fill="#cbd5e1"/><rect x="0" y="122" width="320" height="58" fill="#94a3b8"/><path d="M0 122 H320" stroke="#64748b" stroke-width="2"/><path d="M0 152 H320" stroke="#64748b" stroke-width="1" opacity="0.35"/>'
+        },
+        {
+            id: 'showcase', name: 'ห้องโชว์ของสะสม', icon: '🏆', isShowcase: true,
+            bgSvg: '<rect x="0" y="0" width="320" height="122" fill="#1e1b4b"/><rect x="0" y="114" width="320" height="8" fill="#4338ca"/><rect x="0" y="122" width="320" height="58" fill="#312e81"/><path d="M0 122 H320" stroke="#818cf8" stroke-width="2"/><rect x="20" y="34" width="280" height="6" rx="3" fill="#f59e0b" opacity="0.85"/><rect x="20" y="84" width="280" height="6" rx="3" fill="#f59e0b" opacity="0.85"/>'
         }
     ],
     HOME_ITEMS: [
@@ -218,6 +261,62 @@ window.XrayAssistant = {
         { id: 'rm_wrk_4', room: 'work', name: 'ชั้นหนังสือรังสีวิทยา', cat: 'home', price: 12, icon: '📚', desc: 'ห้องทำงาน • คลังความรู้คู่ใจ', layer: 'back', svg: '<rect x="224" y="34" width="76" height="98" rx="4" fill="#78350f" stroke="#451a03" stroke-width="2"/><rect x="230" y="42" width="64" height="24" fill="#fef3c7"/><rect x="234" y="46" width="10" height="20" fill="#ef4444"/><rect x="246" y="48" width="10" height="18" fill="#3b82f6"/><rect x="258" y="45" width="12" height="21" fill="#10b981"/><rect x="272" y="49" width="10" height="17" fill="#f59e0b"/><rect x="230" y="74" width="64" height="24" fill="#fef3c7"/><rect x="236" y="78" width="12" height="20" fill="#8b5cf6"/><rect x="250" y="80" width="10" height="18" fill="#ec4899"/><rect x="262" y="77" width="14" height="21" fill="#06b6d4"/><rect x="230" y="104" width="64" height="22" fill="#fef3c7"/>' },
         { id: 'rm_wrk_5', room: 'work', name: 'บอร์ดแพลนเนอร์จัดเวร', cat: 'home', price: 10, icon: '📋', desc: 'ห้องทำงาน • วางแผนวันลาเป๊ะๆ', layer: 'back', svg: '<rect x="22" y="14" width="84" height="32" rx="4" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/><rect x="28" y="20" width="18" height="14" fill="#fda4af"/><rect x="52" y="20" width="18" height="14" fill="#93c5fd"/><rect x="76" y="20" width="22" height="18" fill="#86efac"/>' }
     ],
+    SHOWCASE_CATALOG: [
+        // ของสะสมเทศกาล (7 ชิ้น)
+        { id: 'rare_xmas_bell',    name: 'กระดิ่งซานต้าทองคำ',    icon: '🔔', src: '🎁 กล่องสุ่ม (ธ.ค.)' },
+        { id: 'rare_ny_star',      name: 'ดาวนำโชคปีใหม่',         icon: '🌠', src: '🎁 กล่องสุ่ม (ม.ค.)' },
+        { id: 'rare_val_rose',     name: 'กุหลาบคริสตัล',          icon: '🌹', src: '🎁 กล่องสุ่ม (ก.พ.)' },
+        { id: 'rare_sk_bowl',      name: 'ขันเงินสงกรานต์',        icon: '🪷', src: '🎁 กล่องสุ่ม (เม.ย.)' },
+        { id: 'rare_hl_candy',     name: 'ลูกอมฟักทองวิเศษ',       icon: '🍬', src: '🎁 กล่องสุ่ม (ต.ค.)' },
+        { id: 'rare_lk_lantern',   name: 'โคมลอยแสงจันทร์',       icon: '🏮', src: '🎁 กล่องสุ่ม (พ.ย.)' },
+        { id: 'rare_rad_badge',    name: 'เข็มกลัดรังสีสีรุ้ง',       icon: '🌈', src: '🎁 กล่องสุ่มฤดูกาล' },
+        // ถ้วยรางวัลล่าบอส Lv.1 - Lv.20 (20 ชิ้น)
+        { id: 'trophy_battery',    name: 'ถ้วยแบตเต็มร้อย',        icon: '⚡', src: '⚔️ บอส Lv.1' },
+        { id: 'trophy_film',       name: 'ถ้วยภาพคมชัดระดับ HD',    icon: '🩻', src: '⚔️ บอส Lv.2' },
+        { id: 'trophy_queue',      name: 'ถ้วยเคลียร์คิวไว',        icon: '🏅', src: '⚔️ บอส Lv.3' },
+        { id: 'trophy_printer',    name: 'ถ้วยปราบกระดาษติด',      icon: '📄', src: '⚔️ บอส Lv.4' },
+        { id: 'trophy_pacs',       name: 'ถ้วยปราบ PACS ค้าง',      icon: '🏆', src: '⚔️ บอส Lv.5' },
+        { id: 'trophy_cable',      name: 'ถ้วยจัดสายไฟเป๊ะ',        icon: '🔌', src: '⚔️ บอส Lv.6' },
+        { id: 'trophy_cassette',   name: 'โล่แผ่นรับภาพแกร่ง',      icon: '🛡️', src: '⚔️ บอส Lv.7' },
+        { id: 'trophy_night',      name: 'มงกุฎผู้พิชิตเวรดึก',      icon: '👑', src: '⚔️ บอส Lv.8' },
+        { id: 'trophy_portable',   name: 'ถ้วยนักซิ่งหวอด',         icon: '🏎️', src: '⚔️ บอส Lv.9' },
+        { id: 'trophy_contrast',   name: 'ขวดสารทึบใสวิ้ง',         icon: '💎', src: '⚔️ บอส Lv.10' },
+        { id: 'trophy_ultrasound', name: 'ถ้วยคลื่นเสียงทองคำ',     icon: '🔊', src: '⚔️ บอส Lv.11' },
+        { id: 'trophy_carm',       name: 'ถ้วยจ้าวห้องผ่าตัด',       icon: '⚙️', src: '⚔️ บอส Lv.12' },
+        { id: 'trophy_bmd',        name: 'ถ้วยมวลกระดูกเต็มร้อย',   icon: '🦴', src: '⚔️ บอส Lv.13' },
+        { id: 'trophy_mammo',      name: 'เข็มกลัดโบว์ชมพูทอง',     icon: '🎀', src: '⚔️ บอส Lv.14' },
+        { id: 'trophy_ct',         name: 'วงแหวนสแกนความเร็วแสง',   icon: '🌀', src: '⚔️ บอส Lv.15' },
+        { id: 'trophy_mri',        name: 'ถ้วยพลังแม่เหล็ก 3T',     icon: '🧲', src: '⚔️ บอส Lv.16' },
+        { id: 'trophy_tube',       name: 'ขนนกฟีนิกซ์คูลลิ่ง',      icon: '🔥', src: '⚔️ บอส Lv.17' },
+        { id: 'trophy_scatter',    name: 'เหรียญตรา ALARA สูงสุด',  icon: '☢️', src: '⚔️ บอส Lv.18' },
+        { id: 'trophy_audit',      name: 'โล่รับรองมาตรฐานทองคำ',   icon: '📜', src: '⚔️ บอส Lv.19' },
+        { id: 'trophy_omega',      name: 'มงกุฎควอนตัมในตำนาน',     icon: '🌌', src: '⚔️ บอส Lv.20' }
+    ],
+    _myShowcasePage: 0,
+    _friendShowcasePage: 0,
+    getShowcaseBook(rares = []) {
+        const ownedList = Array.isArray(rares) ? rares : [];
+        const ownedMap = new Map(ownedList.map(r => [r.id, r]));
+        const items = this.SHOWCASE_CATALOG.map(c => {
+            const own = ownedMap.get(c.id);
+            return { ...c, owned: Boolean(own), count: own ? (own.count || 1) : 0 };
+        });
+        ownedList.forEach(r => {
+            if (!this.SHOWCASE_CATALOG.some(c => c.id === r.id)) {
+                items.push({ id: r.id, name: r.name, icon: r.icon || '🏆', src: '✨ พิเศษ', owned: true, count: r.count || 1 });
+            }
+        });
+        return items;
+    },
+    stepShowcasePage(target, delta) {
+        if (target === 'friend') {
+            this._friendShowcasePage = Math.max(0, (this._friendShowcasePage || 0) + delta);
+            this.renderFriendHomeView();
+        } else {
+            this._myShowcasePage = Math.max(0, (this._myShowcasePage || 0) + delta);
+            this.renderMyHome();
+        }
+    },
     _currentMyHomeRoom: 'living',
     _visitingFriendId: null,
     _visitingFriendRoom: 'living',
@@ -350,16 +449,23 @@ window.XrayAssistant = {
         if (!skipCloudSync) this.scheduleCloudPetSync(state, immediate);
     },
     getPetStage(exp = this.getPetState().exp) {
-        if (exp >= 10000) return { level: 10, name: 'จักรพรรดิแสงรังสีในตำนาน', icon: '🌌', trait: 'ตำนานแห่งแผนกรังสี', nextExp: null, emote: '🌌' };
-        if (exp >= 7800)  return { level: 9,  name: 'มหาปราชญ์รังสีวิทยา', icon: '💎', trait: 'สงบนิ่ง • เปี่ยมปัญญา', nextExp: 10000, emote: '💎' };
-        if (exp >= 5800)  return { level: 8,  name: 'อัศวินผ้ากันเปื้อนตะกั่ว', icon: '🛡️', trait: 'แข็งแกร่ง • ปกป้องทีม', nextExp: 7800, emote: '⚡' };
-        if (exp >= 4000)  return { level: 7,  name: 'จอมเวท PACS ระดับสูง', icon: '🔮', trait: 'รอบรู้ • แม่นยำ • เยียวยาใจ', nextExp: 5800, emote: '🔮' };
-        if (exp >= 2500)  return { level: 6,  name: 'ผู้พิทักษ์แสงรังสี', icon: '🌟', trait: 'เปี่ยมเมตตา • พลังบำบัดขั้นสุด', nextExp: 4000, emote: '✨' };
-        if (exp >= 1400)  return { level: 5,  name: 'ปรมาจารย์เซน', icon: '👑', trait: 'อบอุ่น • ลึกซึ้ง • สมดุลชีวิต', nextExp: 2500, emote: '💛' };
-        if (exp >= 700)   return { level: 4,  name: 'ผู้เชี่ยวชาญเฉพาะทาง', icon: '🎖️', trait: 'สุขุม • มั่นคง • คลายกังวล', nextExp: 1400, emote: '🛡️' };
-        if (exp >= 300)   return { level: 3,  name: 'ผู้ช่วยรังสีรุ่นพี่', icon: '🥽', trait: 'เข้าใจหน้างาน • เพื่อนร่วมเวร', nextExp: 700, emote: '💙' };
-        if (exp >= 100)   return { level: 2,  name: 'นักศึกษาฝึกงาน', icon: '🎒', trait: 'กระตือรือร้น • ช่างสังเกต', nextExp: 300, emote: '📝' };
-        return { level: 1, name: 'ผู้ช่วยฝึกหัด', icon: '🍼', trait: 'ไร้เดียงสา • ขี้อ้อน • เชียร์เก่ง', nextExp: 100, emote: '🐾' };
+        const safeExp = Math.max(0, Number(exp) || 0);
+        if (safeExp >= 10000) {
+            const extra = Math.floor((safeExp - 10000) / 2500);
+            const level = 10 + extra;
+            const nextExp = 10000 + ((extra + 1) * 2500);
+            const starTag = extra > 0 ? ` ★${extra}` : '';
+            return { level, visualTier: 10, name: `จักรพรรดิแสงรังสีในตำนาน${starTag}`, icon: '🌌', trait: 'ตำนานแห่งแผนกรังสี (Endless)', nextExp, emote: '🌌' };
+        }
+        if (safeExp >= 7800)  return { level: 9, visualTier: 9, name: 'มหาปราชญ์รังสีวิทยา', icon: '💎', trait: 'สงบนิ่ง • เปี่ยมปัญญา', nextExp: 10000, emote: '💎' };
+        if (safeExp >= 5800)  return { level: 8, visualTier: 8, name: 'อัศวินผ้ากันเปื้อนตะกั่ว', icon: '🛡️', trait: 'แข็งแกร่ง • ปกป้องทีม', nextExp: 7800, emote: '⚡' };
+        if (safeExp >= 4000)  return { level: 7, visualTier: 7, name: 'จอมเวท PACS ระดับสูง', icon: '🔮', trait: 'รอบรู้ • แม่นยำ • เยียวยาใจ', nextExp: 5800, emote: '🔮' };
+        if (safeExp >= 2500)  return { level: 6, visualTier: 6, name: 'ผู้พิทักษ์แสงรังสี', icon: '🌟', trait: 'เปี่ยมเมตตา • พลังบำบัดขั้นสุด', nextExp: 4000, emote: '✨' };
+        if (safeExp >= 1400)  return { level: 5, visualTier: 5, name: 'ปรมาจารย์เซน', icon: '👑', trait: 'อบอุ่น • ลึกซึ้ง • สมดุลชีวิต', nextExp: 2500, emote: '💛' };
+        if (safeExp >= 700)   return { level: 4, visualTier: 4, name: 'ผู้เชี่ยวชาญเฉพาะทาง', icon: '🎖️', trait: 'สุขุม • มั่นคง • คลายกังวล', nextExp: 1400, emote: '🛡️' };
+        if (safeExp >= 300)   return { level: 3, visualTier: 3, name: 'ผู้ช่วยรังสีรุ่นพี่', icon: '🥽', trait: 'เข้าใจหน้างาน • เพื่อนร่วมเวร', nextExp: 700, emote: '💙' };
+        if (safeExp >= 100)   return { level: 2, visualTier: 2, name: 'นักศึกษาฝึกงาน', icon: '🎒', trait: 'กระตือรือร้น • ช่างสังเกต', nextExp: 300, emote: '📝' };
+        return { level: 1, visualTier: 1, name: 'ผู้ช่วยฝึกหัด', icon: '🍼', trait: 'ไร้เดียงสา • ขี้อ้อน • เชียร์เก่ง', nextExp: 100, emote: '🐾' };
     },
     getEvolutionOverlaySvg(level, equipped = {}) {
         if (level < 7) return '';
@@ -493,8 +599,9 @@ window.XrayAssistant = {
         const isDead = state.hp <= 0;
         const isSick = state.hp > 0 && state.hp <= 40;
 
+        const vTier = stage.visualTier || Math.min(10, stage.level);
         btn.classList.remove('xray-stage-1', 'xray-stage-2', 'xray-stage-3', 'xray-stage-4', 'xray-stage-5', 'xray-stage-6', 'xray-stage-7', 'xray-stage-8', 'xray-stage-9', 'xray-stage-10', 'xray-state-sick', 'xray-state-dead');
-        btn.classList.add(`xray-stage-${stage.level}`);
+        btn.classList.add(`xray-stage-${vTier}`);
         if (isDead) btn.classList.add('xray-state-dead');
         else if (isSick) btn.classList.add('xray-state-sick');
 
@@ -785,15 +892,49 @@ window.XrayAssistant = {
         }
 
         clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+        const vTier = stage.visualTier || Math.min(10, stage.level);
         const stateCls = isDead ? 'xray-state-dead' : (isSick ? 'xray-state-sick' : 'xray-float');
-        return `<div class="xray-stage-${stage.level} ${stateCls} w-20 h-24 flex items-center justify-center pointer-events-none">${clone.outerHTML}</div>`;
+        return `<div class="xray-stage-${vTier} ${stateCls} w-20 h-24 flex items-center justify-center pointer-events-none">${clone.outerHTML}</div>`;
     },
-    buildRoomSceneHtml(roomId, homeItems = [], petDataObj = {}, badgeLabel = '', guestPetDataObj = null, justCelebrated = false) {
+    buildRoomSceneHtml(roomId, homeItems = [], petDataObj = {}, badgeLabel = '', guestPetDataObj = null, justCelebrated = false, showcasePage = 0) {
         const room = this.HOME_ROOMS.find(r => r.id === roomId) || this.HOME_ROOMS[0];
         const ownedSet = new Set(Array.isArray(homeItems) ? homeItems : []);
         const roomItems = this.HOME_ITEMS.filter(i => i.room === room.id && ownedSet.has(i.id));
-        const backSvg = roomItems.filter(i => i.layer !== 'front').map(i => i.svg).join('');
-        const frontSvg = roomItems.filter(i => i.layer === 'front').map(i => i.svg).join('');
+        const rares = Array.isArray(petDataObj?.world?.rareCollection) ? petDataObj.world.rareCollection : [];
+        const bookItems = room.isShowcase ? this.getShowcaseBook(rares) : [];
+        const totalPages = Math.max(1, Math.ceil(bookItems.length / 8));
+        const safePage = Math.max(0, Math.min(showcasePage || 0, totalPages - 1));
+
+        let showcaseSvg = '';
+        if (room.isShowcase) {
+            const slotCoords = [
+                { x: 52, y: 31 }, { x: 118, y: 31 }, { x: 202, y: 31 }, { x: 268, y: 31 },
+                { x: 52, y: 81 }, { x: 118, y: 81 }, { x: 202, y: 81 }, { x: 268, y: 81 }
+            ];
+            const pageSlice = bookItems.slice(safePage * 8, (safePage + 1) * 8);
+            showcaseSvg = pageSlice.map((r, idx) => {
+                const pos = slotCoords[idx];
+                if (!r.owned) {
+                    return `<g opacity="0.45">
+                        <circle cx="${pos.x}" cy="${pos.y - 10}" r="12" fill="#0f172a" fill-opacity="0.35" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 2"/>
+                        <text x="${pos.x}" y="${pos.y - 5}" text-anchor="middle" font-size="11" font-weight="bold" fill="#cbd5e1">?</text>
+                    </g>`;
+                }
+                const starTxt = r.count > 1 ? `★${r.count}` : '';
+                return `<g>
+                    <circle cx="${pos.x}" cy="${pos.y - 10}" r="13" fill="#ffffff" fill-opacity="0.18" stroke="#facc15" stroke-width="1.4"/>
+                    <text x="${pos.x}" y="${pos.y - 4}" text-anchor="middle" font-size="16">${escapeHTML(r.icon || '🏆')}</text>
+                    ${starTxt ? `<text x="${pos.x}" y="${pos.y + 11}" text-anchor="middle" font-size="7.5" font-weight="bold" fill="#fde047">${starTxt}</text>` : ''}
+                </g>`;
+            }).join('');
+        }
+
+        const backSvg = room.isShowcase
+            ? showcaseSvg
+            : roomItems.filter(i => i.layer !== 'front').map(i => i.svg).join('');
+        const frontSvg = room.isShowcase
+            ? ''
+            : roomItems.filter(i => i.layer === 'front').map(i => i.svg).join('');
         let petHtml = this.buildPetSvgHtml(petDataObj);
 
         let petsLayerHtml = `<div class="absolute left-1/2 bottom-[8%] -translate-x-1/2 z-10">${petHtml}</div>`;
@@ -837,7 +978,7 @@ window.XrayAssistant = {
             <svg viewBox="0 0 320 180" class="w-full h-full block">${room.bgSvg}${backSvg}</svg>
             ${petsLayerHtml}
             ${frontSvg ? `<svg viewBox="0 0 320 180" class="w-full h-full absolute inset-0 z-20 pointer-events-none">${frontSvg}</svg>` : ''}
-            <div class="absolute top-2 left-2 z-30 px-2 py-0.5 rounded-full bg-slate-900/65 text-white text-[10px] font-bold backdrop-blur-sm">${room.icon} ${room.name} (${roomItems.length}/5)</div>
+            <div class="absolute top-2 left-2 z-30 px-2 py-0.5 rounded-full bg-slate-900/65 text-white text-[10px] font-bold backdrop-blur-sm">${room.icon} ${room.name} (${room.isShowcase ? `${rares.length}/${bookItems.length} • หน้า ${safePage + 1}/${totalPages}` : `${roomItems.length}/5`})</div>
             ${badgeLabel ? `<div class="absolute top-2 right-2 z-30 px-2 py-0.5 rounded-full bg-white/85 text-indigo-900 border border-indigo-200 text-[10px] font-bold backdrop-blur-sm">${badgeLabel}</div>` : ''}
         </div>`;
     },
@@ -861,35 +1002,77 @@ window.XrayAssistant = {
         if (progTxt) progTxt.textContent = `${ownedHome.length}/${total} ชิ้น (${pct}%)`;
         if (progBar) progBar.style.width = `${pct}%`;
 
+        const myRares = Array.isArray(state?.world?.rareCollection) ? state.world.rareCollection : [];
         tabsEl.innerHTML = this.HOME_ROOMS.map(r => {
-            const cnt = this.HOME_ITEMS.filter(i => i.room === r.id && ownedHome.includes(i.id)).length;
+            const cnt = r.isShowcase ? myRares.length : this.HOME_ITEMS.filter(i => i.room === r.id && ownedHome.includes(i.id)).length;
             const active = this._currentMyHomeRoom === r.id;
-            return `<button type="button" onclick="XrayAssistant.selectMyHomeRoom('${r.id}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap border transition ${active ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-200'}">${r.icon} ${r.name} <span class="opacity-80">(${cnt}/5)</span></button>`;
+            const badgeTxt = r.isShowcase ? `(${cnt})` : `(${cnt}/5)`;
+            return `<button type="button" onclick="XrayAssistant.selectMyHomeRoom('${r.id}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap border transition ${active ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-200'}">${r.icon} ${r.name} <span class="opacity-80">${badgeTxt}</span></button>`;
         }).join('');
 
         const stage = this.getPetStage(state.exp);
-        stageEl.innerHTML = this.buildRoomSceneHtml(this._currentMyHomeRoom, ownedHome, state, `${stage.icon} Lv.${stage.level}`);
-
         const room = this.HOME_ROOMS.find(r => r.id === this._currentMyHomeRoom) || this.HOME_ROOMS[0];
-        const items = this.HOME_ITEMS.filter(i => i.room === room.id);
-        const ownedCount = items.filter(i => ownedHome.includes(i.id)).length;
-        if (titleEl) titleEl.textContent = `${room.icon} ของแต่ง${room.name} (${ownedCount}/5 ชิ้น)`;
+        const bookItems = room.isShowcase ? this.getShowcaseBook(myRares) : [];
+        const totalPages = Math.max(1, Math.ceil(bookItems.length / 8));
+        this._myShowcasePage = Math.max(0, Math.min(this._myShowcasePage || 0, totalPages - 1));
 
-        gridEl.innerHTML = items.map(item => {
-            const has = ownedHome.includes(item.id);
-            return `<div class="p-2.5 rounded-2xl border ${has ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-white'} flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-xl shrink-0">${item.icon}</span>
-                    <div class="min-w-0">
-                        <div class="font-bold text-xs text-slate-900 truncate">${item.name}</div>
-                        <div class="text-[10px] text-slate-500 truncate">${item.desc}</div>
-                    </div>
-                </div>
-                ${has
-                    ? `<span class="px-2 py-1 rounded-xl bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">✓ วางแล้ว</span>`
-                    : `<button type="button" onclick="XrayAssistant.buyOrUseItem('${item.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shrink-0">ซื้อ ${item.price} 🪙</button>`}
+        stageEl.innerHTML = this.buildRoomSceneHtml(this._currentMyHomeRoom, ownedHome, state, `${stage.icon} Lv.${stage.level}`, null, false, this._myShowcasePage);
+
+        if (room.isShowcase) {
+            const ownedTotal = bookItems.filter(i => i.owned).length;
+            const pageItems = bookItems.slice(this._myShowcasePage * 8, (this._myShowcasePage + 1) * 8);
+            if (titleEl) titleEl.textContent = `📖 สมุดสะสมของฉัน (${ownedTotal}/${bookItems.length} ชิ้น)`;
+
+            const pagerHtml = `<div class="sm:col-span-2 flex items-center justify-between gap-2 p-2 rounded-xl bg-indigo-50 border border-indigo-200 text-xs">
+                <button type="button" onclick="XrayAssistant.stepShowcasePage('my', -1)" ${this._myShowcasePage <= 0 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg font-bold transition ${this._myShowcasePage <= 0 ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200'}">◀ หน้าก่อน</button>
+                <span class="font-extrabold text-indigo-950">📖 หน้า ${this._myShowcasePage + 1} / ${totalPages}</span>
+                <button type="button" onclick="XrayAssistant.stepShowcasePage('my', 1)" ${this._myShowcasePage >= totalPages - 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg font-bold transition ${this._myShowcasePage >= totalPages - 1 ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200'}">หน้าถัดไป ▶</button>
             </div>`;
-        }).join('');
+
+            const cardsHtml = pageItems.map(r => r.owned
+                ? `<div class="p-2.5 rounded-2xl border border-amber-300 bg-amber-50/60 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-xl shrink-0">${escapeHTML(r.icon)}</span>
+                        <div class="min-w-0">
+                            <div class="font-bold text-xs text-slate-900 truncate">${escapeHTML(r.name)}</div>
+                            <div class="text-[10px] text-amber-800 font-semibold truncate">${escapeHTML(r.src)}</div>
+                        </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-lg bg-amber-200 text-amber-950 text-[10px] font-extrabold shrink-0">★${r.count}</span>
+                </div>`
+                : `<div class="p-2.5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 opacity-75">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-lg shrink-0 grayscale opacity-50">🔒</span>
+                        <div class="min-w-0">
+                            <div class="font-bold text-xs text-slate-500 truncate">??? (ยังไม่ปลดล็อก)</div>
+                            <div class="text-[10px] text-slate-400 truncate">${escapeHTML(r.src)}</div>
+                        </div>
+                    </div>
+                </div>`
+            ).join('');
+
+            gridEl.innerHTML = pagerHtml + cardsHtml;
+        } else {
+            const items = this.HOME_ITEMS.filter(i => i.room === room.id);
+            const ownedCount = items.filter(i => ownedHome.includes(i.id)).length;
+            if (titleEl) titleEl.textContent = `${room.icon} ของแต่ง${room.name} (${ownedCount}/5 ชิ้น)`;
+
+            gridEl.innerHTML = items.map(item => {
+                const has = ownedHome.includes(item.id);
+                return `<div class="p-2.5 rounded-2xl border ${has ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-white'} flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-xl shrink-0">${item.icon}</span>
+                        <div class="min-w-0">
+                            <div class="font-bold text-xs text-slate-900 truncate">${item.name}</div>
+                            <div class="text-[10px] text-slate-500 truncate">${item.desc}</div>
+                        </div>
+                    </div>
+                    ${has
+                        ? `<span class="px-2 py-1 rounded-xl bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">✓ วางแล้ว</span>`
+                        : `<button type="button" onclick="XrayAssistant.buyOrUseItem('${item.id}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shrink-0">ซื้อ ${item.price} 🪙</button>`}
+                </div>`;
+            }).join('');
+        }
     },
     renderPetModal() {
         const state = this.getPetState();
@@ -1186,16 +1369,29 @@ window.XrayAssistant = {
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
             }, true);
             this._pendingCloudSync = false;
+            this._cloudRetryCount = 0;
             return true;
         } catch (err) {
-            this._pendingCloudSync = true;
+            const code = String(err?.code || '').toLowerCase();
+            const isFatal = code === 'permission-denied' || code === 'resource-exhausted' || code === 'unauthenticated';
             console.warn('Cloud pet sync failed:', err?.code || err?.message);
+            if (isFatal || this._cloudRetryCount >= 3) {
+                this._pendingCloudSync = false;
+                return false;
+            }
+            this._pendingCloudSync = true;
+            this._cloudRetryCount += 1;
+            const backoffMs = 5000 * Math.pow(3, this._cloudRetryCount - 1); // 5s -> 15s -> 45s
+            if (this._cloudRetryTimer) clearTimeout(this._cloudRetryTimer);
+            this._cloudRetryTimer = setTimeout(() => {
+                this._cloudRetryTimer = null;
+                if (this._pendingCloudSync && navigator.onLine && currentUser && currentUser.role !== 'admin') {
+                    this._pushPetToCloud();
+                }
+            }, backoffMs);
             return false;
         } finally {
             this._cloudPushInFlight = false;
-            if (this._pendingCloudSync && navigator.onLine && currentUser && currentUser.role !== 'admin') {
-                this._pushPetToCloud();
-            }
         }
     },
     scheduleCloudPetSync(state, immediate = true) {
@@ -1333,8 +1529,11 @@ window.XrayAssistant = {
         }
         showToast('🔄 รีเซ็ตน้อง Xray เริ่มต้นใหม่เรียบร้อยแล้ว!', 'success');
     },
-    async claimPendingGifts() {
+    async claimPendingGifts(force = false) {
         if (!currentUser || !navigator.onLine) return;
+        const nowMs = Date.now();
+        if (!force && (nowMs - (this._lastGiftClaimMs || 0)) < 120000) return;
+        this._lastGiftClaimMs = nowMs;
         try {
             const snap = await withFsTimeout(
                 fs.collection(COL.PET_GIFTS).where('toUserId', '==', currentUser.id).get(),
@@ -1395,8 +1594,25 @@ window.XrayAssistant = {
         if (donateTxt) donateTxt.textContent = `${myState.dailyDonatedCoins || 0}/10`;
 
         const nowMs = Date.now();
-        const CACHE_TTL_MS = 5 * 60 * 1000;
+        const CACHE_TTL_MS = 15 * 60 * 1000; // ขยายแคชเป็น 15 นาที
         const REFRESH_COOLDOWN_MS = 30 * 1000;
+        const LS_FRIENDS_KEY = `lms_xray_friends_cache_${currentUser.id}`;
+
+        // ดึงจาก localStorage ก่อนหาก RAM ว่าง (เช่น เพิ่งเปิดแอปหรือกด F5)
+        if (!forceRefresh && this._friendsListCache.list.length === 0) {
+            try {
+                const saved = JSON.parse(localStorage.getItem(LS_FRIENDS_KEY) || 'null');
+                if (saved && Array.isArray(saved.list) && (nowMs - Number(saved.ts || 0)) < CACHE_TTL_MS) {
+                    this._friendsListCache = saved;
+                    this._friendsCache = {};
+                    this._friendsById = {};
+                    saved.list.forEach(f => {
+                        this._friendsCache[f.userId] = String(f.nickname || 'น้อง Xray').replace(/[^ก-๙a-zA-Z0-9\s]/g, '').trim() || 'น้อง Xray';
+                        this._friendsById[f.userId] = f;
+                    });
+                }
+            } catch (_) {}
+        }
 
         if (forceRefresh && (nowMs - this._friendsLastManualRefresh) < REFRESH_COOLDOWN_MS && this._friendsListCache.list.length > 0) {
             const waitSec = Math.ceil((REFRESH_COOLDOWN_MS - (nowMs - this._friendsLastManualRefresh)) / 1000);
@@ -1424,6 +1640,7 @@ window.XrayAssistant = {
                 .sort((a, b) => (a.hp ?? 100) - (b.hp ?? 100) || ((b.homeCount ?? b.petData?.homeItems?.length ?? 0) - (a.homeCount ?? a.petData?.homeItems?.length ?? 0)));
 
             this._friendsListCache = { ts: Date.now(), list: friends };
+            try { localStorage.setItem(LS_FRIENDS_KEY, JSON.stringify(this._friendsListCache)); } catch (_) {}
             if (forceRefresh) this._friendsLastManualRefresh = Date.now();
             this._friendsCache = {};
             this._friendsById = {};
@@ -1500,6 +1717,7 @@ window.XrayAssistant = {
         if (!this._friendsById[userId]) return;
         this._visitingFriendId = userId;
         this._visitingFriendRoom = 'living';
+        this._friendShowcasePage = 0;
         document.getElementById('petFriendsListView')?.classList.add('hidden');
         document.getElementById('petFriendVisitView')?.classList.remove('hidden');
         this.renderFriendHomeView();
@@ -1537,14 +1755,21 @@ window.XrayAssistant = {
         const remainDonate = Math.max(0, 10 - (myState.dailyDonatedCoins || 0));
         const donateDisabled = remainDonate <= 0 || (myState.coins || 0) <= 0;
 
+        const friendRares = Array.isArray(petData?.world?.rareCollection) ? petData.world.rareCollection : [];
         const roomTabsHtml = this.HOME_ROOMS.map(r => {
-            const cnt = this.HOME_ITEMS.filter(i => i.room === r.id && homeItems.includes(i.id)).length;
+            const cnt = r.isShowcase ? friendRares.length : this.HOME_ITEMS.filter(i => i.room === r.id && homeItems.includes(i.id)).length;
             const active = this._visitingFriendRoom === r.id;
-            return `<button type="button" onclick="XrayAssistant.selectFriendHomeRoom('${r.id}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap border transition ${active ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-200'}">${r.icon} ${r.name} (${cnt}/5)</button>`;
+            const badgeTxt = r.isShowcase ? `(${cnt})` : `(${cnt}/5)`;
+            return `<button type="button" onclick="XrayAssistant.selectFriendHomeRoom('${r.id}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap border transition ${active ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-200'}">${r.icon} ${r.name} ${badgeTxt}</button>`;
         }).join('');
 
         const justCelebrated = this._justVisitedFriendId === f.userId;
         if (justCelebrated) this._justVisitedFriendId = null;
+
+        const activeRoomObj = this.HOME_ROOMS.find(r => r.id === this._visitingFriendRoom);
+        const friendBook = (activeRoomObj && activeRoomObj.isShowcase) ? this.getShowcaseBook(friendRares) : [];
+        const friendTotalPages = Math.max(1, Math.ceil(friendBook.length / 8));
+        this._friendShowcasePage = Math.max(0, Math.min(this._friendShowcasePage || 0, friendTotalPages - 1));
 
         const sceneHtml = this.buildRoomSceneHtml(
             this._visitingFriendRoom,
@@ -1552,16 +1777,31 @@ window.XrayAssistant = {
             { ...petData, hp, nickname: safePetName },
             `${stage.icon} Lv.${stage.level} ${stage.name}`,
             myState,
-            justCelebrated
+            justCelebrated,
+            this._friendShowcasePage
         );
-        const roomItems = this.HOME_ITEMS.filter(i => i.room === this._visitingFriendRoom);
-        const itemsChipsHtml = roomItems.map(i => {
-            const has = homeItems.includes(i.id);
-            return `<div class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 ${has ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-400'}">
-                <span>${has ? i.icon : '🔒'}</span>
-                <span class="truncate">${has ? i.name : 'ยังไม่ปลดล็อก'}</span>
-            </div>`;
-        }).join('');
+        const itemsChipsHtml = (activeRoomObj && activeRoomObj.isShowcase)
+            ? (`<div class="col-span-full flex items-center justify-between gap-2 p-2 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px]">
+                    <button type="button" onclick="XrayAssistant.stepShowcasePage('friend', -1)" ${this._friendShowcasePage <= 0 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg font-bold ${this._friendShowcasePage <= 0 ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200'}">◀ หน้าก่อน</button>
+                    <span class="font-extrabold text-indigo-950">📖 สมุดสะสมเพื่อน (${friendRares.length}/${friendBook.length}) • หน้า ${this._friendShowcasePage + 1}/${friendTotalPages}</span>
+                    <button type="button" onclick="XrayAssistant.stepShowcasePage('friend', 1)" ${this._friendShowcasePage >= friendTotalPages - 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg font-bold ${this._friendShowcasePage >= friendTotalPages - 1 ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200'}">หน้าถัดไป ▶</button>
+                </div>` +
+                friendBook.slice(this._friendShowcasePage * 8, (this._friendShowcasePage + 1) * 8).map(r => r.owned
+                    ? `<div class="px-2.5 py-1.5 rounded-xl border bg-amber-50 border-amber-200 text-amber-900 text-[11px] font-bold flex items-center justify-between gap-1">
+                        <span class="truncate">${escapeHTML(r.icon)} ${escapeHTML(r.name)}</span>
+                        <span class="text-[10px] text-amber-700 shrink-0">★${r.count}</span>
+                    </div>`
+                    : `<div class="px-2.5 py-1.5 rounded-xl border border-dashed bg-slate-50 border-slate-200 text-slate-400 text-[11px] font-bold flex items-center gap-1">
+                        <span>🔒</span><span class="truncate">???</span>
+                    </div>`
+                ).join(''))
+            : this.HOME_ITEMS.filter(i => i.room === this._visitingFriendRoom).map(i => {
+                const has = homeItems.includes(i.id);
+                return `<div class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 ${has ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-slate-50 border-slate-200 text-slate-400'}">
+                    <span>${has ? i.icon : '🔒'}</span>
+                    <span class="truncate">${has ? i.name : 'ยังไม่ปลดล็อก'}</span>
+                </div>`;
+            }).join('');
 
         viewEl.innerHTML = `
             <div class="flex items-center justify-between gap-2">
@@ -1641,7 +1881,24 @@ window.XrayAssistant = {
                 if (!state.dailyVisitedFriends) state.dailyVisitedFriends = {};
                 state.dailyVisitedFriends[targetUserId] = true;
                 this._justVisitedFriendId = targetUserId;
-                showToast(`💖 ${myPetName} แวะเยี่ยมและส่งกำลังใจให้ ${targetPetName} (+5 HP) เรียบร้อย!`, 'success');
+
+                // บัฟพิเศษเมื่อเยี่ยมบ้านเพื่อนที่มีอาชีพ
+                const friendObj = this._friendsById && this._friendsById[targetUserId];
+                const friendProf = friendObj?.petData?.world?.profession || null;
+                let profBuffMsg = '';
+                if (friendProf && state.hp > 0) {
+                    if (friendProf === 'barista' || friendProf === 'florist') {
+                        state.mood = Math.min(100, (state.mood || 80) + 10);
+                        profBuffMsg = ' • ได้รับบัฟเพื่อน (+10% อารมณ์)';
+                    } else if (friendProf === 'pharmacist' || friendProf === 'chef') {
+                        state.hp = Math.min(100, (state.hp || 80) + 10);
+                        profBuffMsg = ' • ได้รับบัฟเพื่อน (+10 HP)';
+                    } else {
+                        state.exp = (state.exp || 0) + 15;
+                        profBuffMsg = ' • ได้รับบัฟเพื่อน (+15 EXP)';
+                    }
+                }
+                showToast(`💖 ${myPetName} แวะเยี่ยมและส่งกำลังใจให้ ${targetPetName} (+5 HP)${profBuffMsg}`, 'success');
             } else {
                 state.coins -= coinAmount;
                 state.dailyDonatedCoins = (state.dailyDonatedCoins || 0) + coinAmount;

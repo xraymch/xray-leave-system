@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>คู่มือแก้ปัญหาการใช้งานเบื้องต้น (ฉบับผู้ใช้งาน)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans Thai', sans-serif;
+            padding-bottom: env(safe-area-inset-bottom);
+            -webkit-tap-highlight-color: transparent;
+        }
+        html { scroll-behavior: smooth; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .sop-body {
+            transition: all 0.2s ease-out;
+        }
+        .chevron-icon {
+            transition: transform 0.2s ease;
+        }
+        .is-open .chevron-icon {
+            transform: rotate(180deg);
+        }
+        @media (max-width: 768px) {
+            input[type="search"], input[type="text"] {
+                font-size: 16px !important;
+            }
+        }
+        @media print {
+            @page { size: A4 portrait; margin: 12mm; }
+            body { background: #fff !important; color: #0f172a !important; font-size: 11.5px !important; }
+            .no-print { display: none !important; }
+            .sop-card { break-inside: avoid; box-shadow: none !important; border: 1px solid #cbd5e1 !important; margin-bottom: 12px !important; }
+            .sop-body { display: block !important; }
+            #mainLayout { display: block !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-20">
+
+    <!-- Top Sticky Header -->
+    <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-lg border-b border-slate-800 no-print">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-600 flex items-center justify-center font-extrabold text-base sm:text-lg shadow-inner shrink-0">
+                    📖
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="font-extrabold text-sm sm:text-base md:text-lg leading-tight truncate">คู่มือแก้ปัญหาการใช้งานเบื้องต้น (ฉบับผู้ใช้งาน)</h1>
+                        <span class="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">👤 สำหรับผู้ใช้งาน (User)</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300 truncate">รวมวิธีแก้ปัญหาที่พบบ่อย 19 กรณี สำหรับบุคลากรผู้ใช้งาน (User) • ระบบบริหารจัดการวันลา v1.7</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button type="button" id="toggleAllBtn" onclick="toggleAllCards()" class="px-2.5 sm:px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded-xl text-xs font-bold transition border border-slate-700 whitespace-nowrap">
+                    📂 ขยายทั้งหมด
+                </button>
+                <button type="button" onclick="window.print()" class="px-3 sm:px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shadow flex items-center gap-1 whitespace-nowrap">
+                    <span>🖨️</span><span class="hidden sm:inline">พิมพ์ / PDF</span>
+                </button>
+		<button type="button" onclick="closeGuideWindow()" class="px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition shadow whitespace-nowrap">
+                    ✕ ปิด
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile / iPad Search & Filter Bar (hidden on Desktop lg+) -->
+        <div class="lg:hidden bg-slate-800/95 border-t border-slate-700/80 px-3 sm:px-6 py-2.5 space-y-2">
+            <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+                <input type="search" id="mobileSearchInput" oninput="syncSearch(this.value)" placeholder="ค้นหาปัญหา เช่น ลืมรหัส, 12:00, เน็ตหลุด, พักร้อน..." class="w-full pl-9 pr-9 py-2 rounded-xl bg-slate-900 text-white placeholder-slate-400 border border-slate-700 focus:border-indigo-400 outline-none text-sm">
+                <button type="button" id="mobileClearBtn" onclick="syncSearch('')" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white px-1.5 py-0.5 text-xs font-bold">✕</button>
+            </div>
+            <div id="mobileCategoryPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div id="mainLayout" class="max-w-7xl mx-auto px-3 sm:px-6 mt-4 sm:mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Desktop Sticky Left Sidebar (PC Only: lg+) -->
+        <aside class="hidden lg:flex lg:col-span-4 xl:col-span-3 flex-col gap-4 sticky top-20 max-h-[calc(100vh-6rem)] no-print">
+            <!-- Search & Filter Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3 shrink-0">
+                <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+                    <input type="search" id="desktopSearchInput" oninput="syncSearch(this.value)" placeholder="ค้นหาปัญหาหรือคำสำคัญ..." class="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 focus:bg-white text-slate-900 border border-slate-300 focus:border-indigo-500 outline-none text-sm transition">
+                    <button type="button" id="desktopClearBtn" onclick="syncSearch('')" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 px-1 text-xs font-bold">✕</button>
+                </div>
+                <div>
+                    <div class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wide mb-1.5">หมวดหมู่ปัญหา</div>
+                    <div id="desktopCategoryPills" class="flex flex-col gap-1"></div>
+                </div>
+            </div>
+
+            <!-- Quick Jump List -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col min-h-0 flex-1">
+                <div class="flex items-center justify-between mb-2 shrink-0">
+                    <span class="text-xs font-extrabold text-slate-700">📌 สารบัญด่วน</span>
+                    <span id="sidebarCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">0 เคส</span>
+                </div>
+                <div id="sidebarQuickList" class="overflow-y-auto space-y-1 pr-1 flex-1 text-xs"></div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="lg:col-span-8 xl:col-span-9 space-y-4 sm:space-y-5 min-w-0">
+
+            <!-- Document Control Banner -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 sop-card">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap mb-1.5">
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">👤 สำหรับผู้ใช้งาน (User)</span>
+                            <span class="text-[11px] font-bold text-slate-500">รหัสเอกสาร: SOP-LMS-USER-v1.7</span>
+                        </div>
+                        <h2 class="text-lg sm:text-xl md:text-2xl font-extrabold text-slate-900">คู่มือแก้ปัญหาการใช้งานเบื้องต้น (ฉบับผู้ใช้งาน)</h2>
+                        <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">รวมวิธีแก้ปัญหาที่พบบ่อย 19 กรณี สำหรับบุคลากรผู้ใช้งาน (User) • ระบบบริหารจัดการวันลา v1.7</p>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1 md:min-w-[200px] shrink-0">
+                        <div class="flex justify-between gap-4"><span class="text-slate-500">เวอร์ชันระบบ:</span><strong class="text-indigo-700">v1.7 Dual-Cloud</strong></div>
+                        <div class="flex justify-between gap-4"><span class="text-slate-500">จำนวนกรณีทั้งหมด:</span><strong class="text-slate-900" id="totalCasesStat">19 เคส</strong></div>
+                        <div class="flex justify-between gap-4"><span class="text-slate-500">หน่วยงาน:</span><strong class="text-slate-800">แผนกรังสีวิทยา</strong></div>
+                    </div>
+                </div>
+            </section>
+
+            
+        <section id="summary" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 sop-card">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm sm:text-base md:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                    <span>📊</span> ตารางสรุปภาพรวมเมื่อระบบเครือข่าย/คลาวด์ขัดข้อง
+                </h2>
+                <span class="text-[11px] text-slate-500 hidden sm:inline">อ้างอิงเคสที่ 1–4</span>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 -mx-1 sm:mx-0">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm min-w-[580px]">
+                    <thead class="bg-slate-800 text-white">
+                        <tr>
+                            <th class="p-2.5 sm:p-3 font-bold">สถานการณ์</th>
+                            <th class="p-2.5 sm:p-3 font-bold text-center">ดูข้อมูลเดิม</th>
+                            <th class="p-2.5 sm:p-3 font-bold text-center">บันทึก/แก้ไข</th>
+                            <th class="p-2.5 sm:p-3 font-bold">สิ่งที่ระบบทำให้อัตโนมัติ</th>
+                            <th class="p-2.5 sm:p-3 font-bold text-center">ระดับ</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        <tr class="bg-amber-50/40">
+                            <td class="p-2.5 sm:p-3 font-bold text-slate-900">1. เน็ตอ่อน / เน็ตหลุด 100%</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้ (ในเครื่อง)</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-rose-600">ไม่ได้</td>
+                            <td class="p-2.5 sm:p-3 text-slate-700">ขึ้นแถบแดงเตือนด้านบน, หยุดการบันทึกกันข้อมูลเบิ้ล, ล็อกอินดูข้อมูลเดิมได้</td>
+                            <td class="p-2.5 sm:p-3 text-center"><span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">ปานกลาง</span></td>
+                        </tr>
+                        <tr class="bg-indigo-50/40">
+                            <td class="p-2.5 sm:p-3 font-bold text-slate-900">2. ระบบคลาวด์หลักล่ม</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้ (โหมดคลาวด์สำรอง)</td>
+                            <td class="p-2.5 sm:p-3 text-slate-700">สลับไปเก็บข้อมูลที่คลาวด์สำรองอัตโนมัติ และคอยซิงก์กลับทุก 20 วินาที</td>
+                            <td class="p-2.5 sm:p-3 text-center"><span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold text-[11px]">ต่ำ (อัตโนมัติ)</span></td>
+                        </tr>
+                        <tr class="bg-sky-50/40">
+                            <td class="p-2.5 sm:p-3 font-bold text-slate-900">3. ระบบคลาวด์สำรองล่ม</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้ปกติ</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้ปกติ</td>
+                            <td class="p-2.5 sm:p-3 text-slate-700">ใช้งานระบบหลักได้ 100% (งดแค่การส่งคลาวด์สำรองชั่วคราว)</td>
+                            <td class="p-2.5 sm:p-3 text-center"><span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold text-[11px]">ต่ำมาก</span></td>
+                        </tr>
+                        <tr class="bg-rose-50/40">
+                            <td class="p-2.5 sm:p-3 font-bold text-slate-900">4. คลาวด์ล่มทั้งหมด (มีเน็ต)</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-emerald-700">ได้ (ในเครื่อง)</td>
+                            <td class="p-2.5 sm:p-3 text-center font-bold text-rose-600">ไม่ได้</td>
+                            <td class="p-2.5 sm:p-3 text-slate-700">แจ้งเตือนสีแดงว่าบันทึกไม่ได้ และคอยตรวจสอบสัญญาณรอระบบฟื้นทุก 20 วินาที</td>
+                            <td class="p-2.5 sm:p-3 text-center"><span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[11px]">สูง (วิกฤต)</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        
+
+            <!-- Active Filter Status Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1 no-print">
+                <p id="resultStatusText" class="text-xs sm:text-sm font-bold text-slate-600">กำลังแสดงทั้งหมด 19 เคส</p>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="resetFilterBtn" onclick="resetAllFilters()" class="hidden px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
+                        ✕ ล้างตัวกรอง
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cases Accordion Container -->
+            <div id="casesContainer" class="space-y-3 sm:space-y-4"></div>
+
+            <!-- Empty State -->
+            <div id="emptyStateBox" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-2">
+                <div class="text-3xl">🔎</div>
+                <h3 class="font-extrabold text-slate-800 text-base">ไม่พบกรณีที่ตรงกับคำค้นหา</h3>
+                <p class="text-xs sm:text-sm text-slate-500">ลองค้นหาด้วยคำสั้นๆ เช่น <strong>เน็ต</strong>, <strong>12:00</strong>, <strong>รหัสผ่าน</strong>, <strong>พักร้อน</strong> หรือกดล้างตัวกรอง</p>
+                <button type="button" onclick="resetAllFilters()" class="mt-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm">
+                    แสดงทุกเคสทั้งหมด
+                </button>
+            </div>
+
+            <!-- Footer -->
+            <footer class="text-center text-xs text-slate-500 pt-6 border-t border-slate-200">
+                <p class="font-bold text-slate-700">เอกสารควบคุมการปฏิบัติงาน (SOP) • ระบบบริหารจัดการวันลา Advanced LMS v1.7</p>
+                <p class="mt-0.5">จัดทำขึ้นเพื่อบุคลากรผู้ใช้งาน (User) แผนกรังสีวิทยา</p>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Floating Back to Top Button -->
+    <button type="button" id="backToTopBtn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" class="hidden fixed bottom-5 right-4 sm:right-6 z-40 w-11 h-11 rounded-full bg-slate-900/90 hover:bg-indigo-600 text-white shadow-xl border border-white/20 flex items-center justify-center text-lg font-bold transition active:scale-95 no-print" title="กลับด้านบนสุด">
+        ↑
+    </button>
+
+    <script>
+        const IS_ADMIN_DOC = false;
+        const CATEGORIES = [{"id": "ALL", "icon": "📚", "short": "ทั้งหมด", "label": "แสดงทุกหมวดหมู่"}, {"id": "cloud", "icon": "🌐", "short": "เน็ต/ระบบล่ม", "label": "อินเทอร์เน็ตและระบบล่ม"}, {"id": "account", "icon": "🔐", "short": "บัญชี/มือถือ", "label": "ล็อกอิน บัญชี และมือถือ"}, {"id": "leave", "icon": "📅", "short": "วันลา/โควต้า", "label": "การจองวันลาและโควต้า"}, {"id": "features", "icon": "✨", "short": "Assign/แชท/Xray", "label": "Assign แชท น้อง Xray"}];
+        const CASES = [{"id": "u-case-1", "num": 1, "cat": "cloud", "color": "amber", "icon": "📶", "badge": "ไม่มีสัญญาณเน็ต", "shortTitle": "อินเทอร์เน็ตอ่อน / หลุด 100%", "title": "สัญญาณอินเทอร์เน็ตอ่อน ขาดหายเป็นช่วง หรือหลุด 100%", "keywords": "wifi 4g 5g ออฟไลน์ offline ช้า ค้าง แถบสีแดง 12 วินาที", "systemTitle": "⚙️ วิธีรับมืออัตโนมัติของโปรแกรม", "system": ["<strong>แจ้งเตือนทันทีที่เน็ตหลุด:</strong> ด้านบนสุดของหน้าจอจะขึ้นแถบสีแดงแจ้งว่า <em>\"ไม่มีสัญญาณอินเทอร์เน็ต\"</em>", "<strong>ป้องกันข้อมูลซ้ำหรือค้าง:</strong> ระบบจะไม่อนุญาตให้บันทึกหรือลบข้อมูลตอนไม่มีเน็ต และหากเน็ตช้าจนรอนานเกิน <strong>12 วินาที</strong> ระบบจะหยุดการบันทึกอัตโนมัติพร้อมขึ้นป้ายเตือนสีเหลือง เพื่อไม่ให้เกิดรายการจองเบิ้ล", "<strong>ยังเปิดดูข้อมูลเดิมได้:</strong> สำหรับผู้ที่เคยล็อกอินบนเครื่องนั้นมาก่อน สามารถเข้าสู่ระบบเพื่อดูปฏิทินและยอดวันลาล่าสุดที่เก็บสำรองไว้ในเครื่องได้ (ดูได้อย่างเดียว)", "<strong>นาฬิกาสำรอง:</strong> จุดสีข้างนาฬิกาด้านบนจะเปลี่ยนเป็น <strong>สีเหลืองกระพริบ</strong> โดยระบบจะใช้เวลาสำรองที่เคยเทียบกับเซิร์ฟเวอร์ไว้ล่าสุด"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["<strong>หากเห็นแถบสีแดงด้านบน:</strong> หยุดกดบันทึก แล้วสลับไปใช้เน็ตมือถือ (4G/5G) หรือย้ายจุดที่มีสัญญาณ", "<strong>หากขึ้นป้ายสีเหลือง \"สัญญาณเน็ตล่าช้า\":</strong> อย่าเพิ่งกดจองซ้ำ ให้รอสัญญาณนิ่งแล้วเปิดดูในปฏิทินก่อนว่ารายการเข้าหรือยัง", "<strong>หากต้องการแค่ดูคิวหรือตาราง Assignment:</strong> สามารถเปิดดูข้อมูลล่าสุดในเครื่องได้ตามปกติ", "<strong>หากใกล้ 12:00 น. แล้วเน็ตยังใช้ไม่ได้:</strong> รีบแจ้ง Admin โดยตรงเพื่อช่วยดำเนินการให้"], "tip": "ลองปิด-เปิดโหมดเครื่องบิน หรือสลับระหว่าง Wi-Fi กับ 4G/5G ก่อนกดทำรายการ", "recovery": ["แถบสีแดงจะหายไปและจุดข้างนาฬิกาจะกลับมาเป็น <strong>สีเขียว</strong> พร้อมอัปเดตข้อมูลล่าสุดให้อัตโนมัติ"]}, {"id": "u-case-2", "num": 2, "cat": "cloud", "color": "indigo", "icon": "🔥", "badge": "โหมดสำรองอัตโนมัติ", "shortTitle": "ระบบคลาวด์หลักไม่ทำงาน", "title": "ระบบคลาวด์หลักไม่ทำงาน", "keywords": "คลาวด์หลักล่ม โควต้าเต็ม โหมดสำรอง 20 วินาที", "systemTitle": "⚙️ วิธีรับมืออัตโนมัติของโปรแกรม", "system": ["<strong>สลับไปใช้ระบบสำรองทันที:</strong> เมื่อระบบหลักขัดข้องหรือโควต้าเต็ม โปรแกรมจะขึ้นป้ายเตือนสีเหลืองว่า <em>\"สลับไปใช้คลาวด์สำรองอัตโนมัติ ใช้งานต่อได้ทันที\"</em>", "<strong>บันทึกข้อมูลได้ต่อเนื่อง:</strong> รายการจอง แก้ไข หรือลบวันลา จะถูกส่งไปเก็บพักไว้ที่คลาวด์สำรองแทนทันที และแสดงผลบนหน้าจอให้เห็น", "<strong>อัปเดตข้อมูลทุก 20 วินาที:</strong> ระบบจะคอยดึงข้อมูลจากเซิร์ฟเวอร์สำรองมาอัปเดตให้ทุกเครื่องเห็นตรงกันทุกๆ 20 วินาที และคอยเช็กว่าระบบหลักกลับมาหรือยัง"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["<strong>กดปุ่มรับทราบป้ายสีเหลือง</strong> แล้วใช้งานจอง/แก้ไข/ลบวันลา และตาราง Assignment ได้ตามปกติ", "<strong>ห้ามกดปุ่มบันทึกซ้ำรัวๆ:</strong> รอให้ระบบบันทึกเสร็จ (อาจใช้เวลา 2–5 วินาที)", "<strong>งดเปลี่ยนรหัสผ่านหรือชื่อผู้ใช้งาน</strong> ชั่วคราวจนกว่าระบบหลักจะกลับมาปกติ"], "tip": "หากเกิดจากโควต้าฟรีของระบบหลักเต็ม ระบบจะรีเซ็ตโควต้าให้กลับมาใช้งานได้ใหม่ในช่วงเวลาประมาณ <strong>14:00–15:00 น.</strong> ของวันถัดไป", "recovery": ["เมื่อระบบหลักกลับมา ระบบจะดึงข้อมูลที่ทำไว้ช่วงฉุกเฉินกลับเข้าฐานข้อมูลหลักให้อัตโนมัติ พร้อมขึ้นป้ายสีเขียวแจ้งจำนวนรายการที่ซิงก์คืน"]}, {"id": "u-case-3", "num": 3, "cat": "cloud", "color": "sky", "icon": "☁️", "badge": "ระบบหลักปกติ 100%", "shortTitle": "ระบบคลาวด์สำรองไม่ทำงาน", "title": "ระบบคลาวด์สำรองไม่ทำงาน", "keywords": "ส่งเมลไม่ผ่าน backup สำรอง", "systemTitle": "⚙️ วิธีรับมืออัตโนมัติของโปรแกรม", "system": ["<strong>ไม่กระทบการใช้งานประจำวันเลย:</strong> ระบบจะบันทึกทุกอย่างลงคลาวด์หลักตามปกติ 100% โดยข้ามการส่งข้อมูลไปฝั่งสำรองแบบเงียบๆ ไม่ทำให้หน้าจอค้าง"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["<strong>ใช้งานได้ตามปกติทุกฟังก์ชัน 100%</strong> (จองลา, แก้ไข, ลบ, แชทกลุ่ม, ตาราง Assignment, น้อง Xray)", "ไม่ต้องดำเนินการใดๆ เพิ่มเติม"], "tip": "", "recovery": []}, {"id": "u-case-4", "num": 4, "cat": "cloud", "color": "rose", "icon": "🚨", "badge": "เหตุวิกฤต • แผนสำรอง", "shortTitle": "คลาวด์ล่มทั้งหมด (แต่มีเน็ต)", "title": "ระบบคลาวด์ไม่ทำงานทั้งหมด (แต่มีสัญญาณอินเทอร์เน็ต)", "keywords": "ล่มทั้งหมด บันทึกไม่ได้ ไลน์ line sandbox", "systemTitle": "⚙️ วิธีรับมืออัตโนมัติของโปรแกรม", "system": ["<strong>แจ้งเตือนชัดเจนว่าบันทึกไม่สำเร็จ:</strong> แม้มือถือจะมีเน็ต (ไม่ขึ้นแถบแดงเน็ตหลุด) แต่เมื่อกดบันทึก ระบบจะลองส่งทั้งคลาวด์หลักและคลาวด์สำรองแล้วไม่ผ่าน จึงขึ้นป้ายเตือนสีแดงแจ้งว่า <em>\"ไม่สามารถบันทึกข้อมูลลงระบบสำรองได้\"</em> เพื่อให้รู้ว่าข้อมูลยังไม่เข้า", "<strong>ยังเปิดดูข้อมูลเดิมในเครื่องได้:</strong> สามารถเปิดดูปฏิทิน คิวลาเดิม และยอดวันลาล่าสุดจากข้อมูลที่เก็บแคชไว้ในเครื่องได้", "<strong>คอยตรวจสอบสัญญาณอัตโนมัติ:</strong> ระบบจะคอยเช็กทุก 20 วินาทีเพื่อรอให้เซิร์ฟเวอร์กลับมาทำงาน"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["<strong>หยุดกดบันทึกซ้ำ</strong> เมื่อเห็นป้ายแจ้งเตือนสีแดงว่าบันทึกไม่สำเร็จ", "<strong>แจ้งจอง/แก้ไข/ลบวันลาผ่านกลุ่ม LINE แผนก</strong> โดยระบุวันที่ ประเภท และจำนวนวันให้ชัดเจน", "<strong>ห้ามลบแอปหรือล้างแคชเบราว์เซอร์</strong> เพื่อให้ยังเปิดดูคิวลาเดิมในเครื่องได้"], "tip": "", "recovery": ["<strong>คีย์รายการย้อนหลัง:</strong> บันทึกคิวลาที่รับแจ้งทาง LINE ลงในปฏิทินตามลำดับเวลาจริง", "<strong>ปิดโหมดปรับปรุงระบบ</strong> และแจ้งกลุ่ม LINE แผนกให้กลับมาใช้งานได้ตามปกติ"]}, {"id": "u-case-5", "num": 5, "cat": "account", "color": "purple", "icon": "🔐", "badge": "การเข้าสู่ระบบ", "shortTitle": "ลืมรหัส / โดนล็อค 3 นาที / เด้งออกเอง", "title": "ลืมรหัสผ่าน / กรอกผิดครบ 5 ครั้ง (ถูกล็อค) / ระบบเด้งออกเอง", "keywords": "รหัสผ่าน ล็อค 3 นาที 10 นาที เด้งออก ลืมรหัส", "systemTitle": "⚙️ วิธีรับมืออัตโนมัติของโปรแกรม", "system": ["<strong>ป้องกันการเดารหัสผ่าน:</strong> หากกรอกรหัสผ่านผิดครบ <strong>5 ครั้ง</strong> ระบบจะระงับการเข้าสู่ระบบชั่วคราว <strong>3 นาที</strong> (มีเวลานับถอยหลัง) และส่งแจ้งเตือนไปยังแผงควบคุมของ Admin อัตโนมัติ", "<strong>ป้องกันผู้อื่นแอบใช้เครื่อง:</strong> หากเปิดหน้าจอทิ้งไว้โดยไม่แตะต้องเกิน <strong>10 นาที</strong> ระบบจะออกจากระบบอัตโนมัติเพื่อความปลอดภัย"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["<strong>กรณีถูกล็อค 3 นาที:</strong> รอจนเวลานับถอยหลังหมดแล้วค่อยกรอกใหม่ (ตรวจแป้นพิมพ์ภาษาอังกฤษ/ตัวพิมพ์เล็ก-ใหญ่ให้ดี)", "<strong>กรณีลืมรหัสผ่านหรือ Username:</strong> กดปุ่ม <strong>\"ลืมการเข้าใช้งาน? (แจ้ง Admin รีเซ็ต)\"</strong> ที่หน้าล็อกอิน → พิมพ์ <strong>ชื่อ-สกุลจริง</strong> ที่ลงทะเบียนไว้แล้วกดส่ง", "<strong>กรณีระบบเด้งออกเอง:</strong> เป็นการทำงานปกติเมื่อพักหน้าจอเกิน 10 นาที ให้ล็อกอินกลับเข้ามาใหม่ได้เลย"], "tip": "", "recovery": []}, {"id": "u-case-6", "num": 6, "cat": "leave", "color": "teal", "icon": "📅", "badge": "กติกาและโควต้า", "shortTitle": "จอง-แก้-ลบไม่ได้ / ติดล็อค 12:00 น.", "title": "จอง-แก้ไข-ลบวันลาไม่ได้ / ติดล็อค 12:00 น. / พักร้อนไม่พอ", "keywords": "12:00 ล็อค จองไม่ได้ ลบไม่ได้ วันเสาร์ วันอาทิตย์ วันหยุด พักร้อน Activate", "systemTitle": "⚙️ สาเหตุที่ระบบบล็อกอัตโนมัติ (ตามกติกาแผนก)", "system": ["<strong>บัญชีสมัครใหม่ยังไม่ได้เปิดใช้งาน:</strong> จะมีแถบสีเหลืองด้านบนเตือนว่า <em>รอการเปิดใช้งาน (Pending Activation)</em> และซ่อนฟอร์มจองลาไว้", "<strong>เลยเวลาตัดรอบ 12:00 น. ของวันที่ลา:</strong> ระบบจะล็อคการจอง แก้ไข และลบโดยอัตโนมัติ (อิงเวลาประเทศไทยจากเซิร์ฟเวอร์ การปรับเวลามือถือถอยหลังไม่สามารถปลดล็อคได้)", "<strong>เงื่อนไขวันและโควต้า:</strong> ห้ามจองตรงวันอาทิตย์/วันหยุดนักขัตฤกษ์, ห้ามจองซ้ำวันเดิม, วันเสาร์ลาได้เฉพาะ 0.5 วัน, ห้ามเกินโควต้ารายเดือน/รายปี และหากวันลาพักร้อนหมด ระบบจะเตือนและสลับเป็น <strong>หักวันบวกสะสม</strong> ให้แทน"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["<strong>หากสมัครใหม่:</strong> กดปุ่มแจ้ง Admin หรือทักในกลุ่มเพื่อให้ Admin กำหนดโควต้าและกดเปิดใช้งาน (Activate)", "<strong>หากต้องการเปลี่ยนจำนวนวัน/ประเภท (ก่อน 12:00 น.):</strong> ให้กดปุ่ม <strong>✏️ แก้ไข</strong> แทนการกดลบ เพื่อไม่ให้ลำดับคิวเดิมหลุด", "<strong>หากติดล็อค 12:00 น. หรือรายการอนุมัติแล้ว:</strong> แจ้ง Admin โดยระบุให้ครบ 3 อย่าง (วันที่, ประเภท+จำนวนวัน, สิ่งที่ต้องการให้แก้)"], "tip": "", "recovery": []}, {"id": "u-case-7", "num": 7, "cat": "account", "color": "orange", "icon": "📱", "badge": "อุปกรณ์และแคช", "shortTitle": "ถามรหัส 4 หลักตลอด / ขึ้นให้อัปเดต", "title": "ระบบถามรหัสสุ่ม 4 หลักทุกครั้ง / ขึ้นหน้าจอให้ \"อัปเดตเวอร์ชันใหม่\"", "keywords": "4 หลัก หน้าจอโฮม ติดตั้งแอป iphone android อัปเดตเวอร์ชัน", "systemTitle": "⚙️ วิธีรับมืออัตโนมัติของโปรแกรม", "system": ["<strong>ระบบความปลอดภัยอุปกรณ์:</strong> หากเปิดเว็บผ่านลิงก์ใน LINE หรือเบราว์เซอร์ทั่วไป ระบบจะถือเป็น <em>โหมดชั่วคราว (ไม่จดจำเครื่อง)</em> จึงให้กดรหัสสุ่ม 4 หลักยืนยันตัวตนทุกครั้งก่อนบันทึก เพื่อป้องกันคนอื่นแอบใช้บัญชี", "<strong>ระบบบังคับอัปเดตเวอร์ชัน:</strong> เมื่อ Admin อัปเดตระบบใหม่ หน้าจอมือถือที่ยังจำหน้าเว็บเก่าอยู่จะขึ้นป๊อปอัป <em>\"พบเวอร์ชันใหม่ของระบบ\"</em> เพื่อให้ทุกคนใช้กติกาและยอดวันลาเวอร์ชันเดียวกัน"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["<strong>แก้ปัญหาถามรหัส 4 หลักบ่อย:</strong> ติดตั้งเว็บไว้ที่หน้าจอหลักของมือถือ (<strong>iPhone:</strong> กดแชร์ → เพิ่มไปยังหน้าจอโฮม / <strong>Android:</strong> กดจุด 3 จุด → ติดตั้งแอป) แล้วเปิดจากไอคอนนั้น ยืนยันรหัส 4 หลักเพียงครั้งเดียวจบ", "<strong>แก้ปัญหาขึ้นหน้าจออัปเดตเวอร์ชัน:</strong> กดปุ่มสีน้ำเงิน <strong>\"อัปเดตและรีเฟรชหน้าเว็บตอนนี้\"</strong> ระบบจะโหลดเวอร์ชันล่าสุดให้ทันที"], "tip": "", "recovery": []}, {"id": "u-case-8", "num": 8, "cat": "leave", "color": "blue", "icon": "🧮", "badge": "การคำนวณยอดวันลา", "shortTitle": "ยอดไม่ลด / ติดลบ / พักร้อนเป็น 0", "title": "จองแล้วทำไมยอดในการ์ดไม่ลด / ยอดติดลบสีแดง / พักร้อนกลายเป็น 0", "keywords": "ยอดไม่ลด ติดลบ สีแดง พักร้อน 0 วันที่มีผล 1 พ.ค. 30 เม.ย.", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม (ไม่ใช่บั๊ก)", "system": ["<strong>จองแล้วการ์ดด้านบนยังไม่ลด:</strong> การ์ดวันบวกสะสมและวันลาพักร้อนจะหักยอดออกก็ต่อเมื่อ Admin กด <strong>อนุมัติแล้ว</strong> เท่านั้น แต่แถบ <em>สิทธิการลาต่อเดือน/ต่อปี</em> ใต้ชื่อเดือนจะนับรวมทันทีที่จอง", "<strong>ยอดคงเหลือติดลบ (ตัวเลขสีแดง):</strong> เกิดจากการจองวันบวกสะสมล่วงหน้าเกินยอดที่มีอยู่จริง (แต่ยังไม่เกินเพดานเดือน/ปี) ซึ่งระบบอนุญาตให้จองได้พร้อมป้ายเตือนสีเหลือง พอถึงวันจริงและ Admin อนุมัติ ยอดจึงติดลบ", "<strong>วันลาพักร้อนขึ้น 0 วัน หรือเพิ่มแล้วยังไม่ขึ้น:</strong> วันลาพักร้อนตัดรอบทุกวันที่ <strong>1 พ.ค. – 30 เม.ย.</strong> เมื่อขึ้นรอบใหม่จะเริ่มที่ 0 เสมอ และหาก Admin เพิ่มสิทธิ์โดยตั้ง <em>วันที่มีผล (Effective Date)</em> เป็นวันในอนาคต ยอดจะยังไม่บวกเข้าการ์ดจนกว่าจะถึงวันนั้น"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["กดเมนู <strong>ประวัติการลา → ประวัติความเคลื่อนไหวโควต้า</strong> เพื่อดูรายการเพิ่ม–หัก–รอมีผล (Statement รายเดือน) ได้ด้วยตนเอง", "หากยอดติดลบ สามารถรอรับวันบวกสะสมเพิ่มในอนาคตมาหักกลบ หรือแจ้ง Admin ช่วยปรับรายการได้"], "tip": "", "recovery": []}, {"id": "u-case-9", "num": 9, "cat": "features", "color": "pink", "icon": "👀", "badge": "สิทธิ์การมองเห็น", "shortTitle": "ไม่เห็นคิวเพื่อน / ไม่มีปุ่มแชทกลุ่ม", "title": "มองไม่เห็นคิวลาเพื่อนบางคน / ไม่มีปุ่ม \"แชทกลุ่ม\" / ไม่เห็นหมายเหตุ", "keywords": "ไม่เห็นเพื่อน แชทกลุ่ม หมายเหตุ ตำแหน่ง นักรังสี ผู้ช่วย ธุรการ", "systemTitle": "⚙️ กติกาการแบ่งสิทธิ์ของระบบ", "system": ["<strong>แยกการมองเห็นตามตำแหน่งงาน:</strong> บนปฏิทินจะแสดงเฉพาะคิวลาของเพื่อนที่อยู่ <strong>กลุ่มตำแหน่งงานเดียวกัน</strong> (เช่น นักรังสีการแพทย์เห็นเฉพาะนักรังสีฯ, ผู้ช่วย/ธุรการเห็นเฉพาะผู้ช่วย/ธุรการ)", "<strong>ห้องแชทกลุ่ม:</strong> สงวนสิทธิ์เฉพาะตำแหน่ง <strong>นักรังสีการแพทย์และ Admin</strong> เท่านั้น ตำแหน่งผู้ช่วย/ธุรการจะไม่เห็นปุ่มนี้", "<strong>หมายเหตุจาก Admin (📝):</strong> จะแสดงให้เห็นเฉพาะ <strong>Admin และเจ้าของรายการลานั้น</strong> เท่านั้น เพื่อความเป็นส่วนตัว"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["ตรวจสอบตำแหน่งงานของตนเองได้ที่เมนู <strong>ตั้งค่าการเข้าสู่ระบบ → ข้อมูลบัญชีปัจจุบัน</strong>", "หากพบว่าลงทะเบียนเลือกตำแหน่งงานผิดตั้งแต่แรก ให้แจ้ง Admin ช่วยแก้ไขให้ (ผู้ใช้ไม่สามารถแก้ตำแหน่งเองได้)"], "tip": "", "recovery": []}, {"id": "u-case-10", "num": 10, "cat": "features", "color": "slate", "icon": "📋", "badge": "Assign & ปิดปรับปรุง", "shortTitle": "Assign แก้ไม่ได้ / หน้าจอปิดปรับปรุง", "title": "ตาราง Assignment กดแก้ไขไม่ได้ / หน้าจอขึ้น \"ปิดปรับปรุงระบบชั่วคราว\"", "keywords": "assign assignment ตารางงาน ปิดปรับปรุง maintenance 7 วัน", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม", "system": ["<strong>ตาราง Assignment ที่เด้งขึ้นตอนล็อกอิน:</strong> ระบบตั้งใจให้เป็นโหมด <strong>ดูอย่างเดียว</strong> (ซ่อนปุ่มแก้ไขและช่องเลือกวันที่) เพื่อแจ้งตารางงานของวันนี้โดยไม่ให้เผลอกดโดนข้อมูล", "<strong>เงื่อนไขการแก้ไขตาราง Assignment:</strong> แก้ไขได้เฉพาะช่วง <strong>ย้อนหลัง 7 วัน ถึงล่วงหน้า 7 วัน</strong> และติดล็อคเวลา <strong>12:00 น.</strong> ของวันนั้นเช่นเดียวกับวันลา", "<strong>หน้าจอ \"ปิดปรับปรุงระบบชั่วคราว\":</strong> เกิดจาก Admin เปิดโหมดบำรุงรักษาเพื่อปรับฐานข้อมูลหรือเคลียร์คิว ผู้ใช้ทั่วไปจะยังเข้าใช้งานไม่ได้จนกว่า Admin จะปิดโหมดนี้"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["<strong>หากต้องการลงชื่อในตาราง Assignment:</strong> ให้กด <strong>ปิด</strong> หน้าต่างที่เด้งตอนล็อกอินก่อน แล้วกดปุ่ม <strong>Assign</strong> บนแถบเมนู (ด้านบนหรือด้านล่างมือถือ) → กด <strong>✏️ แก้ไข → พิมพ์ → 💾 บันทึก</strong>", "<strong>หากขึ้นหน้าจอปิดปรับปรุงระบบ:</strong> ให้รอสักครู่ เมื่อ Admin ปิดโหมดปรับปรุง หน้าจอจะปลดล็อคให้ใช้งานต่อได้ทันทีโดยไม่ต้องล็อกอินใหม่"], "tip": "", "recovery": []}, {"id": "u-case-11", "num": 11, "cat": "cloud", "color": "cyan", "icon": "🔄", "badge": "แคชในเครื่องค้าง", "shortTitle": "ข้อมูลไม่ตรงกับเพื่อน (แคชค้าง)", "title": "ข้อมูลในเครื่องไม่ตรงกับเพื่อน / ยอดหรือคิวไม่อัปเดต", "keywords": "แคช cache ไม่อัปเดต ไม่ตรงเพื่อน รีเฟรช", "systemTitle": "⚙️ สาเหตุที่เกิดขึ้นได้", "system": ["<strong>ระบบเก็บข้อมูลบางส่วนไว้ในเครื่อง (Cache):</strong> เพื่อช่วยให้เปิดเว็บได้เร็วและประหยัดเน็ต แต่หากสัญญาณเน็ตหลุดระหว่างซิงก์ หรือเครื่องพักหน้าจอนานๆ อาจทำให้ข้อมูลที่แสดงค้างอยู่ที่ข้อมูลชุดเก่า"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["ลองปิดแอปแล้วเปิดใหม่ หรือกดรีเฟรชหน้าเว็บ 1 ครั้ง", "หากยังไม่ตรง ให้กด <strong>ออกจากระบบ (Logout)</strong> แล้วล็อกอินเข้ามาใหม่ ระบบจะดึงข้อมูลล่าสุดจากคลาวด์ให้ทันที"], "tip": "", "recovery": []}, {"id": "u-case-12", "num": 12, "cat": "features", "color": "lime", "icon": "🧹", "badge": "เคลียร์ข้อมูลตามรอบ", "shortTitle": "ประวัติโควต้า / แชท / Assign เก่าหายไป", "title": "ประวัติโควต้าเก่า / ข้อความแชทเก่า / ตาราง Assign เก่าหายไป", "keywords": "หาย 7 วัน 15 วัน 3 เดือน 16 มกราคม 3 ปี เคลียร์อัตโนมัติ", "systemTitle": "⚙️ ระยะเวลาการเก็บข้อมูลอัตโนมัติ (ไม่ได้ข้อมูลสูญหาย)", "system": ["<strong>ตาราง Assignment ประจำวัน:</strong> เก็บย้อนหลัง <strong>7 วัน</strong> (เก่ากว่า 7 วันระบบจะลบออกอัตโนมัติ)", "<strong>ห้องแชทกลุ่ม:</strong> เก็บข้อความย้อนหลัง <strong>15 วัน</strong> (เก่ากว่า 15 วันระบบจะลบออกอัตโนมัติ)", "<strong>ประวัติเพดานโควต้ารายเดือน / รายปี:</strong> รายเดือนดูย้อนหลังได้ <strong>3 เดือน</strong> ส่วนรายปีจะตัดรอบและเคลียร์ปีเก่าทุกวันที่ <strong>16 มกราคม</strong> ของทุกปี", "<strong>ใบลาที่เก่าเกิน 3 ปี:</strong> ระบบจะรวบยอดหักสะสมเก็บไว้ในประวัติโควต้า (ยอดคงเหลือไม่เพี้ยน) แล้วลบใบลาเก่าเกิน 3 ปีออก"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["หากมีข้อความสำคัญในแชทกลุ่ม ควรจดบันทึกหรือแคปหน้าจอเก็บไว้ก่อนครบ 15 วัน", "ไม่ต้องกังวลเรื่องยอดวันบวกสะสม เพราะระบบคำนวณทบยอดสุทธิให้ถูกต้องเสมอ"], "tip": "", "recovery": []}, {"id": "u-case-13", "num": 13, "cat": "account", "color": "rose", "icon": "🪪", "badge": "การสมัครและบัญชี", "shortTitle": "สมัครใหม่ไม่ผ่าน / บัญชีถูกยกเลิก", "title": "ลงทะเบียนใหม่ไม่ผ่าน (ชื่อซ้ำ/รหัสไม่ผ่าน) หรือขึ้นว่า \"บัญชีถูกยกเลิกแล้ว\"", "keywords": "ลงทะเบียน สมัครสมาชิก ชื่อซ้ำ username บัญชีถูกยกเลิก", "systemTitle": "⚙️ กติกาการตรวจสอบบัญชีของระบบ", "system": ["<strong>เกณฑ์การตั้งชื่อผู้ใช้และรหัสผ่าน:</strong> Username ต้องเป็นภาษาอังกฤษหรือตัวเลขเท่านั้น (ห้ามเว้นวรรค/ภาษาไทย) และรหัสผ่านใหม่ต้องยาว <strong>6–8 ตัวอักษร</strong>", "<strong>ป้องกันบัญชีซ้ำซ้อน:</strong> ระบบไม่อนุญาตให้มี Username หรือชื่อ-สกุลซ้ำกันในระบบ", "<strong>บัญชีที่ถูกลบไปแล้ว:</strong> หาก Admin ลบชื่อผู้ใช้งานออกจากระบบ (เช่น ลาออก/ย้ายแผนก) เมื่อนำ Username เดิมมาล็อกอิน ระบบจะแจ้งว่า <em>\"บัญชีผู้ใช้งานนี้ถูกยกเลิกออกจากระบบแล้ว\"</em>"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["ตรวจสอบว่าไม่ได้เผลอใส่ช่องว่างหรือภาษาไทยในช่อง Username และตั้งรหัสผ่านให้ครบ 6–8 ตัวอักษร", "หากเคยสมัครไว้แล้วแต่จำรหัสไม่ได้ <strong>ห้ามสมัครซ้ำ</strong> ให้กดปุ่ม <strong>ลืมการเข้าใช้งาน?</strong> แจ้ง Admin รีเซ็ตให้แทน"], "tip": "", "recovery": []}, {"id": "u-case-14", "num": 14, "cat": "leave", "color": "emerald", "icon": "🗓️", "badge": "ขอบเขตปฏิทิน", "shortTitle": "เลื่อนปฏิทินย้อนหลัง/ล่วงหน้าไม่ได้", "title": "เลื่อนปฏิทินดูย้อนหลังหรือจองล่วงหน้าไม่ได้", "keywords": "ปฏิทิน เลื่อนไม่ได้ ย้อนหลัง ล่วงหน้า ปี วันนี้", "systemTitle": "⚙️ ขอบเขตการแสดงผลปฏิทินของระบบ", "system": ["<strong>ย้อนหลัง:</strong> ผู้ใช้งานทั่วไปเลื่อนดูปฏิทินย้อนหลังได้สูงสุด <strong>1 ปี</strong> (Admin ดูย้อนหลังได้ 3 ปี)", "<strong>ล่วงหน้า:</strong> เลื่อนดูและจองล่วงหน้าได้ตามจำนวนปีที่ Admin กำหนดไว้ในหน้าตั้งค่าระบบ (ค่าเริ่มต้น <strong>2 ปี</strong> ปรับได้สูงสุด 5 ปี) หากกดเกินขอบเขตจะขึ้นป้ายเตือนสีเหลือง"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["หากต้องการกลับมาเดือนปัจจุบันอย่างรวดเร็ว ให้กดปุ่ม <strong>\"วันนี้\"</strong> ข้างลูกศรเปลี่ยนเดือน", "หากต้องการดูประวัติการลาย้อนหลังหรือวางแผนล่วงหน้าเกินขอบเขต ให้ติดต่อ Admin"], "tip": "", "recovery": []}, {"id": "u-case-15", "num": 15, "cat": "features", "color": "pink", "icon": "🐾", "badge": "ผู้ช่วยน้อง Xray", "shortTitle": "ปัญหาผู้ช่วยน้อง Xray (เหรียญ/HP)", "title": "ปัญหาผู้ช่วยน้อง Xray (กดดูแลไม่ได้อีก / เหรียญไม่เพิ่ม / ตัวน้องหายไป)", "keywords": "น้อง xray สัตว์เลี้ยง เหรียญ hp หาย ลาก บังหน้าจอ", "systemTitle": "⚙️ กติกาการทำงานของน้อง Xray", "system": ["<strong>จำกัดรอบการดูแลต่อวัน:</strong> ทำกิจกรรมดูแลน้องได้ <strong>อย่างละ 1 ครั้ง/วัน</strong> และรับเหรียญสะสมได้สูงสุด <strong>10 เหรียญ/วัน</strong> (จะรีเซ็ตใหม่ในวันถัดไป)", "<strong>โหมดวันลาทำงาน:</strong> วันไหนที่พนักงานมีคิวลางาน ระบบจะแช่แข็งสุขภาพ (HP) ของน้องให้ไม่ลดลงโดยอัตโนมัติ", "<strong>ตัวน้องหายไปจากหน้าจอ:</strong> ระบบจะซ่อนตัวน้องอัตโนมัติเมื่อเข้าหน้าแผงควบคุมเพื่อไม่ให้บังตาราง และจะกลับมาแสดงเมื่อกดกลับหน้าปฏิทิน"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["หากตัวน้องลอยไปบังปุ่มหรือข้อมูลบนปฏิทิน สามารถ <strong>แตะค้างที่ตัวน้องแล้วลากย้าย</strong> ไปไว้มุมอื่นของหน้าจอได้ทันที", "หากน้องมีป้ายแจ้งเตือนค้างอยู่ สามารถกดปุ่ม <strong>✕</strong> ที่มุมป้ายเพื่อซ่อนชั่วคราวได้"], "tip": "", "recovery": []}, {"id": "u-case-16", "num": 16, "cat": "account", "color": "teal", "icon": "✏️", "badge": "ข้อมูลส่วนตัว", "shortTitle": "เตือนรหัสสั้นกว่า 6 ตัว / ขอเปลี่ยนชื่อ", "title": "ระบบขึ้นเตือน \"รหัสผ่านสั้นกว่า 6 ตัวอักษร\" / ต้องการเปลี่ยนชื่อ-สกุล", "keywords": "รหัสสั้น 4 ตัว 5 ตัว เปลี่ยนชื่อ เปลี่ยนนามสกุล ตำแหน่ง", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม", "system": ["<strong>รหัสผ่านเก่า (4–5 ตัวอักษร):</strong> บัญชีที่สมัครไว้ตั้งแต่เวอร์ชันเก่ายังล็อกอินได้ตามปกติ แต่ระบบจะขึ้นป้ายสีเหลืองแนะนำให้เปลี่ยนเป็น <strong>6–8 ตัวอักษร</strong> เพื่อความปลอดภัย", "<strong>การเปลี่ยนชื่อ-สกุล หรือตำแหน่งงาน:</strong> ผู้ใช้งานเปลี่ยนเองไม่ได้เพื่อป้องกันชื่อไม่ตรงกับรายงาน แต่เมื่อ Admin แก้ไขชื่อให้ ระบบจะอัปเดตชื่อใหม่ทับลงในประวัติการลาทั้งหมดให้อัตโนมัติ"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["<strong>หากขึ้นเตือนรหัสสั้น:</strong> ไปที่เมนู <strong>ตั้งค่าการเข้าสู่ระบบ</strong> กรอกรหัสผ่านใหม่ (6–8 ตัวอักษร) + รหัสปัจจุบัน แล้วกดบันทึก", "<strong>หากต้องการเปลี่ยนชื่อ-สกุล (เช่น เปลี่ยนนามสกุล) หรือย้ายตำแหน่ง:</strong> แจ้งให้ Admin เป็นผู้แก้ไขให้"], "tip": "", "recovery": []}, {"id": "u-case-17", "num": 17, "cat": "account", "color": "indigo", "icon": "📲", "badge": "ย้ายอุปกรณ์", "shortTitle": "เปลี่ยนมือถือใหม่ (ออฟไลน์ไม่ได้/ยืนยันเครื่อง)", "title": "เปลี่ยนมือถือเครื่องใหม่ (เข้าโหมดออฟไลน์ไม่ได้ / ต้องยืนยันเครื่องใหม่)", "keywords": "มือถือใหม่ เครื่องใหม่ ย้ายเครื่อง ขายเครื่อง ออฟไลน์", "systemTitle": "⚙️ หลักการทำงานของโปรแกรม", "system": ["<strong>การล็อกอินตอนไม่มีเน็ต (Offline):</strong> ระบบจะอนุญาตให้เข้าดูข้อมูลแบบออฟไลน์ได้เฉพาะเครื่องที่ <strong>เคยล็อกอินบัญชีนั้นขณะมีอินเทอร์เน็ตแล้วอย่างน้อย 1 ครั้ง</strong> เท่านั้น", "<strong>การจดจำอุปกรณ์ (Trusted Device):</strong> สิทธิ์การจดจำเครื่องจะผูกติดกับมือถือเครื่องเดิม เมื่อเปลี่ยนเครื่องใหม่หรือล้างเครื่อง ระบบจะให้ติดตั้งแอปบนหน้าจอโฮมและยืนยันรหัส 4 หลักใหม่ 1 ครั้ง"], "userTitle": "สิ่งที่ User ต้องทำเมื่อเปลี่ยนมือถือใหม่", "userSteps": ["เชื่อมต่ออินเทอร์เน็ต แล้วติดตั้งเว็บลงหน้าจอโฮมของเครื่องใหม่ (<strong>iPhone:</strong> เพิ่มไปยังหน้าจอโฮม / <strong>Android:</strong> ติดตั้งแอป)", "เปิดจากไอคอนหน้าจอโฮมแล้วล็อกอินครั้งแรกขณะมีเน็ต → กดรหัสสุ่ม 4 หลักเพื่อจดจำเครื่องใหม่เพียงครั้งเดียวจบ", "<strong>กรณีส่งต่อ/ขายมือถือเครื่องเก่า:</strong> แนะนำให้กด <strong>ออกจากระบบ</strong> และไปที่ <strong>ตั้งค่าการเข้าสู่ระบบ → ข้อมูลบัญชีปัจจุบัน → ล้างการจดจำอุปกรณ์นี้</strong> ก่อนส่งมอบเครื่อง"], "tip": "", "recovery": []}, {"id": "u-case-18", "num": 18, "cat": "leave", "color": "emerald", "icon": "⚖️", "badge": "การลาแบบหักผสม", "shortTitle": "ลาเต็มวันแบบหักผสม (พักร้อน 0.5 + วันบวก 0.5)", "title": "ต้องการลาเต็มวัน (1 วัน) แบบหักผสม 2 ประเภท (พักร้อน 0.5 + วันบวกสะสม 0.5)", "keywords": "หักผสม ครึ่งวัน 0.5 จองซ้ำ เต็มวัน", "systemTitle": "⚙️ กติกาการจองของระบบ", "system": ["ระบบกำหนดให้ <strong>1 คน จองได้ไม่เกิน 1 รายการต่อวัน</strong> (ห้ามจองซ้ำวันเดิม) เพื่อป้องกันคิวซ้ำซ้อนบนปฏิทิน ดังนั้นผู้ใช้จะไม่สามารถกดจองครึ่งวันเช้า + ครึ่งวันบ่ายแยกกัน 2 รายการในวันเดียวกันได้"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["กดจองลาเต็มวัน <strong>1 วัน</strong> โดยเลือกเป็น <strong>หักวันบวกสะสม</strong> ไปก่อนเพื่อจองคิวในวันนั้น", "แจ้ง Admin ผ่านแชทกลุ่มหรือโดยตรงว่า <em>\"วันที่ ... ขอหักผสมเป็น พักร้อน 0.5 + วันบวกสะสม 0.5\"</em>"], "tip": "", "recovery": []}, {"id": "u-case-19", "num": 19, "cat": "leave", "color": "amber", "icon": "⏱️", "badge": "นาฬิกาและเวลาตัดรอบ", "shortTitle": "เวลามือถือไม่ตรงระบบ / จุดเหลืองกระพริบ", "title": "เวลาในมือถือยังไม่ถึง 12:00 น. แต่ระบบล็อคแล้ว / จุดข้างนาฬิกาเป็นสีเหลืองกระพริบ", "keywords": "นาฬิกา เวลาไม่ตรง จุดเหลือง จุดเขียว 12:00", "systemTitle": "⚙️ หลักการทำงานของนาฬิกาในระบบ", "system": ["<strong>ยึดเวลาประเทศไทยจากเซิร์ฟเวอร์เท่านั้น:</strong> ระบบไม่ได้ใช้เวลาจากเครื่องมือถือ (เพื่อกันการตั้งเวลาถอยหลัง) หากมือถือตั้งเวลาช้ากว่าความเป็นจริงหรืออยู่คนละเขตเวลา ระบบจะยังล็อคตามเวลา <strong>12:00 น. จริงของประเทศไทย</strong>", "<strong>ความหมายของจุดสีข้างนาฬิกาด้านบน:</strong> 🟢 <strong>สีเขียว</strong> = เวลาตรงกับเซิร์ฟเวอร์แล้ว | 🟡 <strong>สีเหลืองกระพริบ</strong> = กำลังใช้เวลาสำรองชั่วคราว (มักเกิดตอนเน็ตช้าหรือเพิ่งเปิดแอป)"], "userTitle": "สิ่งที่คุณต้องทำ", "userSteps": ["ยึดตัวเลขนาฬิกาที่แสดงอยู่ <strong>มุมซ้ายบนของแถบเมนูในระบบ</strong> เป็นหลักเสมอ", "หากจุดเป็นสีเหลืองกระพริบ ให้เช็กสัญญาณอินเทอร์เน็ตแล้วรอสักครู่ (หรือพับหน้าจอแล้วเปิดกลับมาใหม่) ระบบจะเทียบเวลาเซิร์ฟเวอร์ให้เป็นสีเขียวอัตโนมัติ"], "tip": "", "recovery": []}];
+
+        let activeCategory = 'ALL';
+        let searchQuery = '';
+        let openCaseIds = new Set(window.innerWidth >= 1024 ? [CASES[0]?.id] : []);
+        let allExpanded = false;
+
+        const COLOR_MAP = {
+            amber:   { border: 'border-amber-200',   head: 'bg-amber-50/90 hover:bg-amber-100/70',     badge: 'bg-amber-200 text-amber-950',     tag: 'text-amber-700' },
+            indigo:  { border: 'border-indigo-200',  head: 'bg-indigo-50/90 hover:bg-indigo-100/70',   badge: 'bg-indigo-200 text-indigo-950',   tag: 'text-indigo-700' },
+            sky:     { border: 'border-sky-200',     head: 'bg-sky-50/90 hover:bg-sky-100/70',         badge: 'bg-sky-200 text-sky-950',         tag: 'text-sky-700' },
+            rose:    { border: 'border-rose-300',    head: 'bg-rose-50/90 hover:bg-rose-100/70',       badge: 'bg-rose-600 text-white',          tag: 'text-rose-700' },
+            purple:  { border: 'border-purple-200',  head: 'bg-purple-50/90 hover:bg-purple-100/70',   badge: 'bg-purple-200 text-purple-950',   tag: 'text-purple-700' },
+            teal:    { border: 'border-teal-200',    head: 'bg-teal-50/90 hover:bg-teal-100/70',       badge: 'bg-teal-200 text-teal-950',       tag: 'text-teal-700' },
+            orange:  { border: 'border-orange-200',  head: 'bg-orange-50/90 hover:bg-orange-100/70',   badge: 'bg-orange-200 text-orange-950',   tag: 'text-orange-700' },
+            blue:    { border: 'border-blue-200',    head: 'bg-blue-50/90 hover:bg-blue-100/70',       badge: 'bg-blue-200 text-blue-950',       tag: 'text-blue-700' },
+            pink:    { border: 'border-pink-200',    head: 'bg-pink-50/90 hover:bg-pink-100/70',       badge: 'bg-pink-200 text-pink-950',       tag: 'text-pink-700' },
+            cyan:    { border: 'border-cyan-200',    head: 'bg-cyan-50/90 hover:bg-cyan-100/70',       badge: 'bg-cyan-200 text-cyan-950',       tag: 'text-cyan-700' },
+            violet:  { border: 'border-violet-200',  head: 'bg-violet-50/90 hover:bg-violet-100/70',   badge: 'bg-violet-200 text-violet-950',   tag: 'text-violet-700' },
+            lime:    { border: 'border-lime-200',    head: 'bg-lime-50/90 hover:bg-lime-100/70',       badge: 'bg-lime-200 text-lime-950',       tag: 'text-lime-700' },
+            fuchsia: { border: 'border-fuchsia-200', head: 'bg-fuchsia-50/90 hover:bg-fuchsia-100/70', badge: 'bg-fuchsia-200 text-fuchsia-950', tag: 'text-fuchsia-700' },
+            yellow:  { border: 'border-yellow-200',  head: 'bg-yellow-50/90 hover:bg-yellow-100/70',   badge: 'bg-yellow-200 text-yellow-950',   tag: 'text-yellow-800' },
+            emerald: { border: 'border-emerald-200', head: 'bg-emerald-50/90 hover:bg-emerald-100/70', badge: 'bg-emerald-200 text-emerald-950', tag: 'text-emerald-700' },
+            slate:   { border: 'border-slate-300',   head: 'bg-slate-100 hover:bg-slate-200/70',       badge: 'bg-slate-300 text-slate-900',     tag: 'text-slate-600' }
+        };
+
+        function getFilteredCases() {
+            const q = searchQuery.trim().toLowerCase();
+            return CASES.filter(c => {
+                if (activeCategory !== 'ALL' && c.cat !== activeCategory) return false;
+                if (!q) return true;
+                const hay = [
+                    'เคส ' + c.num,
+                    'เคสที่ ' + c.num,
+                    c.title,
+                    c.badge,
+                    c.keywords || '',
+                    ...(c.system || []),
+                    ...(c.userSteps || []),
+                    ...(c.adminSteps || []),
+                    c.tip || '',
+                    ...(c.recovery || [])
+                ].join(' ').toLowerCase();
+                return hay.includes(q);
+            });
+        }
+
+        function renderCategoryPills() {
+            const mobEl = document.getElementById('mobileCategoryPills');
+            const deskEl = document.getElementById('desktopCategoryPills');
+            const counts = { ALL: CASES.length };
+            CASES.forEach(c => { counts[c.cat] = (counts[c.cat] || 0) + 1; });
+
+            if (mobEl) {
+                mobEl.innerHTML = CATEGORIES.map(cat => {
+                    const active = activeCategory === cat.id;
+                    return `<button type="button" onclick="selectCategory('${cat.id}')" class="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition shrink-0 ${active ? 'bg-indigo-500 text-white shadow' : 'bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700'}">${cat.icon} ${cat.short} <span class="opacity-75">(${counts[cat.id] || 0})</span></button>`;
+                }).join('');
+            }
+            if (deskEl) {
+                deskEl.innerHTML = CATEGORIES.map(cat => {
+                    const active = activeCategory === cat.id;
+                    return `<button type="button" onclick="selectCategory('${cat.id}')" class="w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between gap-2 ${active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'}">
+                        <span class="truncate">${cat.icon} ${cat.label}</span>
+                        <span class="px-1.5 py-0.5 rounded-md text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}">${counts[cat.id] || 0}</span>
+                    </button>`;
+                }).join('');
+            }
+        }
+
+        function renderCases() {
+            const filtered = getFilteredCases();
+            const container = document.getElementById('casesContainer');
+            const emptyBox = document.getElementById('emptyStateBox');
+            const statusText = document.getElementById('resultStatusText');
+            const resetBtn = document.getElementById('resetFilterBtn');
+            const sidebarList = document.getElementById('sidebarQuickList');
+            const sidebarBadge = document.getElementById('sidebarCountBadge');
+
+            const hasFilter = activeCategory !== 'ALL' || searchQuery.trim() !== '';
+            resetBtn.classList.toggle('hidden', !hasFilter);
+            statusText.textContent = hasFilter
+                ? `พบ ${filtered.length} เคส จากทั้งหมด ${CASES.length} เคส`
+                : `แสดงทั้งหมด ${CASES.length} เคส (แตะที่หัวข้อเพื่อเปิด-ปิดอ่านรายละเอียด)`;
+
+            if (sidebarBadge) sidebarBadge.textContent = `${filtered.length} เคส`;
+            if (sidebarList) {
+                sidebarList.innerHTML = filtered.map(c => `
+                    <button type="button" onclick="jumpToCase('${c.id}')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-indigo-50 text-slate-700 hover:text-indigo-800 transition flex items-start gap-2 border border-transparent hover:border-indigo-100">
+                        <span class="font-extrabold text-indigo-600 shrink-0">#${c.num}</span>
+                        <span class="leading-snug line-clamp-2">${c.icon} ${c.shortTitle || c.title}</span>
+                    </button>
+                `).join('') || '<p class="text-slate-400 text-center py-4">ไม่พบรายการ</p>';
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyBox.classList.remove('hidden');
+                return;
+            }
+            emptyBox.classList.add('hidden');
+
+            // Auto-expand when user is searching
+            const forceOpen = allExpanded || searchQuery.trim().length > 0;
+
+            container.innerHTML = filtered.map(c => {
+                const col = COLOR_MAP[c.color] || COLOR_MAP.indigo;
+                const isOpen = forceOpen || openCaseIds.has(c.id);
+                const hasUser = Array.isArray(c.userSteps) && c.userSteps.length > 0;
+                const hasAdmin = IS_ADMIN_DOC && Array.isArray(c.adminSteps) && c.adminSteps.length > 0;
+                const gridCols = (hasUser && hasAdmin) ? 'md:grid-cols-2' : 'grid-cols-1';
+
+                const systemBlock = (c.system && c.system.length > 0) ? `
+                    <div class="bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-200">
+                        <h4 class="font-extrabold text-slate-900 mb-2 text-xs sm:text-sm">${c.systemTitle || '⚙️ วิธีรับมืออัตโนมัติของโปรแกรม'}</h4>
+                        <ul class="list-disc list-inside space-y-1.5 text-slate-700 text-xs sm:text-sm leading-relaxed">
+                            ${c.system.map(item => `<li>${item}</li>`).join('')}
+                        </ul>
+                    </div>
+                ` : '';
+
+                const adminBlock = hasAdmin ? `
+                    <div class="bg-indigo-50/60 p-3.5 sm:p-4 rounded-xl border border-indigo-200">
+                        <h4 class="font-extrabold text-indigo-950 mb-2 text-xs sm:text-sm">👑 ${c.adminTitle || 'สิ่งที่ Admin ต้องทำ'}</h4>
+                        <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                            ${c.adminSteps.map(item => `<li>${item}</li>`).join('')}
+                        </ol>
+                    </div>
+                ` : '';
+
+                const userBlock = hasUser ? `
+                    <div class="bg-emerald-50/60 p-3.5 sm:p-4 rounded-xl border border-emerald-200">
+                        <h4 class="font-extrabold text-emerald-950 mb-2 text-xs sm:text-sm">👤 ${c.userTitle || 'สิ่งที่คุณต้องทำ'}</h4>
+                        <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                            ${c.userSteps.map(item => `<li>${item}</li>`).join('')}
+                        </ol>
+                    </div>
+                ` : '';
+
+                const extraBlock = (c.tip || (c.recovery && c.recovery.length > 0)) ? `
+                    <div class="bg-amber-50/60 p-3.5 sm:p-4 rounded-xl border border-amber-200 space-y-2 text-xs sm:text-sm leading-relaxed">
+                        ${c.tip ? `<p><strong>💡 คำแนะนำเพิ่มเติม:</strong> ${c.tip}</p>` : ''}
+                        ${(c.recovery && c.recovery.length > 0) ? `
+                            <div>
+                                <p class="font-bold text-slate-900 mb-1">✅ หลังปัญหาคลี่คลาย:</p>
+                                <ol class="list-decimal list-inside space-y-1 text-slate-700 ml-1">
+                                    ${c.recovery.map(r => `<li>${r}</li>`).join('')}
+                                </ol>
+                            </div>
+                        ` : ''}
+                    </div>
+                ` : '';
+
+                const adminOnlyPill = (IS_ADMIN_DOC && c.adminOnly)
+                    ? `<span class="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 border border-purple-200 text-[10px] font-extrabold">🔒 เฉพาะ Admin</span>`
+                    : '';
+
+                return `
+                    <article id="${c.id}" class="bg-white rounded-2xl shadow-sm border-2 ${col.border} overflow-hidden sop-card ${isOpen ? 'is-open' : ''}">
+                        <button type="button" onclick="toggleCase('${c.id}')" class="w-full text-left ${col.head} px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 transition">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                                    <span class="text-[11px] font-extrabold ${col.tag} uppercase">เคสที่ ${c.num}</span>
+                                    <span class="px-2 py-0.5 rounded-full ${col.badge} text-[10px] font-extrabold">${c.badge}</span>
+                                    ${adminOnlyPill}
+                                </div>
+                                <h3 class="text-sm sm:text-base md:text-lg font-extrabold text-slate-900 leading-snug">${c.icon} ${c.title}</h3>
+                            </div>
+                            <span class="chevron-icon w-8 h-8 rounded-full bg-white/80 border border-slate-200 flex items-center justify-center text-slate-600 shrink-0 shadow-sm no-print">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path></svg>
+                            </span>
+                        </button>
+                        <div class="sop-body ${isOpen ? '' : 'hidden'} p-4 sm:p-6 border-t border-slate-200/80 space-y-4">
+                            ${systemBlock}
+                            ${(hasAdmin || hasUser) ? `<div class="grid grid-cols-1 ${gridCols} gap-3.5">${IS_ADMIN_DOC ? (adminBlock + userBlock) : userBlock}</div>` : ''}
+                            ${extraBlock}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function toggleCase(id) {
+            if (openCaseIds.has(id)) openCaseIds.delete(id);
+            else openCaseIds.add(id);
+            allExpanded = false;
+            updateToggleAllBtn();
+            renderCases();
+        }
+
+        function toggleAllCards() {
+            allExpanded = !allExpanded;
+            if (allExpanded) {
+                CASES.forEach(c => openCaseIds.add(c.id));
+            } else {
+                openCaseIds.clear();
+            }
+            updateToggleAllBtn();
+            renderCases();
+        }
+
+        function updateToggleAllBtn() {
+            const btn = document.getElementById('toggleAllBtn');
+            if (!btn) return;
+            btn.textContent = allExpanded ? '📁 ย่อทั้งหมด' : '📂 ขยายทั้งหมด';
+        }
+
+        function selectCategory(catId) {
+            activeCategory = catId;
+            renderCategoryPills();
+            renderCases();
+        }
+
+        function syncSearch(val) {
+            searchQuery = val || '';
+            const mInp = document.getElementById('mobileSearchInput');
+            const dInp = document.getElementById('desktopSearchInput');
+            if (mInp && mInp.value !== searchQuery) mInp.value = searchQuery;
+            if (dInp && dInp.value !== searchQuery) dInp.value = searchQuery;
+            document.getElementById('mobileClearBtn')?.classList.toggle('hidden', !searchQuery);
+            document.getElementById('desktopClearBtn')?.classList.toggle('hidden', !searchQuery);
+            renderCases();
+        }
+
+        function resetAllFilters() {
+            activeCategory = 'ALL';
+            syncSearch('');
+            renderCategoryPills();
+            renderCases();
+        }
+
+        function jumpToCase(id) {
+            openCaseIds.add(id);
+            renderCases();
+            requestAnimationFrame(() => {
+                const el = document.getElementById(id);
+                if (el) {
+                    const y = el.getBoundingClientRect().top + window.scrollY - 88;
+                    window.scrollTo({ top: y, behavior: 'smooth' });
+                }
+            });
+        }
+
+        window.addEventListener('scroll', () => {
+            const btn = document.getElementById('backToTopBtn');
+            if (btn) btn.classList.toggle('hidden', window.scrollY < 320);
+        }, { passive: true });
+
+        // Initial Render
+        renderCategoryPills();
+        renderCases();
+	function closeGuideWindow() {
+            window.close();
+            setTimeout(() => {
+                if (window.history.length > 1) {
+                    window.history.back();
+                } else {
+                    window.location.href = './index.html';
+                }
+            }, 150);
+        }
+    </script>
+</body>
+</html>
